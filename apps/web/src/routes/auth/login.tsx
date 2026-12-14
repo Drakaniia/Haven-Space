@@ -1,7 +1,13 @@
 import { Link, createFileRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useState, type FormEvent } from 'react';
 import { AuthAlert } from '../../components/auth/AuthAlert';
-import { AuthDivider, AuthSplitLayout, GoogleButton } from '../../components/auth/AuthSplitLayout';
+import {
+  AUTH_INPUT_CLASS,
+  AUTH_SUBMIT_CLASS,
+  AuthDivider,
+  AuthSplitLayout,
+  GoogleButton,
+} from '../../components/auth/AuthSplitLayout';
 import { Button } from '../../components/ui/Button';
 import { Field, PasswordInput, TextInput } from '../../components/ui/Field';
 import { ApiRequestError } from '../../lib/api/http';
@@ -100,7 +106,7 @@ function LoginPage() {
       <GoogleButton loading={googleLoading} disabled={submitting} onClick={startGoogle} />
       <AuthDivider />
 
-      <form method="post" className="flex flex-col gap-5" onSubmit={handleSubmit}>
+      <form method="post" className="flex flex-col gap-4" onSubmit={handleSubmit}>
         <Field label="Email" htmlFor="email">
           <TextInput
             id="email"
@@ -110,6 +116,7 @@ function LoginPage() {
             autoComplete="email"
             inputMode="email"
             required
+            className={AUTH_INPUT_CLASS}
             value={email}
             onChange={e => {
               setEmail(e.target.value);
@@ -146,6 +153,7 @@ function LoginPage() {
                 placeholder="Your password"
                 autoComplete="current-password"
                 required
+                className={AUTH_INPUT_CLASS}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
               />
@@ -153,14 +161,19 @@ function LoginPage() {
             {/* Sits on the label row, but outside the <label> so it stays its own control. */}
             <Link
               to="/auth/forgot-password"
-              className="absolute right-0 top-0 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+              className="absolute right-0 top-0.5 text-[0.8125rem] font-semibold text-primary underline-offset-4 hover:underline"
             >
               Forgot password?
             </Link>
           </div>
         )}
 
-        <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy || googleAccount}>
+        <Button
+          type="submit"
+          size="lg"
+          className={`mt-1 w-full ${AUTH_SUBMIT_CLASS}`}
+          disabled={busy || googleAccount}
+        >
           {submitting ? 'Logging in…' : 'Log in'}
         </Button>
       </form>

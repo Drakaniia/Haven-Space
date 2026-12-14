@@ -2,6 +2,8 @@ import { Link, createFileRoute, useNavigate, useSearch } from '@tanstack/react-r
 import { useEffect, useState, type FormEvent } from 'react';
 import { AuthAlert } from '../../../components/auth/AuthAlert';
 import {
+  AUTH_INPUT_CLASS,
+  AUTH_SUBMIT_CLASS,
   AuthDivider,
   AuthSplitLayout,
   GoogleButton,
@@ -131,14 +133,15 @@ function BoarderSignupPage() {
       />
       <AuthDivider />
 
-      <form method="post" className="flex flex-col gap-5" onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 gap-5 min-[400px]:grid-cols-2 min-[400px]:gap-3">
+      <form method="post" className="flex flex-col gap-4" onSubmit={handleSubmit}>
+        <div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 min-[400px]:gap-3">
           <Field label="First name" htmlFor="firstName">
             <TextInput
               id="firstName"
               name="firstName"
               autoComplete="given-name"
               required
+              className={AUTH_INPUT_CLASS}
               value={firstName}
               onChange={e => setFirstName(e.target.value)}
             />
@@ -149,6 +152,7 @@ function BoarderSignupPage() {
               name="lastName"
               autoComplete="family-name"
               required
+              className={AUTH_INPUT_CLASS}
               value={lastName}
               onChange={e => setLastName(e.target.value)}
             />
@@ -164,6 +168,7 @@ function BoarderSignupPage() {
             autoComplete="email"
             inputMode="email"
             required
+            className={AUTH_INPUT_CLASS}
             value={email}
             onChange={e => setEmail(e.target.value)}
           />
@@ -178,6 +183,7 @@ function BoarderSignupPage() {
               placeholder="8 or more characters"
               required
               minLength={8}
+              className={AUTH_INPUT_CLASS}
               aria-describedby="password-hint"
               aria-invalid={fieldErrors.password ? true : undefined}
               value={password}
@@ -188,7 +194,7 @@ function BoarderSignupPage() {
             />
           </Field>
           {!fieldErrors.password ? (
-            <p id="password-hint" className="mt-1.5 text-sm text-muted">
+            <p id="password-hint" className="mt-1.5 text-xs text-muted">
               Use at least 8 characters.
             </p>
           ) : null}
@@ -205,6 +211,7 @@ function BoarderSignupPage() {
             autoComplete="new-password"
             required
             minLength={8}
+            className={AUTH_INPUT_CLASS}
             aria-invalid={fieldErrors.confirm || liveMismatch ? true : undefined}
             value={confirm}
             onChange={e => {
@@ -217,7 +224,7 @@ function BoarderSignupPage() {
         <Button
           type="submit"
           size="lg"
-          className="mt-1 w-full"
+          className={`mt-1 w-full ${AUTH_SUBMIT_CLASS}`}
           disabled={submitting || googleLoading}
         >
           {submitting ? 'Creating your account…' : 'Create account'}

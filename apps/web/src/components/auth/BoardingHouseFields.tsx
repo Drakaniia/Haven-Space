@@ -1,3 +1,4 @@
+import { AUTH_INPUT_CLASS } from './AuthSplitLayout';
 import { FormSection } from './FormSection';
 import { Field, TextArea, TextInput } from '../ui/Field';
 import { isPhilippinePhone } from '../../lib/validation';
@@ -73,6 +74,7 @@ export function BoardingHouseFields({
           name="businessName"
           placeholder="e.g. Haven Dormitory"
           autoComplete="organization"
+          className={AUTH_INPUT_CLASS}
           value={value.businessName}
           onChange={e => set('businessName', e.target.value)}
         />
@@ -86,6 +88,7 @@ export function BoardingHouseFields({
             placeholder="What makes your place a good home?"
             rows={3}
             maxLength={500}
+            className={AUTH_INPUT_CLASS}
             aria-describedby="businessDescription-count"
             value={value.businessDescription}
             onChange={e => set('businessDescription', e.target.value)}
@@ -96,13 +99,14 @@ export function BoardingHouseFields({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 min-[400px]:grid-cols-2 min-[400px]:gap-3">
+      <div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 min-[400px]:gap-3">
         <Field label="City" htmlFor="city">
           <TextInput
             id="city"
             name="city"
             placeholder="e.g. Malaybalay"
             autoComplete="address-level2"
+            className={AUTH_INPUT_CLASS}
             value={value.city}
             onChange={e => set('city', e.target.value)}
           />
@@ -113,6 +117,7 @@ export function BoardingHouseFields({
             name="province"
             placeholder="e.g. Bukidnon"
             autoComplete="address-level1"
+            className={AUTH_INPUT_CLASS}
             value={value.province}
             onChange={e => set('province', e.target.value)}
           />
@@ -127,6 +132,7 @@ export function BoardingHouseFields({
           placeholder="0917 123 4567"
           autoComplete="tel"
           inputMode="tel"
+          className={AUTH_INPUT_CLASS}
           aria-invalid={phoneError ? true : undefined}
           value={value.phoneNumber}
           onChange={e => set('phoneNumber', e.target.value)}

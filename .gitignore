@@ -70,3 +70,4 @@ bun.lock
 .omo/
 
 .tmp-verify*
+.reanimate/

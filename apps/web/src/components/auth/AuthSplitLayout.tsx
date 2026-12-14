@@ -9,10 +9,18 @@ export const AUTH_PANEL_IMAGE = '/assets/images/public/login_hero.webp';
 export const AUTH_PANEL_IMAGE_ALT =
   'Find your haven, right next door. Verified boarding houses near you, managed by trusted landlords.';
 
+/** Shared crisp-surface input tweak for auth screens, matching the airy mockup canvas. */
+export const AUTH_INPUT_CLASS =
+  '!rounded-xl !border-[#dfdbd0] !bg-white/95 !px-3.5 !py-2 !text-[0.9375rem] !shadow-[0_1px_2px_rgb(28_32_25/0.03)] hover:!border-[#cbc5b6] focus:!border-primary';
+
+/** Shared pill primary CTA styling for auth screens. */
+export const AUTH_SUBMIT_CLASS =
+  '!h-11 !rounded-full !text-[0.9375rem] shadow-[0_4px_14px_-4px_rgb(53_97_42/0.45)]';
+
 /**
- * Two-panel auth frame: pinned artwork on the left (desktop only), one calm form column on
- * the right. Every auth screen names itself once with `title`; `subtitle` says what happens
- * next. `footer` holds the cross-links between login / signup / forgot.
+ * Two-panel auth frame: atmospheric artwork pinned on the left (desktop only) that softly
+ * dissolves into a warm cream/sage canvas on the right. Every auth screen names itself once
+ * with `title`; `subtitle` says what happens next; `footer` holds cross-links.
  */
 export function AuthSplitLayout({
   title,
@@ -32,53 +40,89 @@ export function AuthSplitLayout({
   footer?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen">
-      {/* Left image panel.
-          Pinned so the artwork can't be scrolled away while a long form (e.g. the landlord
-          signup) scrolls past it, and `lg:h-screen` keeps it exactly one viewport tall so
-          `object-cover` stops re-cropping as the form grows. The page must stay the scroll
-          container: no ancestor may set `overflow`, or sticky silently stops working. */}
-      <div className="relative hidden w-[46%] overflow-hidden bg-primary-dark lg:sticky lg:top-0 lg:block lg:h-screen">
+    <div
+      className="relative flex min-h-screen overflow-x-clip bg-[#f8f6ee]"
+      style={{
+        backgroundImage:
+          'radial-gradient(ellipse 62% 85% at 24% 48%, rgb(198 222 183 / 0.42), transparent 70%), radial-gradient(ellipse 46% 42% at 96% 96%, rgb(194 219 180 / 0.4), transparent 68%), linear-gradient(108deg, #eaf1e2 0%, #f5f5eb 46%, #faf8f0 74%, #f6f6ec 100%)',
+      }}
+    >
+      {/* Left atmospheric artwork panel (desktop only).
+          Pinned with `fixed` so long forms (e.g. landlord signup) scroll smoothly past it
+          without ever re-cropping or showing a hard vertical seam. Sizing the image by
+          viewport height (`h-full w-auto max-w-none`) keeps the full vertical composition
+          (headline + rolling hills) intact even on wide/short screens, while the soft mask
+          dissolves its right edge seamlessly into the atmospheric sage-cream canvas. */}
+      <div className="pointer-events-none fixed inset-y-0 left-0 hidden w-[58%] overflow-hidden lg:block">
         <img
           src={image}
           alt={imageAlt}
           fetchPriority="high"
-          /* 0% keeps the artwork's baked-in headline clear of the left edge when the
-             panel is narrower than the artwork and object-cover crops horizontally. */
-          className="absolute inset-0 h-full w-full object-cover object-left"
+          className="h-full w-auto max-w-none object-cover object-left"
+          style={{
+            maskImage:
+              'linear-gradient(to right, black 0%, black 58%, rgb(0 0 0 / 0.72) 73%, rgb(0 0 0 / 0.25) 87%, transparent 99%)',
+            WebkitMaskImage:
+              'linear-gradient(to right, black 0%, black 58%, rgb(0 0 0 / 0.72) 73%, rgb(0 0 0 / 0.25) 87%, transparent 99%)',
+          }}
         />
       </div>
 
+      {/* Subtle rolling sage hills tucked into the bottom-right corner to echo the hero art. */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 420 180"
+        preserveAspectRatio="none"
+        className="pointer-events-none fixed bottom-0 right-0 hidden h-36 w-[360px] lg:block"
+      >
+        <defs>
+          <linearGradient id="auth-hill-back" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#d9e7cf" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#b8d2a9" stopOpacity="0.42" />
+          </linearGradient>
+          <linearGradient id="auth-hill-front" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#e1edd8" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#c3dab4" stopOpacity="0.5" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M40 180 C125 130, 195 162, 290 112 C345 84, 385 74, 420 58 L420 180 Z"
+          fill="url(#auth-hill-back)"
+        />
+        <path
+          d="M150 180 C235 148, 310 156, 420 102 L420 180 Z"
+          fill="url(#auth-hill-front)"
+        />
+      </svg>
+
       {/* Right form panel */}
-      <main className="paper-grain flex w-full items-start justify-center px-5 pb-12 pt-8 sm:items-center sm:px-8 sm:py-14 lg:w-[54%]">
-        <div className="rise-in w-full max-w-[420px]">
+      <main className="relative z-10 flex min-h-screen w-full items-start justify-center px-5 pb-10 pt-7 sm:items-center sm:px-8 sm:py-8 lg:ml-[48%] lg:w-[52%] lg:px-10">
+        <div className="rise-in w-full max-w-[376px]">
           <Link
             to="/"
-            className="mb-8 inline-flex items-center gap-2.5 rounded-lg sm:mb-12"
+            className="mb-5 inline-flex items-center gap-2 rounded-lg sm:mb-6"
             aria-label="Haven Space home"
           >
             <img
               src="/assets/images/Haven_Space_Logo.png"
               alt=""
-              className="h-8 w-8 object-contain"
+              className="h-7 w-7 object-contain"
             />
-            <span className="font-display text-lg font-semibold tracking-[-0.01em] text-ink">
+            <span className="font-display text-[1.0625rem] font-semibold tracking-[-0.01em] text-ink">
               Haven Space
             </span>
           </Link>
           <div>
-            <h1 className="font-display text-[1.75rem] font-medium leading-[1.1] tracking-[-0.02em] text-ink sm:text-[2.125rem]">
+            <h1 className="font-display text-[1.75rem] font-bold leading-[1.12] tracking-[-0.02em] text-ink sm:text-[2rem]">
               {title}
             </h1>
             {subtitle ? (
-              <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-gray-ink">{subtitle}</p>
+              <p className="mt-1.5 text-[0.875rem] leading-relaxed text-gray-ink">{subtitle}</p>
             ) : null}
           </div>
-          <div className="mt-8">{children}</div>
+          <div className="mt-5">{children}</div>
           {footer ? (
-            <div className="mt-10 border-t border-border pt-5 text-center text-sm text-gray-ink">
-              {footer}
-            </div>
+            <div className="mt-5 text-center text-[0.8125rem] text-gray-ink">{footer}</div>
           ) : null}
         </div>
       </main>
@@ -104,10 +148,10 @@ export function GoogleButton({
       onClick={onClick}
       disabled={isDisabled}
       aria-busy={loading}
-      className={`flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border px-4 text-[0.9375rem] font-semibold shadow-card transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 ${
+      className={`flex h-11 w-full items-center justify-center gap-2.5 rounded-full border px-4 text-[0.875rem] font-semibold transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.985] motion-reduce:active:scale-100 ${
         isDisabled
           ? 'cursor-not-allowed border-border bg-subtle text-muted shadow-none'
-          : 'border-border-strong bg-surface text-ink hover:border-[#b9af98] hover:bg-cream'
+          : 'border-[#dfdbd0] bg-white/95 text-ink shadow-[0_1px_2px_rgb(28_32_25/0.04)] hover:border-[#cbc5b6] hover:bg-white'
       }`}
     >
       {loading ? (
@@ -125,10 +169,10 @@ export function GoogleButton({
 
 export function AuthDivider({ label = 'or use your email' }: { label?: string }) {
   return (
-    <div className="my-6 flex items-center gap-3 text-xs font-medium text-muted">
-      <span className="h-px flex-1 bg-border" />
+    <div className="my-3.5 flex items-center gap-3 text-[0.75rem] font-medium text-muted">
+      <span className="h-px flex-1 bg-gradient-to-r from-transparent to-border/80" />
       {label}
-      <span className="h-px flex-1 bg-border" />
+      <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border/80" />
     </div>
   );
 }

@@ -18,6 +18,9 @@ import { Skeleton } from '../../../components/ui/Skeleton';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { ToastStack, useToasts } from '../../../components/ui/Toast';
 import {
+  ApiRequestError,
+} from '../../../lib/api/http';
+import {
   cancelBoarderAmenitySubscription,
   getBoarderAmenities,
   requestBoarderAmenity,
@@ -173,11 +176,19 @@ function BoarderAmenitiesPage() {
       ) : null}
 
       {query.isError ? (
-        <ErrorState
-          message={query.error.message}
-          hint={PAYMENTS_ERROR_HINT}
-          action={<Button onClick={() => query.refetch()}>Retry</Button>}
-        />
+        query.error instanceof ApiRequestError && query.error.status === 403 ? (
+          <EmptyState
+            icon="sparkles"
+            title="No amenities to pay"
+            description="Your active amenities and amenity bills appear here once your booking is confirmed."
+          />
+        ) : (
+          <ErrorState
+            message={query.error.message}
+            hint={PAYMENTS_ERROR_HINT}
+            action={<Button onClick={() => query.refetch()}>Retry</Button>}
+          />
+        )
       ) : null}
 
       {data ? (

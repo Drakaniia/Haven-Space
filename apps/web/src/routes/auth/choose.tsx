@@ -1,6 +1,6 @@
 import { Link, createFileRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
-import { AuthSplitLayout } from '../../components/auth/AuthSplitLayout';
+import { AUTH_SUBMIT_CLASS, AuthSplitLayout } from '../../components/auth/AuthSplitLayout';
 import { RoleChoice, type RoleValue } from '../../components/auth/RoleChoice';
 import { Button } from '../../components/ui/Button';
 import { authErrorSearch, sanitizeRedirect } from '../../lib/oauth';
@@ -61,7 +61,7 @@ function ChoosePage() {
             Choose Boarder or Landlord to continue.
           </p>
         ) : null}
-        <Button type="submit" size="lg" className="w-full">
+        <Button type="submit" size="lg" className={`w-full ${AUTH_SUBMIT_CLASS}`}>
           {role === 'landlord'
             ? 'Continue as a landlord'
             : role === 'boarder'

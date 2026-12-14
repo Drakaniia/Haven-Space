@@ -2,6 +2,8 @@ import { Link, createFileRoute, useNavigate, useSearch } from '@tanstack/react-r
 import { useEffect, useState, type FormEvent } from 'react';
 import { AuthAlert } from '../../../components/auth/AuthAlert';
 import {
+  AUTH_INPUT_CLASS,
+  AUTH_SUBMIT_CLASS,
   AuthDivider,
   AuthSplitLayout,
   GoogleButton,
@@ -169,15 +171,16 @@ function LandlordSignupPage() {
       />
       <AuthDivider />
 
-      <form method="post" className="flex flex-col gap-9" onSubmit={handleSubmit}>
+      <form method="post" className="flex flex-col gap-7" onSubmit={handleSubmit}>
         <FormSection title="Your account">
-          <div className="grid grid-cols-1 gap-5 min-[400px]:grid-cols-2 min-[400px]:gap-3">
+          <div className="grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 min-[400px]:gap-3">
             <Field label="First name" htmlFor="firstName">
               <TextInput
                 id="firstName"
                 name="firstName"
                 autoComplete="given-name"
                 required
+                className={AUTH_INPUT_CLASS}
                 value={form.firstName}
                 onChange={e => set('firstName', e.target.value)}
               />
@@ -188,6 +191,7 @@ function LandlordSignupPage() {
                 name="lastName"
                 autoComplete="family-name"
                 required
+                className={AUTH_INPUT_CLASS}
                 value={form.lastName}
                 onChange={e => set('lastName', e.target.value)}
               />
@@ -203,6 +207,7 @@ function LandlordSignupPage() {
               autoComplete="email"
               inputMode="email"
               required
+              className={AUTH_INPUT_CLASS}
               value={form.email}
               onChange={e => set('email', e.target.value)}
             />
@@ -217,6 +222,7 @@ function LandlordSignupPage() {
                 placeholder="8 or more characters"
                 required
                 minLength={8}
+                className={AUTH_INPUT_CLASS}
                 aria-describedby="password-hint"
                 aria-invalid={fieldErrors.password ? true : undefined}
                 value={form.password}
@@ -224,7 +230,7 @@ function LandlordSignupPage() {
               />
             </Field>
             {!fieldErrors.password ? (
-              <p id="password-hint" className="mt-1.5 text-sm text-muted">
+              <p id="password-hint" className="mt-1.5 text-xs text-muted">
                 Use at least 8 characters.
               </p>
             ) : null}
@@ -241,6 +247,7 @@ function LandlordSignupPage() {
               autoComplete="new-password"
               required
               minLength={8}
+              className={AUTH_INPUT_CLASS}
               aria-invalid={fieldErrors.confirm || liveMismatch ? true : undefined}
               value={form.confirm}
               onChange={e => set('confirm', e.target.value)}
@@ -263,7 +270,12 @@ function LandlordSignupPage() {
         />
 
         <div className="flex flex-col gap-3">
-          <Button type="submit" size="lg" className="w-full" disabled={submitting || googleLoading}>
+          <Button
+            type="submit"
+            size="lg"
+            className={`w-full ${AUTH_SUBMIT_CLASS}`}
+            disabled={submitting || googleLoading}
+          >
             {submitting ? 'Creating your account…' : 'Create landlord account'}
           </Button>
         </div>

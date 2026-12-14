@@ -201,3 +201,21 @@ test('boarder Amenities page disables full catalog items and shows active subscr
   const fullBtn = screen.getByRole('button', { name: 'Full' }) as HTMLButtonElement;
   expect(fullBtn.disabled).toBe(true);
 });
+
+test('boarder Amenities page shows empty state when boarder has no confirmed tenancy', async () => {
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        success: false,
+        error: 'Confirmed tenancy required',
+        code: 'no_tenancy',
+      }),
+      { status: 403 }
+    )) as unknown as typeof fetch;
+
+  const Page = componentOf(boarderAmenitiesRoute.Route);
+  renderWithAuth(Page, 'boarder');
+
+  expect(await screen.findByText('No amenities to pay')).toBeTruthy();
+  expect(screen.queryByText(/migrate:local/)).toBeNull();
+});
