@@ -49,12 +49,6 @@ export async function handleCreateApplication(c: Context<{ Bindings: Env }>) {
     return errorResponse(400, 'Missing required field: room_id');
   }
 
-  const landlordId = requiredPositiveInt(body, 'landlord_id');
-
-  if (!landlordId) {
-    return errorResponse(400, 'Missing required field: landlord_id');
-  }
-
   const message = requiredNonEmptyString(body, 'message');
 
   if (!message) {
@@ -65,6 +59,12 @@ export async function handleCreateApplication(c: Context<{ Bindings: Env }>) {
 
   if (!room) {
     return errorResponse(400, 'Invalid room_id: Room does not exist');
+  }
+
+  // Backend gate for issue #99: hiding the listing in the UI is not enough, a
+  // direct URL or API call must not reach an unpublished or unapproved property.
+  if (!room.is_public) {
+    return errorResponse(400, 'This property is not accepting applications right now');
   }
 
   // Capacity-aware guard (spec `create-listing-room-details` R9): shared rooms
@@ -97,7 +97,8 @@ export async function handleCreateApplication(c: Context<{ Bindings: Env }>) {
 
   const applicationId = await createApplication(db, {
     boarderId: user.user_id,
-    landlordId,
+    // The room's owner, never a client-supplied id.
+    landlordId: room.landlord_id,
     roomId,
     message,
     status: 'pending',

@@ -31,7 +31,7 @@ function createSequenceDb(responses: D1Response[], capturedBinds: unknown[][] = 
               },
           };
         },
-      } as unknown as D1PreparedStatement),
+      }) as unknown as D1PreparedStatement,
   } as unknown as D1Database;
 }
 
@@ -153,7 +153,7 @@ describe('application read routes', () => {
       createSequenceEnv(
         [
           { first: boarderUser },
-          { first: { id: 100, property_id: 10 } },
+          { first: { id: 100, property_id: 10, landlord_id: 3, is_public: 1 } },
           { first: null },
           { run: { success: true, meta: { last_row_id: 21, changes: 1 }, results: [] } },
           { first: createdApplication },
@@ -255,7 +255,7 @@ describe('application read routes', () => {
       createSequenceEnv(
         [
           { first: boarderUser },
-          { first: { id: 100, property_id: 10 } },
+          { first: { id: 100, property_id: 10, landlord_id: 3, is_public: 1 } },
           { first: { id: 20, status: 'pending', deleted_at: null } },
         ],
         capturedBinds
@@ -289,7 +289,7 @@ describe('application read routes', () => {
       createSequenceEnv(
         [
           { first: boarderUser },
-          { first: { id: 100, property_id: 10 } },
+          { first: { id: 100, property_id: 10, landlord_id: 3, is_public: 1 } },
           { first: { id: 55, status: 'cancelled', deleted_at: '2026-05-01 11:00:00' } },
           { run: { success: true, meta: { last_row_id: 0, changes: 1 }, results: [] } },
           { run: { success: true, meta: { last_row_id: 22, changes: 1 }, results: [] } },

@@ -54,9 +54,12 @@ export interface ApplicationDetailRow {
 export interface ApplicationRoomRow {
   id: number;
   property_id: number;
+  landlord_id: number;
   status: string;
   capacity: number | null;
   occupied: number | null;
+  /** 1 when the property is published by its landlord and approved by an admin. */
+  is_public: number;
 }
 
 export interface ExistingApplicationRow {
@@ -192,9 +195,17 @@ export async function findApplicationRoom(
   return await db
     .prepare(
       `
-        SELECT id, property_id, status, capacity, occupied
-        FROM rooms
-        WHERE id = ?
+        SELECT r.id, r.property_id, p.landlord_id, r.status, r.capacity, r.occupied,
+               CASE
+                 WHEN p.listing_moderation_status = 'published'
+                  AND p.status IN ('available', 'active')
+                 THEN 1 ELSE 0
+               END AS is_public
+        FROM rooms r
+        JOIN properties p ON p.id = r.property_id
+        WHERE r.id = ?
+          AND r.deleted_at IS NULL
+          AND p.deleted_at IS NULL
         LIMIT 1
       `
     )
