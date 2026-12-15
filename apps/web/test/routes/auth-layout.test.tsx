@@ -15,7 +15,7 @@ const { AuthSplitLayout, AUTH_PANEL_IMAGE, AUTH_PANEL_IMAGE_ALT } = await import
 // `login_right.png` artwork and stack the old caption overlay on top of it, which is why they
 // looked dated next to `/auth/login` (spec `auth-hero-map-locale`).
 test('the auth panel defaults to the new hero artwork', () => {
-  expect(AUTH_PANEL_IMAGE).toBe('/assets/images/public/login_hero.webp');
+  expect(AUTH_PANEL_IMAGE).toBe('/assets/images/public/login_hero.svg');
   expect(AUTH_PANEL_IMAGE_ALT).toBe(
     'Find your haven, right next door. Verified boarding houses near you, managed by trusted landlords.'
   );

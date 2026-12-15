@@ -29,7 +29,11 @@ test('the retired auth artwork is deleted', () => {
 
 test('the auth hero the layout defaults to exists on disk', () => {
   expect(AUTH_PANEL_IMAGE.startsWith('/assets/images/public/')).toBe(true);
-  expect(existsSync(join(WEB_DIR, 'public', AUTH_PANEL_IMAGE))).toBe(true);
+  const fullPath = join(WEB_DIR, 'public', AUTH_PANEL_IMAGE);
+  expect(existsSync(fullPath)).toBe(true);
+  const svg = readFileSync(fullPath, 'utf8');
+  expect(svg.trimStart().startsWith('<svg')).toBe(true);
+  expect(svg).not.toMatch(/<image\b/i);
 });
 
 test('no source file references the retired auth artwork', () => {

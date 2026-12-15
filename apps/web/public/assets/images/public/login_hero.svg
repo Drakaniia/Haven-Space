@@ -1,0 +1,856 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1218 1292" width="1218" height="1292" role="img" aria-label="Find your haven, right next door. Verified boarding houses near you, managed by trusted landlords.">
+  <defs>
+    <!-- Sky & Atmosphere -->
+    <linearGradient id="sky-base" x1="0%" y1="0%" x2="100%" y2="55%">
+      <stop offset="0%" stop-color="#568557"/>
+      <stop offset="42%" stop-color="#508351"/>
+      <stop offset="76%" stop-color="#76a66c"/>
+      <stop offset="100%" stop-color="#b9d695"/>
+    </linearGradient>
+    <radialGradient id="sun-glow" cx="95%" cy="6%" r="58%">
+      <stop offset="0%" stop-color="#d7eba9" stop-opacity="0.72"/>
+      <stop offset="45%" stop-color="#a8cf88" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#568557" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="horizon-mist" cx="50%" cy="54%" r="55%">
+      <stop offset="0%" stop-color="#e3f0cb" stop-opacity="0.88"/>
+      <stop offset="55%" stop-color="#c3dcab" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#6e9e68" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Clouds -->
+    <linearGradient id="cloud-left-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#dcecc3"/>
+      <stop offset="100%" stop-color="#b4d09d"/>
+    </linearGradient>
+    <linearGradient id="cloud-right-grad" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#dff0c6"/>
+      <stop offset="100%" stop-color="#b5d39d"/>
+    </linearGradient>
+    <linearGradient id="cloud-mid-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8cb77e" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#b9d4a2" stop-opacity="0.22"/>
+    </linearGradient>
+
+    <!-- Foliage Gradients (soft organic multi-tone canopy shading) -->
+    <radialGradient id="tree-sun-left" cx="64%" cy="18%" r="78%">
+      <stop offset="0%" stop-color="#98c464"/>
+      <stop offset="44%" stop-color="#5c9145"/>
+      <stop offset="85%" stop-color="#356837"/>
+      <stop offset="100%" stop-color="#27532e"/>
+    </radialGradient>
+    <radialGradient id="tree-sun-right" cx="46%" cy="14%" r="76%">
+      <stop offset="0%" stop-color="#89b757"/>
+      <stop offset="42%" stop-color="#4e8440"/>
+      <stop offset="84%" stop-color="#306335"/>
+      <stop offset="100%" stop-color="#24502b"/>
+    </radialGradient>
+    <radialGradient id="bush-mid-grad" cx="48%" cy="16%" r="78%">
+      <stop offset="0%" stop-color="#82b453"/>
+      <stop offset="48%" stop-color="#4b8140"/>
+      <stop offset="100%" stop-color="#2b5b33"/>
+    </radialGradient>
+    <radialGradient id="bush-front-lit" cx="46%" cy="16%" r="78%">
+      <stop offset="0%" stop-color="#98c35f"/>
+      <stop offset="52%" stop-color="#5e9344"/>
+      <stop offset="100%" stop-color="#376a37"/>
+    </radialGradient>
+    <radialGradient id="fg-leaf-hero" cx="32%" cy="14%" r="85%">
+      <stop offset="0%" stop-color="#80b35e"/>
+      <stop offset="35%" stop-color="#4b8045"/>
+      <stop offset="76%" stop-color="#26542e"/>
+      <stop offset="100%" stop-color="#193d22"/>
+    </radialGradient>
+    <radialGradient id="fg-leaf-tall" cx="34%" cy="16%" r="86%">
+      <stop offset="0%" stop-color="#76a958"/>
+      <stop offset="40%" stop-color="#3f733e"/>
+      <stop offset="85%" stop-color="#214c29"/>
+      <stop offset="100%" stop-color="#16381f"/>
+    </radialGradient>
+    <radialGradient id="fg-leaf-left" cx="42%" cy="14%" r="82%">
+      <stop offset="0%" stop-color="#699b52"/>
+      <stop offset="45%" stop-color="#336638"/>
+      <stop offset="100%" stop-color="#183b21"/>
+    </radialGradient>
+    <radialGradient id="fg-leaf-deep" cx="45%" cy="18%" r="80%">
+      <stop offset="0%" stop-color="#588a48"/>
+      <stop offset="55%" stop-color="#26542e"/>
+      <stop offset="100%" stop-color="#15351e"/>
+    </radialGradient>
+
+    <!-- Ground & Paths -->
+    <linearGradient id="lawn-upper" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a8c28c"/>
+      <stop offset="48%" stop-color="#b6cc95"/>
+      <stop offset="100%" stop-color="#8bb176"/>
+    </linearGradient>
+    <linearGradient id="lawn-lower-hill" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#c4d6a8"/>
+      <stop offset="50%" stop-color="#b4cb9c"/>
+      <stop offset="100%" stop-color="#92b681"/>
+    </linearGradient>
+    <linearGradient id="path-cream" x1="0%" y1="0%" x2="100%" y2="20%">
+      <stop offset="0%" stop-color="#edf2d6"/>
+      <stop offset="65%" stop-color="#dfe8c6"/>
+      <stop offset="100%" stop-color="#c7d6aa"/>
+    </linearGradient>
+    <linearGradient id="hill-fg-sage" x1="0%" y1="25%" x2="82%" y2="85%">
+      <stop offset="0%" stop-color="#b0ce9d"/>
+      <stop offset="48%" stop-color="#c7dcaf"/>
+      <stop offset="100%" stop-color="#d2e4b8"/>
+    </linearGradient>
+    <linearGradient id="hill-fg-low" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#96b88a"/>
+      <stop offset="100%" stop-color="#a9c698"/>
+    </linearGradient>
+    <linearGradient id="wave-cream-grad" x1="0%" y1="0%" x2="100%" y2="60%">
+      <stop offset="0%" stop-color="#f1f7d8"/>
+      <stop offset="45%" stop-color="#e3edc7"/>
+      <stop offset="100%" stop-color="#dbe7bf"/>
+    </linearGradient>
+
+    <!-- House -->
+    <linearGradient id="house-wall-cream" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#c9d0a0"/>
+      <stop offset="28%" stop-color="#e8e4bf"/>
+      <stop offset="100%" stop-color="#dfdbb8"/>
+    </linearGradient>
+    <linearGradient id="house-roof-sun" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e1e8c6"/>
+      <stop offset="100%" stop-color="#b8cca0"/>
+    </linearGradient>
+    <linearGradient id="window-glow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff8d6"/>
+      <stop offset="100%" stop-color="#f9e6a8"/>
+    </linearGradient>
+
+    <!-- Characters -->
+    <linearGradient id="landlord-shirt-grad" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#69a577"/>
+      <stop offset="55%" stop-color="#589266"/>
+      <stop offset="100%" stop-color="#487c56"/>
+    </linearGradient>
+    <linearGradient id="boarder-shirt-grad" x1="25%" y1="0%" x2="78%" y2="100%">
+      <stop offset="0%" stop-color="#fbf8f0"/>
+      <stop offset="68%" stop-color="#f2ecde"/>
+      <stop offset="100%" stop-color="#e4decb"/>
+    </linearGradient>
+    <linearGradient id="boarder-hair-grad" x1="20%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#244637"/>
+      <stop offset="45%" stop-color="#173125"/>
+      <stop offset="100%" stop-color="#11241c"/>
+    </linearGradient>
+    <linearGradient id="hair-sheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#35614d" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#173125" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="skin-grad" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#fec69a"/>
+      <stop offset="68%" stop-color="#fcb989"/>
+      <stop offset="100%" stop-color="#f2a777"/>
+    </linearGradient>
+    <linearGradient id="skin-shadow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e89a6e" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#e89a6e" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Floating UI Gradients -->
+    <linearGradient id="pin-card-grad" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#f8fcf5" stop-opacity="0.96"/>
+      <stop offset="55%" stop-color="#e6f2e1" stop-opacity="0.93"/>
+      <stop offset="100%" stop-color="#d5e7ce" stop-opacity="0.88"/>
+    </linearGradient>
+    <linearGradient id="listing-card-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fdfef9"/>
+      <stop offset="68%" stop-color="#f5f8ef"/>
+      <stop offset="100%" stop-color="#eaf1e3"/>
+    </linearGradient>
+    <linearGradient id="thumb-sky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#b6d9ca"/>
+      <stop offset="100%" stop-color="#edf5e8"/>
+    </linearGradient>
+    <linearGradient id="check-circle-grad" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#70b963"/>
+      <stop offset="100%" stop-color="#489347"/>
+    </linearGradient>
+    <linearGradient id="shield-outer-fill" x1="25%" y1="0%" x2="75%" y2="100%">
+      <stop offset="0%" stop-color="#d8edd0" stop-opacity="0.56"/>
+      <stop offset="48%" stop-color="#b5d8a9" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#e3f3da" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="shield-outer-stroke" x1="25%" y1="0%" x2="75%" y2="100%">
+      <stop offset="0%" stop-color="#f7fcf4" stop-opacity="0.95"/>
+      <stop offset="52%" stop-color="#d9efd0" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="shield-mid-fill" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#d1e9c7" stop-opacity="0.65"/>
+      <stop offset="55%" stop-color="#a2cf95" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#87bc7d" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="shield-mid-stroke" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#f7fcf4" stop-opacity="0.96"/>
+      <stop offset="65%" stop-color="#e2f3db" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#cde6c4" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="shield-core-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#539f54"/>
+      <stop offset="100%" stop-color="#2f7437"/>
+    </linearGradient>
+    <linearGradient id="shield-core-right" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3c8441"/>
+      <stop offset="100%" stop-color="#1f5929"/>
+    </linearGradient>
+    <linearGradient id="trail-fade" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#d7ebd0" stop-opacity="0.1"/>
+      <stop offset="38%" stop-color="#e3f2dd" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#f2faee" stop-opacity="0.88"/>
+    </linearGradient>
+
+    <!-- Filters -->
+    <filter id="soft-shadow" x="-18%" y="-18%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#29522e" flood-opacity="0.15"/>
+    </filter>
+    <filter id="card-shadow" x="-14%" y="-16%" width="132%" height="145%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#29522e" flood-opacity="0.13"/>
+    </filter>
+    <filter id="shield-glow" x="-18%" y="-18%" width="136%" height="136%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#24532b" flood-opacity="0.14"/>
+    </filter>
+    <filter id="win-glow-blur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+
+    <!-- Clip for Listing Thumbnail -->
+    <clipPath id="thumb-clip">
+      <path d="M452 424 L556 436 Q576 439 576 458 L576 556 Q576 574 556 574 L452 574 Q432 574 432 554 L432 444 Q432 422 452 424 Z"/>
+    </clipPath>
+    <!-- Clip for Shield Core split sheen -->
+    <clipPath id="shield-core-clip">
+      <path d="M951 344 L1014 368 C1018 370 1020 374 1020 380 C1018 438 998 480 951 504 C904 480 884 438 882 380 C882 374 884 370 888 368 Z"/>
+    </clipPath>
+  </defs>
+
+  <style>
+    .anim-plane {
+      animation: plane-drift 6.5s ease-in-out infinite;
+      transform-origin: 1090px 150px;
+    }
+    .anim-trail {
+      animation: trail-flow 4s linear infinite;
+    }
+    .anim-shield {
+      animation: float-shield 5.6s ease-in-out infinite;
+    }
+    .anim-card {
+      animation: float-card 6s ease-in-out infinite;
+    }
+    .anim-pin {
+      animation: float-pin 4.8s ease-in-out infinite;
+    }
+    .anim-wave {
+      animation: wave-hand 3.6s ease-in-out infinite;
+      transform-origin: 274px 792px;
+    }
+    .anim-leaves {
+      animation: sway-leaves 7s ease-in-out infinite;
+      transform-origin: 1120px 1292px;
+    }
+    .anim-cloud-l {
+      animation: cloud-drift 13s ease-in-out infinite;
+    }
+    .anim-cloud-r {
+      animation: cloud-drift 11s ease-in-out infinite reverse;
+    }
+
+    @keyframes plane-drift {
+      0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+      50% { transform: translate(9px, -7px) rotate(-1.8deg); }
+    }
+    @keyframes trail-flow {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: -40; }
+    }
+    @keyframes float-shield {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-9px); }
+    }
+    @keyframes float-card {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes float-pin {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    @keyframes wave-hand {
+      0%, 100% { transform: rotate(0deg); }
+      18% { transform: rotate(6deg); }
+      36% { transform: rotate(-4deg); }
+      54% { transform: rotate(5deg); }
+      72% { transform: rotate(0deg); }
+    }
+    @keyframes sway-leaves {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(1.2deg); }
+    }
+    @keyframes cloud-drift {
+      0%, 100% { transform: translateX(0px); }
+      50% { transform: translateX(7px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .anim-plane,
+      .anim-trail,
+      .anim-shield,
+      .anim-card,
+      .anim-pin,
+      .anim-wave,
+      .anim-leaves,
+      .anim-cloud-l,
+      .anim-cloud-r {
+        animation: none !important;
+      }
+    }
+  </style>
+
+  <!-- 1. SKY & SUNLIGHT -->
+  <g id="sky">
+    <rect width="1218" height="1292" fill="url(#sky-base)"/>
+    <rect width="1218" height="900" fill="url(#sun-glow)"/>
+    <rect y="300" width="1218" height="620" fill="url(#horizon-mist)"/>
+  </g>
+
+  <!-- 2. CLOUDS -->
+  <g id="clouds">
+    <path class="anim-cloud-l" d="M320 560 C335 470 385 435 445 435 C470 382 535 344 615 346 C675 348 725 385 748 430 C782 426 820 452 835 500 L835 620 L320 620 Z" fill="url(#cloud-mid-grad)"/>
+    <path class="anim-cloud-l" d="M-10 318 C20 326 42 350 48 380 C88 380 120 402 132 444 C160 442 180 464 188 504 L188 610 L-10 610 Z" fill="url(#cloud-left-grad)"/>
+    <path class="anim-cloud-r" d="M1044 410 C1062 356 1094 316 1136 298 C1160 286 1178 258 1228 242 L1228 620 L1044 620 Z" fill="url(#cloud-right-grad)"/>
+  </g>
+
+  <!-- 3. DISTANT CITY SKYLINE -->
+  <g id="skyline">
+    <rect x="460" y="616" width="58" height="115" fill="#9bc08b" opacity="0.58"/>
+    <rect x="518" y="622" width="28" height="109" fill="#c6dbb0" opacity="0.62"/>
+    <rect x="556" y="654" width="44" height="80" fill="#94b986" opacity="0.55"/>
+    <rect x="618" y="652" width="40" height="82" fill="#a2c493" opacity="0.5"/>
+    <rect x="658" y="662" width="18" height="72" fill="#c2d9ac" opacity="0.52"/>
+    <rect x="708" y="680" width="52" height="58" fill="#98bc89" opacity="0.5"/>
+    <rect x="820" y="675" width="44" height="65" fill="#9ec18f" opacity="0.42"/>
+
+    <!-- Left tall apartment building -->
+    <polygon points="54,515 150,492 150,720 54,720" fill="#638e60"/>
+    <polygon points="150,492 198,506 198,720 150,720" fill="#cdddb1"/>
+    <g fill="#95b988" opacity="0.72">
+      <rect x="68" y="528" width="14" height="16" rx="1"/>
+      <rect x="92" y="523" width="14" height="16" rx="1"/>
+      <rect x="116" y="518" width="14" height="16" rx="1"/>
+      <rect x="68" y="556" width="14" height="16" rx="1"/>
+      <rect x="92" y="552" width="14" height="16" rx="1"/>
+      <rect x="116" y="547" width="14" height="16" rx="1"/>
+      <rect x="68" y="584" width="14" height="16" rx="1"/>
+      <rect x="92" y="580" width="14" height="16" rx="1"/>
+      <rect x="116" y="576" width="14" height="16" rx="1"/>
+      <rect x="68" y="612" width="14" height="16" rx="1"/>
+      <rect x="92" y="608" width="14" height="16" rx="1"/>
+      <rect x="116" y="605" width="14" height="16" rx="1"/>
+    </g>
+    <g fill="#92b082" opacity="0.6">
+      <rect x="160" y="520" width="10" height="15"/>
+      <rect x="176" y="524" width="10" height="15"/>
+      <rect x="160" y="548" width="10" height="15"/>
+      <rect x="176" y="552" width="10" height="15"/>
+      <rect x="160" y="576" width="10" height="15"/>
+      <rect x="176" y="580" width="10" height="15"/>
+      <rect x="160" y="604" width="10" height="15"/>
+      <rect x="176" y="608" width="10" height="15"/>
+    </g>
+
+    <!-- Mid-left pale building -->
+    <polygon points="104,634 150,628 150,730 104,730" fill="#dae6c2"/>
+    <polygon points="150,628 214,642 214,730 150,730" fill="#bccfa2"/>
+    <g fill="#7fa578" opacity="0.62">
+      <rect x="115" y="650" width="12" height="16"/>
+      <rect x="132" y="648" width="12" height="16"/>
+      <rect x="115" y="676" width="12" height="16"/>
+      <rect x="132" y="674" width="12" height="16"/>
+    </g>
+
+    <!-- Second left apartment -->
+    <polygon points="198,582 246,576 246,725 198,725" fill="#7da676"/>
+    <polygon points="246,576 282,584 282,725 246,725" fill="#b4cea0"/>
+    <g fill="#a6c697" opacity="0.68">
+      <rect x="208" y="596" width="10" height="12"/>
+      <rect x="226" y="594" width="10" height="12"/>
+      <rect x="208" y="618" width="10" height="12"/>
+      <rect x="226" y="616" width="10" height="12"/>
+      <rect x="208" y="640" width="10" height="12"/>
+      <rect x="226" y="638" width="10" height="12"/>
+    </g>
+
+    <!-- Third left apartment behind house -->
+    <polygon points="308,554 382,544 382,688 308,688" fill="#6f996a"/>
+    <g fill="#9ec291" opacity="0.7">
+      <rect x="318" y="568" width="12" height="14"/>
+      <rect x="338" y="566" width="12" height="14"/>
+      <rect x="358" y="564" width="12" height="14"/>
+      <rect x="318" y="592" width="12" height="14"/>
+      <rect x="338" y="590" width="12" height="14"/>
+      <rect x="358" y="588" width="12" height="14"/>
+      <rect x="318" y="616" width="12" height="14"/>
+      <rect x="338" y="614" width="12" height="14"/>
+      <rect x="358" y="612" width="12" height="14"/>
+    </g>
+
+    <!-- Right skyline buildings -->
+    <polygon points="1058,530 1130,518 1130,720 1058,720" fill="#7aa371"/>
+    <g fill="#a7c999" opacity="0.65">
+      <rect x="1068" y="544" width="11" height="15"/>
+      <rect x="1087" y="541" width="11" height="15"/>
+      <rect x="1106" y="538" width="11" height="15"/>
+      <rect x="1068" y="570" width="11" height="15"/>
+      <rect x="1087" y="567" width="11" height="15"/>
+      <rect x="1106" y="564" width="11" height="15"/>
+      <rect x="1068" y="596" width="11" height="15"/>
+      <rect x="1087" y="593" width="11" height="15"/>
+      <rect x="1106" y="590" width="11" height="15"/>
+      <rect x="1068" y="622" width="11" height="15"/>
+      <rect x="1087" y="619" width="11" height="15"/>
+      <rect x="1106" y="616" width="11" height="15"/>
+    </g>
+
+    <!-- Far-right tall tower -->
+    <polygon points="1148,442 1218,426 1218,700 1148,700" fill="#719c6b"/>
+    <g fill="#9fc292" opacity="0.65">
+      <rect x="1166" y="468" width="44" height="14" rx="1"/>
+      <rect x="1166" y="498" width="44" height="14" rx="1"/>
+      <rect x="1166" y="528" width="44" height="14" rx="1"/>
+      <rect x="1166" y="558" width="44" height="14" rx="1"/>
+      <rect x="1166" y="588" width="44" height="14" rx="1"/>
+    </g>
+    <rect x="1008" y="598" width="48" height="115" fill="#9bc08e" opacity="0.6"/>
+  </g>
+
+  <!-- 4. BOARDING HOUSE (refined eaves, soft sunlit mullions, organic courtyard bushes) -->
+  <g id="house">
+    <!-- Soft organic background bush cluster behind annex (replaces floating ellipses) -->
+    <path d="M580 760 C596 718 630 698 666 706 C686 688 720 694 736 720 C764 716 792 736 802 770 L580 770 Z" fill="#6b9f51"/>
+    <path d="M620 762 C636 732 666 720 694 732 C718 724 748 738 762 768 L620 768 Z" fill="#82b45d" opacity="0.6"/>
+
+    <!-- Far-right courtyard annex extension -->
+    <rect x="596" y="746" width="144" height="106" fill="#d9e4be"/>
+    <rect x="596" y="746" width="144" height="14" fill="#eef4da"/>
+    <rect x="655" y="768" width="48" height="72" fill="#a2bc90"/>
+    <rect x="720" y="768" width="18" height="44" fill="#b4cba2"/>
+
+    <!-- Left recessed house wall -->
+    <polygon points="262,704 352,692 352,855 262,855" fill="#638764"/>
+    <!-- Front cream gable wall -->
+    <polygon points="350,694 412,648 494,704 494,864 350,864" fill="url(#house-wall-cream)"/>
+    <!-- Crisp triangular eaves shadow cast on front gable -->
+    <polygon points="350,694 412,648 494,704 494,728 350,720" fill="#c7ce9e" opacity="0.72"/>
+
+    <!-- Right shaded side wall of house -->
+    <polygon points="494,704 596,720 596,864 494,864" fill="#5e8557"/>
+    <polygon points="522,728 596,736 596,842 522,842" fill="#779d6f"/>
+
+    <!-- Right window (warm glow, soft sage mullions) -->
+    <rect x="536" y="744" width="48" height="52" rx="2" fill="#ffeeb5" opacity="0.45" filter="url(#win-glow-blur)"/>
+    <rect x="539" y="747" width="42" height="46" fill="url(#window-glow)" stroke="#75946d" stroke-width="2.5"/>
+    <line x1="560" y1="747" x2="560" y2="793" stroke="#75946d" stroke-width="2.5"/>
+    <line x1="539" y1="770" x2="581" y2="770" stroke="#75946d" stroke-width="2.5"/>
+
+    <!-- Front big 4-pane window with warm glow & soft warm-sage mullions -->
+    <rect x="376" y="730" width="76" height="98" rx="3" fill="#fff0b5" opacity="0.58" filter="url(#win-glow-blur)"/>
+    <rect x="380" y="734" width="68" height="92" fill="url(#window-glow)" stroke="#c2c49e" stroke-width="3.5"/>
+    <line x1="414" y1="734" x2="414" y2="826" stroke="#c2c49e" stroke-width="3.5"/>
+    <line x1="380" y1="780" x2="448" y2="780" stroke="#c2c49e" stroke-width="3.5"/>
+
+    <!-- Main Roof: dark forest left plane + bright sunlit cream-sage right plane -->
+    <polygon points="222,704 412,622 412,652 246,722" fill="#466c4f"/>
+    <polygon points="412,622 612,720 540,722 412,648" fill="url(#house-roof-sun)"/>
+    <polygon points="412,646 610,720 598,732 494,716 412,658" fill="#4a7051"/>
+    <polygon points="344,695 412,646 502,710 494,716 412,656 350,702" fill="#375b41"/>
+
+    <!-- Low garden wall / porch step in front of house -->
+    <rect x="382" y="852" width="198" height="44" fill="#779f6d"/>
+    <rect x="382" y="848" width="198" height="10" fill="#e6edd0"/>
+    <rect x="558" y="852" width="22" height="44" fill="#dce5c2"/>
+  </g>
+
+  <!-- 5. MIDGROUND TREES, ORGANIC BUSHES & PARK BENCH -->
+  <g id="midground-foliage">
+    <!-- Far-left big sunlit organic tree behind bench -->
+    <path d="M-20 578 C22 574 62 598 76 636 C114 646 138 686 132 732 C126 782 86 824 30 834 L-20 834 Z" fill="url(#tree-sun-left)"/>
+    <path d="M-20 645 C14 636 48 648 70 676 C96 686 112 714 106 746 C98 784 64 812 22 820 L-20 820 Z" fill="url(#bush-mid-grad)" opacity="0.52"/>
+    <!-- Subtle trunk tucked inside lower canopy -->
+    <path d="M24 744 L24 888 M24 786 L4 764 M24 776 L46 756" stroke="#244f2c" stroke-width="6" stroke-linecap="round" fill="none" opacity="0.88"/>
+
+    <!-- Mid-left organic sunlit bush behind bench -->
+    <path d="M74 848 C68 804 92 764 128 764 C156 764 176 782 184 806 C202 812 212 832 208 854 L74 854 Z" fill="url(#bush-front-lit)"/>
+
+    <!-- Right-side background trees & organic 3-lobe lollipop tree -->
+    <path d="M968 810 C962 742 986 672 1030 662 C1066 654 1094 696 1096 748 L1096 824 L968 824 Z" fill="#9bc36c"/>
+    <path d="M1132 798 C1136 720 1164 628 1218 614 L1228 614 L1228 820 L1132 820 Z" fill="#7ba956"/>
+    <!-- Main right 3-lobe fluffy organic tree crown -->
+    <path d="M1054 692 C1050 656 1072 624 1106 616 C1120 600 1146 594 1170 606 C1196 604 1218 624 1222 652 C1232 674 1226 710 1206 734 C1190 756 1166 768 1138 768 C1092 768 1058 734 1054 692 Z" fill="url(#tree-sun-right)"/>
+    <!-- Delicate right tree trunk -->
+    <path d="M1142 742 L1142 842 M1142 764 L1124 746 M1142 758 L1160 742" stroke="#26522e" stroke-width="6" stroke-linecap="round" fill="none" opacity="0.88"/>
+
+    <!-- Right midground soft curved hedge behind bike -->
+    <path d="M976 854 C1006 812 1054 796 1104 812 C1138 796 1182 798 1222 824 L1222 894 L976 894 Z" fill="#548c47"/>
+
+    <!-- Organic multi-lobe bush in front of house center -->
+    <path d="M424 854 C422 826 438 806 460 806 C470 790 494 788 510 802 C528 806 538 824 534 854 Z" fill="url(#bush-front-lit)"/>
+    <path d="M478 828 L478 854 M478 842 L466 832 M478 840 L492 832" stroke="#285530" stroke-width="3.2" stroke-linecap="round" fill="none" opacity="0.72"/>
+
+    <!-- Organic bushes right of house (replaces geometric circles) -->
+    <path d="M524 848 C524 814 548 790 578 796 C596 798 608 814 612 832 C626 822 648 824 660 848 Z" fill="#528945"/>
+    <path d="M674 868 C674 824 704 796 742 802 C770 806 792 828 798 868 Z" fill="#5a914b"/>
+
+    <!-- Tall organic bush next to landlord (soft lobe silhouette + delicate inner stems) -->
+    <path d="M262 844 C256 790 284 748 322 748 C358 748 384 786 382 838 C380 872 356 898 320 898 C282 898 266 878 262 844 Z" fill="url(#bush-mid-grad)"/>
+    <path d="M320 818 L320 896 M320 854 L298 832 M320 846 L340 828" stroke="#244f2c" stroke-width="4.5" stroke-linecap="round" fill="none" opacity="0.76"/>
+
+    <!-- Overlapping organic front hedge clusters in front of house left -->
+    <path d="M236 912 C238 878 262 856 292 862 C310 836 352 828 386 846 C410 852 426 870 434 884 C452 880 470 892 474 912 Z" fill="url(#bush-front-lit)"/>
+    <path d="M254 912 C272 886 306 876 340 886 C366 874 402 882 424 912 Z" fill="#467d3f" opacity="0.65"/>
+  </g>
+
+  <!-- Park Bench (left, crisp slatted wood + angled dark legs) -->
+  <g id="bench">
+    <rect x="26" y="830" width="112" height="9" rx="2" fill="#bacfa2"/>
+    <rect x="26" y="845" width="112" height="9" rx="2" fill="#a7c18f"/>
+    <rect x="18" y="860" width="128" height="10" rx="2" fill="#d3e3bc"/>
+    <rect x="20" y="870" width="124" height="4" fill="#779c6b"/>
+    <path d="M40 830 L34 902 M124 830 L130 902 M36 870 L32 904 M128 870 L132 904" stroke="#295232" stroke-width="4.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- 6. GROUND, PATHS & SWEEPING FOREGROUND HILLS -->
+  <g id="ground">
+    <path d="M0 894 Q320 886 640 894 Q920 884 1218 892 L1218 1292 L0 1292 Z" fill="url(#lawn-upper)"/>
+    <path d="M0 912 Q280 914 465 920 Q620 924 720 898 Q820 878 1020 888 L1020 916 Q790 914 630 946 Q340 956 0 940 Z" fill="#e6edd1" opacity="0.9"/>
+    <path d="M100 976 C260 996 420 1012 560 1018 C720 1024 850 974 1020 950 L1218 946 L1218 1080 L100 1080 Z" fill="#99b67d" opacity="0.58"/>
+    <path d="M120 1038 C230 1044 370 1052 485 1058 C610 1062 720 1020 855 980 C970 946 1088 948 1218 960 L1218 1292 L120 1292 Z" fill="url(#lawn-lower-hill)"/>
+    <path d="M115 1034 C225 1042 365 1048 485 1054 C548 1058 585 1062 585 1068 C585 1076 475 1086 355 1084 C235 1082 155 1072 115 1064 Z" fill="url(#path-cream)"/>
+    <path d="M0 970 C60 996 120 1042 180 1098 C240 1138 320 1152 420 1164 C520 1182 620 1210 720 1244 C820 1276 890 1288 945 1292 L0 1292 Z" fill="url(#hill-fg-sage)"/>
+    <path d="M0 937 C60 966 120 1012 180 1066 C236 1110 315 1134 420 1150 C520 1165 620 1196 720 1232 C820 1261 910 1282 985 1292 L830 1292 C770 1276 700 1250 620 1223 C520 1199 420 1175 320 1163 C240 1151 180 1130 120 1072 C60 1028 24 1012 0 1002 Z" fill="url(#wave-cream-grad)"/>
+    <path d="M0 1168 C110 1204 220 1252 400 1276 C505 1289 585 1292 660 1292 L0 1292 Z" fill="url(#hill-fg-low)" opacity="0.52"/>
+  </g>
+
+  <!-- Bicycle (rendered ABOVE ground, facing left like ref: handlebars left, saddle right) -->
+  <g id="bicycle">
+    <!-- Ground contact shadows -->
+    <ellipse cx="1080" cy="937" rx="34" ry="5" fill="#5e8056" opacity="0.38"/>
+    <ellipse cx="1188" cy="937" rx="34" ry="5" fill="#5e8056" opacity="0.38"/>
+    <!-- Wheels -->
+    <circle cx="1080" cy="896" r="38" fill="none" stroke="#22422e" stroke-width="6"/>
+    <circle cx="1080" cy="896" r="31" fill="none" stroke="#6f976d" stroke-width="1.5" opacity="0.65"/>
+    <circle cx="1188" cy="896" r="38" fill="none" stroke="#22422e" stroke-width="6"/>
+    <circle cx="1188" cy="896" r="31" fill="none" stroke="#6f976d" stroke-width="1.5" opacity="0.65"/>
+    <!-- Spokes -->
+    <g stroke="#557d59" stroke-width="1.4" opacity="0.72">
+      <line x1="1080" y1="860" x2="1080" y2="932"/>
+      <line x1="1044" y1="896" x2="1116" y2="896"/>
+      <line x1="1055" y1="871" x2="1105" y2="921"/>
+      <line x1="1055" y1="921" x2="1105" y2="871"/>
+      <line x1="1188" y1="860" x2="1188" y2="932"/>
+      <line x1="1152" y1="896" x2="1224" y2="896"/>
+      <line x1="1163" y1="871" x2="1213" y2="921"/>
+      <line x1="1163" y1="921" x2="1213" y2="871"/>
+    </g>
+    <!-- Diamond Frame (front fork on left x=1080, rear stays on right x=1188) -->
+    <path d="M1188 896 L1138 898 L1100 842 L1156 844 Z" fill="none" stroke="#4f8b4e" stroke-width="5.5" stroke-linejoin="round"/>
+    <path d="M1138 898 L1164 824" fill="none" stroke="#4f8b4e" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M1080 896 L1106 818 L1088 816 M1106 818 L1120 822" fill="none" stroke="#4f8b4e" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Saddle (right) & Handlebar grip (left) -->
+    <path d="M1150 820 C1154 816 1172 816 1180 820 C1182 823 1176 826 1164 826 L1152 824 Z" fill="#d9e5c2"/>
+    <path d="M1082 814 L1098 814" stroke="#2b5733" stroke-width="5" stroke-linecap="round"/>
+    <!-- Crankset & hubs -->
+    <circle cx="1138" cy="898" r="9" fill="#2e5c35"/>
+    <circle cx="1138" cy="898" r="4" fill="#92b681"/>
+    <circle cx="1080" cy="896" r="4.5" fill="#22422e"/>
+    <circle cx="1188" cy="896" r="4.5" fill="#22422e"/>
+  </g>
+
+  <!-- 7. LEFT CHARACTER: LANDLORD (fixed trouser shadow, editorial faceless style, refined hair/hands/shoes) -->
+  <g id="landlord">
+    <ellipse cx="168" cy="1051" rx="44" ry="7.5" fill="#7a9a6c" opacity="0.42"/>
+    <ellipse cx="274" cy="1050" rx="44" ry="7.5" fill="#7a9a6c" opacity="0.42"/>
+
+    <!-- Trousers (clean silhouette + inner shade strictly inside right leg) -->
+    <path d="M161 826 L246 826 L271 1020 L238 1026 L205 892 L173 1026 L140 1020 Z" fill="#1a3528"/>
+    <path d="M205 876 L216 892 L244 1025 L238 1026 L205 892 Z" fill="#12271e" opacity="0.5"/>
+    <path d="M161 826 L186 826 L160 1022 L140 1020 Z" fill="#234535" opacity="0.28"/>
+
+    <!-- Sleek Tapered White Sneakers -->
+    <!-- Left sneaker -->
+    <path d="M141 1018 L171 1020 L195 1036 C201 1040 199 1050 190 1051 L143 1051 C136 1051 135 1044 137 1034 Z" fill="#f5f6ee"/>
+    <path d="M137 1045 L197 1045 C197 1049 194 1052 189 1052 L143 1052 C138 1052 136 1049 137 1045 Z" fill="#ccd3c2"/>
+    <path d="M168 1026 L178 1030 M174 1031 L184 1035" stroke="#b6c0ad" stroke-width="1.8" stroke-linecap="round"/>
+    <!-- Right sneaker -->
+    <path d="M241 1020 L271 1018 L299 1033 C305 1036 304 1047 296 1048 L244 1048 C239 1048 238 1041 240 1031 Z" fill="#f5f6ee"/>
+    <path d="M239 1042 L302 1042 C302 1046 299 1049 294 1049 L244 1049 C240 1049 239 1046 239 1042 Z" fill="#ccd3c2"/>
+    <path d="M271 1024 L282 1028 M279 1028 L289 1032" stroke="#b6c0ad" stroke-width="1.8" stroke-linecap="round"/>
+
+    <!-- Waving Right Arm (smooth continuous shoulder-to-hand silhouette, sealed armpit) -->
+    <g>
+      <path d="M236 744 L276 780 L262 798 L226 772 Z" fill="#f8b789"/>
+      <g class="anim-wave">
+        <path d="M260 794 C266 802 278 802 284 793 L309 738 L292 730 L263 779 Z" fill="url(#skin-grad)"/>
+        <!-- Palm -->
+        <path d="M291 734 C287 723 291 711 299 705 L317 713 C321 723 315 736 306 742 Z" fill="#fdc093"/>
+        <!-- Thumb + 4 refined slender fingers -->
+        <path d="M292 724 C286 717 286 708 291 705 C295 703 298 709 299 717" fill="#fdc093"/>
+        <path d="M298 710 L301 688 C302 684 306 685 306 690 L304 712" fill="#fdc093"/>
+        <path d="M304 710 L310 685 C311 681 315 683 315 688 L310 714" fill="#fdc093"/>
+        <path d="M310 714 L318 692 C319 688 323 690 322 695 L315 719" fill="#fdc093"/>
+        <path d="M315 720 L322 705 C324 701 327 704 325 709 L318 728" fill="#fdc093"/>
+      </g>
+    </g>
+
+    <!-- T-shirt torso + soft rounded sleeves & neckline highlight -->
+    <path d="M168 708 C186 698 224 698 242 708 C254 714 266 728 274 746 L252 776 L246 764 L249 832 L159 832 L164 766 L142 770 C142 746 149 720 168 708 Z" fill="url(#landlord-shirt-grad)"/>
+    <!-- Subtle collar & shoulder highlight -->
+    <path d="M192 703 C202 712 218 712 228 703" fill="none" stroke="#7cb688" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M238 712 L267 745 L252 769 L246 756" fill="#7ab587" opacity="0.28"/>
+
+    <!-- Left arm holding briefcase (with sleeve cast shadow) -->
+    <path d="M144 768 L167 768 L160 874 L138 874 Z" fill="url(#skin-grad)"/>
+    <path d="M144 768 L167 768 L166 782 L143 782 Z" fill="url(#skin-shadow)"/>
+
+    <!-- Briefcase (crisp 3D bevel + curved stitched flap) -->
+    <g transform="rotate(8 142 920)">
+      <path d="M122 878 C122 858 158 858 158 878" fill="none" stroke="#2c4e38" stroke-width="6" stroke-linecap="round"/>
+      <rect x="96" y="876" width="90" height="76" rx="9" fill="#1a3829"/>
+      <!-- Right side 3D depth rim -->
+      <path d="M174 878 L179 878 C184 878 186 882 186 887 L186 943 C186 948 184 952 179 952 L174 952 Z" fill="#2e523c" opacity="0.72"/>
+      <!-- Curved front flap seam -->
+      <path d="M96 904 C118 914 158 914 178 905" fill="none" stroke="#53785c" stroke-width="2.2"/>
+      <!-- Buckle clasp -->
+      <rect x="132" y="905" width="14" height="12" rx="2.5" fill="#a2bb9a"/>
+      <rect x="136" y="909" width="6" height="4" rx="1" fill="#264532"/>
+    </g>
+    <!-- Curled hand gripping briefcase handle (layered in front of handle top) -->
+    <path d="M137 868 C135 879 141 887 151 887 C159 887 164 879 162 869 Z" fill="#fdc093"/>
+    <path d="M142 878 L156 878" stroke="#e49a6e" stroke-width="1.8" stroke-linecap="round"/>
+
+    <!-- Neck & Head (clean editorial minimalist style: no dot eye, sculpted wavy pompadour) -->
+    <rect x="197" y="688" width="24" height="24" rx="10" fill="#f3ab7c"/>
+    <circle cx="197" cy="670" r="7.5" fill="#f8b789"/>
+    <path d="M196 654 C196 636 238 634 240 658 C242 680 232 696 214 696 C200 696 196 680 196 654 Z" fill="#fdc093"/>
+    <!-- Sculpted pompadour hair matching ref -->
+    <path d="M196 668 C189 664 185 654 186 644 C187 632 195 625 205 623 C211 619 221 618 231 621 C238 618 244 620 245 627 C246 636 238 646 223 647 C212 647 205 651 203 662 L199 668 Z" fill="#152f24"/>
+    <!-- Warm gentle smile -->
+    <path d="M222 678 C227 681 232 680 235 676" fill="none" stroke="#c36f58" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+
+  <!-- 8. RIGHT CHARACTER: BOARDER WOMAN (flowing S-wave hair, sleek hands, natural tote & sleeves) -->
+  <g id="boarder">
+    <!-- Tote Bag Body hanging smoothly behind right arm & hip -->
+    <path d="M968 936 L1048 936 L1088 1138 C1092 1166 1072 1188 1044 1190 L972 1190 L954 1054 Z" fill="#2a5431"/>
+    <path d="M1042 940 L1078 1134 C1082 1158 1066 1176 1044 1180" fill="none" stroke="#3f7048" stroke-width="3" opacity="0.48"/>
+
+    <!-- Flowing Organic S-Wave Hair Silhouette -->
+    <path d="M846 564 C886 550 936 554 966 582 C992 606 998 652 1018 692 C1032 720 1054 740 1044 768 C1034 794 998 806 966 798 C932 790 896 798 866 796 L806 792 C784 784 776 756 786 724 C794 698 808 684 812 652 C814 628 800 614 806 592 C812 572 828 566 846 564 Z" fill="url(#boarder-hair-grad)"/>
+    <!-- Soft layered hair wave highlights -->
+    <path d="M950 584 C976 612 984 660 1008 704 C1022 730 1034 756 1018 776 C1004 792 982 790 968 780" fill="none" stroke="url(#hair-sheen)" stroke-width="18" stroke-linecap="round"/>
+    <path d="M810 738 C800 758 806 778 824 786" fill="none" stroke="#2c5442" stroke-width="8" stroke-linecap="round" opacity="0.5"/>
+
+    <!-- Dark Skirt -->
+    <path d="M768 1058 L978 1058 L1012 1292 L714 1292 Z" fill="#183226"/>
+    <path d="M768 1058 L978 1058 L982 1084 L762 1084 Z" fill="#132920"/>
+    <path d="M830 1084 L814 1292 L848 1292 L854 1084 Z" fill="#11241c" opacity="0.62"/>
+    <path d="M912 1084 L946 1292 L976 1292 L932 1084 Z" fill="#214233" opacity="0.38"/>
+
+    <!-- Left Arm (tapered, smooth elbow & graceful pointing hand) -->
+    <path d="M742 894 L704 938 L646 806 L614 818 L674 964 C684 986 710 990 732 968 L776 914 Z" fill="url(#skin-grad)"/>
+    <!-- Soft sleeve shadow tucked cleanly under left cuff -->
+    <path d="M736 902 L772 918 L758 936 L724 916 Z" fill="url(#skin-shadow)"/>
+    <!-- Graceful Feminine Pointing Hand -->
+    <g>
+      <!-- Wrist & palm -->
+      <path d="M614 820 C600 810 594 794 599 780 C604 768 616 764 628 770 L646 798 L638 820 Z" fill="#fcc091"/>
+      <!-- Slender pointing index finger -->
+      <path d="M619 777 L589 742 C586 738 591 733 596 737 L633 769 Z" fill="#fdc497"/>
+      <!-- Softly shaded curled fingers & thumb -->
+      <path d="M602 784 C609 781 616 784 620 791 C614 794 606 793 601 789 Z" fill="#f3a97c"/>
+      <path d="M605 796 C612 794 618 797 621 803 C615 805 608 804 604 800 Z" fill="#f1a476"/>
+      <path d="M623 778 C631 774 639 778 641 786" fill="none" stroke="#e5976b" stroke-width="2" stroke-linecap="round"/>
+    </g>
+
+    <!-- Cream White T-Shirt (soft curved scoop neckline + natural waist hem) -->
+    <path d="M792 778 C816 772 838 772 856 784 C882 798 914 794 938 776 C948 776 958 778 968 780 C1000 788 1024 812 1036 852 L1056 924 L982 952 L968 920 L958 1066 C896 1074 824 1074 764 1064 L772 910 L760 932 L714 900 L746 832 C760 800 774 782 792 778 Z" fill="url(#boarder-shirt-grad)"/>
+    <!-- Subtle shirt folds -->
+    <path d="M772 910 L794 902 L790 1064 L764 1064 Z" fill="#e5decc" opacity="0.48"/>
+    <path d="M838 776 C864 800 908 800 936 776" fill="none" stroke="#e4ddcb" stroke-width="2.5"/>
+
+    <!-- Sleek Tote Bag Shoulder Strap (neatly curved down inside right shoulder) -->
+    <path d="M956 778 C938 796 930 842 940 896 C948 940 960 994 968 1066 L990 1066 C984 996 972 940 964 892 C956 840 962 802 978 786 Z" fill="#2e5b31"/>
+    <!-- Right sleeve neatly overlapping strap top -->
+    <path d="M976 784 C1004 794 1024 818 1036 852 L1056 924 L982 952 L966 904 C960 854 962 812 976 784 Z" fill="url(#boarder-shirt-grad)"/>
+    <path d="M982 952 L1056 924 L1050 935 L984 959 Z" fill="#dfd8c6" opacity="0.5"/>
+
+    <!-- Neck & Delicate Profile Face (extended base seals scoop neckline completely) -->
+    <path d="M856 712 L906 712 L934 780 C916 804 858 804 836 780 L856 754 Z" fill="#f7b689"/>
+    <!-- Soft curved chin shadow on neck -->
+    <path d="M858 720 C874 726 890 724 902 714 L904 726 C888 736 868 736 858 728 Z" fill="#e59c6f" opacity="0.45"/>
+    <!-- Soft delicate profile face -->
+    <path d="M824 614 C846 600 886 604 904 630 C916 648 916 686 902 706 C886 725 852 730 832 722 C818 716 815 698 816 682 L806 671 C803 668 804 663 808 659 L818 646 C818 630 820 618 824 614 Z" fill="#fcc091"/>
+    <!-- Warm subtle smile -->
+    <path d="M819 689 C826 694 835 692 840 686" fill="none" stroke="#c36c58" stroke-width="2.8" stroke-linecap="round"/>
+    <!-- Front hair sweeping gracefully over crown to ear -->
+    <path d="M816 626 C818 602 838 584 868 584 C904 584 934 612 938 656 C940 686 932 716 912 732 L906 686 C900 662 880 650 860 634 C844 622 836 606 832 598 C824 606 820 616 816 626 Z" fill="#183226"/>
+    <!-- Delicate Ear -->
+    <path d="M896 654 C912 652 918 672 908 688 C902 696 892 696 888 690 Z" fill="#fcc091"/>
+
+    <!-- Smartphone tilted -10 deg matching ref -->
+    <g transform="rotate(-10 800 906)">
+      <rect x="767" y="854" width="66" height="108" rx="12" fill="#214231"/>
+      <rect x="770" y="857" width="60" height="102" rx="10" fill="none" stroke="#39614a" stroke-width="2" opacity="0.72"/>
+      <circle cx="785" cy="872" r="4" fill="#14291e"/>
+      <circle cx="798" cy="872" r="2.8" fill="#14291e"/>
+    </g>
+
+    <!-- Right Arm holding phone (sleek forearm + soft sleeve shadow + seamless wrist join) -->
+    <path d="M1032 930 L1042 1002 C1044 1030 1020 1046 990 1038 L836 966 L852 930 L986 982 L982 948 Z" fill="url(#skin-grad)"/>
+    <!-- Sleeve cast shadow on upper right arm -->
+    <path d="M982 948 L1032 930 L1036 950 L984 966 Z" fill="url(#skin-shadow)"/>
+    <!-- Refined hand gripping smartphone (slender fingers + thumb, seamless palm) -->
+    <g>
+      <!-- Palm & thumb along right edge of phone -->
+      <path d="M866 940 L836 906 C829 898 818 898 814 906 C812 911 818 918 824 924 L826 962 L854 972 Z" fill="#fcc091"/>
+      <!-- 3 sleek rounded fingers wrapping across phone back -->
+      <path d="M838 924 L796 908 C790 906 787 913 793 917 L832 934 Z" fill="#fdc497"/>
+      <path d="M836 937 L794 925 C788 923 786 931 792 934 L832 947 Z" fill="#fcc091"/>
+      <path d="M838 951 L800 942 C794 941 793 948 799 951 L836 963 Z" fill="#f9b88a"/>
+      <!-- Soft finger crease lines -->
+      <path d="M798 924 L828 934 M798 939 L828 948" stroke="#e4996e" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
+    </g>
+  </g>
+
+  <!-- 9. FOREGROUND BOTANICAL FOLIAGE (clean glossy radial shading, zero clunky strokes) -->
+  <g id="fg-foliage" class="anim-leaves">
+    <!-- Tall right leaf behind -->
+    <path d="M1112 1292 C1084 1168 1106 1006 1192 958 C1214 946 1226 954 1226 980 L1226 1292 Z" fill="url(#fg-leaf-tall)"/>
+    <path d="M1108 1216 C1094 1112 1116 1012 1194 960 C1202 955 1208 954 1212 956 C1132 1010 1108 1114 1116 1216 Z" fill="#9bc976" opacity="0.45"/>
+    <path d="M1162 1292 C1142 1180 1170 1068 1226 1034 L1226 1292 Z" fill="#204a28"/>
+
+    <!-- Left foreground rounded leaf -->
+    <path d="M836 1292 C852 1198 920 1156 992 1166 C1040 1174 1068 1222 1074 1292 L836 1292 Z" fill="url(#fg-leaf-left)"/>
+    <path d="M842 1286 C856 1202 918 1160 988 1168 C924 1166 864 1208 848 1286 Z" fill="#8cbd6b" opacity="0.38"/>
+    <!-- Inner deeper leaf tucked at bottom-left -->
+    <path d="M886 1292 C912 1238 964 1220 1022 1234 L1042 1292 Z" fill="url(#fg-leaf-deep)"/>
+
+    <!-- Large foreground hero leaf overlapping bottom-right -->
+    <path d="M998 1292 C964 1214 974 1142 1044 1122 C1114 1102 1188 1164 1214 1292 Z" fill="url(#fg-leaf-hero)"/>
+    <!-- Crisp subtle specular rim along upper-left edge -->
+    <path d="M988 1192 C986 1154 1010 1130 1046 1122 C1086 1114 1128 1128 1160 1168 C1126 1136 1084 1122 1046 1130 C1014 1138 994 1160 992 1192 Z" fill="#a2cf7b" opacity="0.5"/>
+    <!-- Soft subtle leaf vein crease -->
+    <path d="M1058 1130 C1098 1176 1130 1230 1154 1292" fill="none" stroke="#1f4726" stroke-width="2.2" opacity="0.32"/>
+  </g>
+
+  <!-- 10. FLOATING UI: LOCATION PIN, LISTING CARD & SECURITY SHIELD -->
+  <path d="M336 476 C366 476 382 496 404 516" fill="none" stroke="#edf5e7" stroke-width="3" stroke-linecap="round" opacity="0.82"/>
+
+  <!-- Location Pin Badge -->
+  <g id="ui-pin" class="anim-pin" filter="url(#soft-shadow)">
+    <path d="M254 420 L302 420 Q338 420 338 456 L338 492 Q338 518 318 532 L286 554 Q278 560 270 554 L238 532 Q218 518 218 492 L218 456 Q218 420 254 420 Z" fill="url(#pin-card-grad)" stroke="#ffffff" stroke-width="2.5" stroke-opacity="0.92"/>
+    <path d="M278 447 C261 447 251 459 251 475 C251 494 274 514 278 519 C282 514 305 494 305 475 C305 459 295 447 278 447 Z" fill="#448b47"/>
+    <circle cx="278" cy="474" r="10.5" fill="#f8fbf4"/>
+  </g>
+
+  <!-- Listing Preview Card (upgraded 3/4 perspective cottage thumbnail + plump rounded stars) -->
+  <g id="ui-card" class="anim-card">
+    <g filter="url(#card-shadow)">
+      <path d="M446 402 L748 438 Q790 444 790 484 L790 558 Q790 600 748 600 L446 600 Q405 600 405 558 L405 444 Q405 398 446 402 Z" fill="url(#listing-card-grad)" stroke="#ffffff" stroke-width="2"/>
+
+      <!-- 3/4 Perspective Cottage Thumbnail -->
+      <g clip-path="url(#thumb-clip)">
+        <rect x="432" y="420" width="146" height="158" fill="url(#thumb-sky)"/>
+        <!-- Soft sky clouds -->
+        <path d="M432 468 C448 452 476 452 490 468 L432 468 Z" fill="#ffffff" opacity="0.52"/>
+        <ellipse cx="552" cy="468" rx="30" ry="12" fill="#ffffff" opacity="0.45"/>
+        <!-- Mini foliage behind cottage -->
+        <ellipse cx="446" cy="526" rx="22" ry="30" fill="#3a6f3a"/>
+        <ellipse cx="566" cy="532" rx="18" ry="26" fill="#4b8344"/>
+        <!-- Left shaded side wall of mini cottage (3/4 perspective) -->
+        <polygon points="458,504 494,494 494,552 458,552" fill="#c7d0b6"/>
+        <rect x="466" y="514" width="9" height="14" fill="#899c7c" opacity="0.72"/>
+        <rect x="480" y="512" width="9" height="14" fill="#899c7c" opacity="0.72"/>
+        <!-- Bright front gable wall of mini cottage -->
+        <polygon points="494,494 522,470 552,504 552,554 494,554" fill="#f1efe0"/>
+        <polygon points="494,494 522,470 552,504 552,512 522,480 494,502" fill="#d3d6be"/>
+        <!-- Front doorway & warm window -->
+        <rect x="506" y="516" width="14" height="36" fill="#dcdcc2" stroke="#aab396" stroke-width="1.5"/>
+        <rect x="524" y="516" width="14" height="36" fill="#fff2c2" stroke="#b9bf9d" stroke-width="1.5"/>
+        <!-- 3/4 Dark Green Pitched Roof -->
+        <polygon points="448,506 496,466 522,464 494,498" fill="#2c5339"/>
+        <polygon points="522,464 562,504 554,510 522,476 494,498 488,494" fill="#3d6a49"/>
+        <!-- Mini bushes & sunlit front lawn -->
+        <path d="M432 558 C444 536 468 532 484 548 C494 542 508 548 512 560 L432 560 Z" fill="#3b723b"/>
+        <path d="M532 556 C542 540 562 538 578 552 L578 564 L532 564 Z" fill="#4b8344"/>
+        <rect x="432" y="556" width="146" height="22" fill="#639a51"/>
+        <path d="M432 562 Q502 554 578 568 L578 578 L432 578 Z" fill="#82b360"/>
+      </g>
+
+      <!-- 5 Plump Rounded Green Stars -->
+      <g fill="#5ba658" stroke="#5ba658" stroke-width="3.2" stroke-linejoin="round">
+        <path transform="translate(613.5, 472.5) scale(0.92)" d="M0,-12.5 L3.8,-4.6 L12.5,-3.6 L5.9,2.8 L7.6,11.6 L0,7 L-7.6,11.6 L-5.9,2.8 L-12.5,-3.6 L-3.8,-4.6 Z"/>
+        <path transform="translate(645.0, 475.5) scale(0.92)" d="M0,-12.5 L3.8,-4.6 L12.5,-3.6 L5.9,2.8 L7.6,11.6 L0,7 L-7.6,11.6 L-5.9,2.8 L-12.5,-3.6 L-3.8,-4.6 Z"/>
+        <path transform="translate(677.0, 477.5) scale(0.92)" d="M0,-12.5 L3.8,-4.6 L12.5,-3.6 L5.9,2.8 L7.6,11.6 L0,7 L-7.6,11.6 L-5.9,2.8 L-12.5,-3.6 L-3.8,-4.6 Z"/>
+        <path transform="translate(707.5, 480.5) scale(0.92)" d="M0,-12.5 L3.8,-4.6 L12.5,-3.6 L5.9,2.8 L7.6,11.6 L0,7 L-7.6,11.6 L-5.9,2.8 L-12.5,-3.6 L-3.8,-4.6 Z"/>
+        <path transform="translate(738.0, 482.5) scale(0.92)" d="M0,-12.5 L3.8,-4.6 L12.5,-3.6 L5.9,2.8 L7.6,11.6 L0,7 L-7.6,11.6 L-5.9,2.8 L-12.5,-3.6 L-3.8,-4.6 Z"/>
+      </g>
+
+      <g transform="translate(600, 513) rotate(4.2)">
+        <rect x="0" y="0" width="118" height="10" rx="5" fill="#d5e1ca"/>
+        <rect x="0" y="28" width="88" height="10" rx="5" fill="#d5e1ca"/>
+      </g>
+    </g>
+
+    <g filter="url(#soft-shadow)">
+      <circle cx="737.5" cy="592.5" r="40" fill="url(#check-circle-grad)" stroke="#f9fbf5" stroke-width="5"/>
+      <path d="M721 593 L733 605 L756 580" fill="none" stroke="#ffffff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <!-- Floating Security Shield + Padlock (beveled glass rim + glossy two-tone split core) -->
+  <g id="ui-shield" class="anim-shield" filter="url(#shield-glow)">
+    <!-- Outer frosted glass container -->
+    <path d="M976 266 C992 263 1006 267 1020 278 L1062 310 C1076 320 1080 334 1080 354 L1080 456 C1080 502 1052 526 978 546 C888 566 848 524 824 456 L802 338 C798 314 808 298 830 293 Z" fill="url(#shield-outer-fill)" stroke="url(#shield-outer-stroke)" stroke-width="2.8"/>
+    <!-- Middle frosted beveled shield -->
+    <path d="M950 304 L1042 338 C1050 342 1054 350 1054 360 C1052 444 1026 502 951 536 C876 502 850 444 846 356 C846 346 850 338 858 334 Z" fill="url(#shield-mid-fill)" stroke="url(#shield-mid-stroke)" stroke-width="4.2"/>
+    <!-- Core solid emerald shield with glossy vertical two-tone split -->
+    <g clip-path="url(#shield-core-clip)">
+      <rect x="880" y="340" width="71" height="168" fill="url(#shield-core-left)"/>
+      <rect x="951" y="340" width="72" height="168" fill="url(#shield-core-right)"/>
+    </g>
+    <!-- Crisp inner highlight edge on core shield -->
+    <path d="M951 344 L1014 368 C1018 370 1020 374 1020 380 C1018 438 998 480 951 504 C904 480 884 438 882 380 C882 374 884 370 888 368 Z" fill="none" stroke="#a6d79f" stroke-width="1.5" opacity="0.45"/>
+    <!-- Padlock Icon -->
+    <path d="M934 414 L934 398 C934 384 964 384 964 398 L964 414" fill="none" stroke="#ffffff" stroke-width="9.5" stroke-linecap="round"/>
+    <rect x="920" y="411" width="58" height="47" rx="9.5" fill="#ffffff"/>
+    <circle cx="949" cy="430" r="6.2" fill="#2c6f35"/>
+    <path d="M946 433 L952 433 L954 446 L944 446 Z" fill="#2c6f35"/>
+  </g>
+
+  <!-- 11. PAPER AIRPLANE & DASHED FLIGHT TRAIL -->
+  <g id="paper-plane">
+    <path class="anim-trail" d="M722 266 C788 212 850 180 918 196 C978 210 1018 220 1054 198" fill="none" stroke="url(#trail-fade)" stroke-width="3.5" stroke-dasharray="10 10" stroke-linecap="round"/>
+    <g class="anim-plane">
+      <polygon points="1016,138 1160,104 1052,162" fill="#f7faf0"/>
+      <polygon points="1052,162 1160,104 1054,195" fill="#b4cfa5"/>
+      <polygon points="1054,195 1084,174 1068,167" fill="#7da371"/>
+      <polygon points="1068,167 1160,104 1106,193" fill="#eff5e7"/>
+    </g>
+  </g>
+
+  <!-- 12. TYPOGRAPHY -->
+  <g id="copy" font-family="'Hanken Grotesk', 'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif">
+    <text x="82" y="157" fill="#ffffff" font-size="70" font-weight="700" letter-spacing="-1.6">Find your haven,</text>
+    <text x="82" y="238" fill="#ffffff" font-size="70" font-weight="700" letter-spacing="-1.6">right next door.</text>
+    <text x="82" y="301" fill="#eaf3e4" font-size="29.5" font-weight="400" letter-spacing="-0.25">Verified boarding houses near you,</text>
+    <text x="82" y="338" fill="#eaf3e4" font-size="29.5" font-weight="400" letter-spacing="-0.25">managed by trusted landlords.</text>
+  </g>
+</svg>

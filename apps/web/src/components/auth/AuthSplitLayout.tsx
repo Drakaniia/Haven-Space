@@ -2,8 +2,8 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Icon } from '../ui/Icon';
 
-/** Canonical auth artwork (spec `auth-hero-map-locale`): its headline is baked into the pixels. */
-export const AUTH_PANEL_IMAGE = '/assets/images/public/login_hero.webp';
+/** Canonical auth artwork (spec `auth-hero-map-locale`): real animated vector SVG. */
+export const AUTH_PANEL_IMAGE = '/assets/images/public/login_hero.svg';
 
 /** Describes the artwork's baked-in headline for screen readers. */
 export const AUTH_PANEL_IMAGE_ALT =
