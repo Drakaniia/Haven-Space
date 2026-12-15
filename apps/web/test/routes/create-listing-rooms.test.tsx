@@ -17,15 +17,15 @@ import {
   roomTypeForCapacity,
   roomTypeLabel,
   roomsToDiscard,
-} from '../../src/lib/room-drafts';
-import { RoomFormFields } from '../../src/components/rooms/RoomFormFields';
+} from '../../src/features/rooms/room-drafts';
+import { RoomFormFields } from '../../src/features/rooms/components/RoomFormFields';
 import {
   cleanRoomType,
   freeSlotsLabel,
   isRoomAvailable,
   roomStatusLabel,
-} from '../../src/components/rooms/detail-helpers';
-import type { RoomDetail } from '../../src/lib/types';
+} from '../../src/features/rooms/components/detail-helpers';
+import type { RoomDetail } from '@haven-space/contracts/listings';
 
 afterEach(() => cleanup());
 
@@ -284,13 +284,13 @@ describe('create-listing page contract', () => {
     'utf8'
   );
   const roomList = readFileSync(
-    join(import.meta.dir, '../..', 'src', 'components', 'rooms', 'LandlordRoomList.tsx'),
+    join(import.meta.dir, '../..', 'src', 'features', 'rooms', 'components', 'LandlordRoomList.tsx'),
     'utf8'
   );
   // The add-room dialog was extracted so the rooms page and the listing edit page
   // create rooms the same way (`landlord-rooms-grid` D17).
   const roomFormModal = readFileSync(
-    join(import.meta.dir, '../..', 'src', 'components', 'rooms', 'RoomFormModal.tsx'),
+    join(import.meta.dir, '../..', 'src', 'features', 'rooms', 'components', 'RoomFormModal.tsx'),
     'utf8'
   );
 
@@ -342,8 +342,9 @@ describe('create-listing page contract', () => {
         import.meta.dir,
         '../..',
         'src',
-        'components',
+        'features',
         'admin',
+        'components',
         'sections',
         'PropertiesSection.tsx'
       ),

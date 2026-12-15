@@ -20,7 +20,7 @@ const routesRoot = join(import.meta.dir, '../..', 'src', 'routes');
 
 // Import statements only — a comment that mentions `RoleShell` (the payments
 // leaves carry one explaining where the shell lives) is not a second shell.
-const ROLE_SHELL_IMPORT = /from\s+['"][^'"]*components\/layout\/RoleShell['"]/;
+const ROLE_SHELL_IMPORT = /from\s+['"][^'"]*shared\/layout\/RoleShell['"]/;
 // The `Protected` wrapper's *JSX*, not a bare import: `boarder/find-a-room/$id/apply.tsx`
 // has carried an unused `Protected` import since before this fix.
 const PROTECTED_JSX = /<Protected[\s/>]/;

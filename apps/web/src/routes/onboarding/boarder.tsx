@@ -1,20 +1,20 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
-import { AuthAlert } from '../../components/auth/AuthAlert';
-import { Protected } from '../../components/auth/Protected';
-import { WizardLayout } from '../../components/onboarding/WizardLayout';
-import { RoleShell } from '../../components/layout/RoleShell';
+import { AuthAlert } from '../../features/auth/components/AuthAlert';
+import { Protected } from '../../features/auth/components/Protected';
+import { WizardLayout } from '../../features/onboarding/components/WizardLayout';
+import { RoleShell } from '../../shared/layout/RoleShell';
 import {
   StepProfile,
   type BoarderProfileStepData,
-} from '../../components/onboarding/boarder/StepProfile';
+} from '../../features/onboarding/components/boarder/StepProfile';
 import {
   StepPreferences,
   type BoarderPreferencesStepData,
-} from '../../components/onboarding/boarder/StepPreferences';
-import { BOARDER_NAV } from '../../lib/nav';
-import { updateOnboardingData } from '../../lib/api/account';
-import { useAuth } from '../../lib/auth-context';
+} from '../../features/onboarding/components/boarder/StepPreferences';
+import { BOARDER_NAV } from '../../shared/navigation/nav';
+import { updateOnboardingData } from '../../features/settings/account.api';
+import { useAuth } from '../../features/auth/auth-context';
 
 export const Route = createFileRoute('/onboarding/boarder')({
   component: () => (

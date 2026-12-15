@@ -1,44 +1,44 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { PropertyDetailHeader } from '../../../../components/properties/PropertyDetailHeader';
+import { PropertyDetailHeader } from '../../../../features/properties/components/PropertyDetailHeader';
 import {
   PropertyDetailsCard,
   PublicListingCard,
   RoomSummaryCard,
-} from '../../../../components/properties/PropertyOverview';
-import { PropertyPublicListing } from '../../../../components/properties/PropertyPublicListing';
-import { PropertyTabs } from '../../../../components/properties/PropertyTabs';
-import { PublicationToggle } from '../../../../components/properties/PublicationToggle';
-import { Button, buttonClasses } from '../../../../components/ui/Button';
-import { Card } from '../../../../components/ui/Card';
-import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
-import { EmptyState } from '../../../../components/ui/EmptyState';
-import { ErrorState } from '../../../../components/ui/ErrorState';
-import { Spinner } from '../../../../components/ui/Spinner';
-import { StatusBadge } from '../../../../components/ui/StatusBadge';
-import { ToastStack, useToasts } from '../../../../components/ui/Toast';
-import { deleteProperty, getApplications, getProperty } from '../../../../lib/api/landlord';
-import { ApiRequestError } from '../../../../lib/api/http';
-import { useAuth } from '../../../../lib/auth-context';
+} from '../../../../features/properties/components/PropertyOverview';
+import { PropertyPublicListing } from '../../../../features/properties/components/PropertyPublicListing';
+import { PropertyTabs } from '../../../../features/properties/components/PropertyTabs';
+import { PublicationToggle } from '../../../../features/properties/components/PublicationToggle';
+import { Button, buttonClasses } from '../../../../shared/ui/Button';
+import { Card } from '../../../../shared/ui/Card';
+import { ConfirmDialog } from '../../../../shared/ui/ConfirmDialog';
+import { EmptyState } from '../../../../shared/ui/EmptyState';
+import { ErrorState } from '../../../../shared/ui/ErrorState';
+import { Spinner } from '../../../../shared/ui/Spinner';
+import { StatusBadge } from '../../../../shared/ui/StatusBadge';
+import { ToastStack, useToasts } from '../../../../shared/ui/Toast';
+import { deleteProperty, getApplications, getProperty } from '../../../../features/landlord/landlord.api';
+import { ApiRequestError } from '../../../../shared/api/http';
+import { useAuth } from '../../../../features/auth/auth-context';
 import {
   DEFAULT_PROPERTY_TAB,
   toPropertyTabKey,
   type PropertyTabKey,
-} from '../../../../lib/property-tabs';
-import { publicDetailPath } from '../../../../lib/routes';
-import { setPendingToast } from '../../../../lib/toast';
+} from '../../../../features/properties/property-tabs';
+import { publicDetailPath } from '../../../../shared/navigation/routes';
+import { setPendingToast } from '../../../../shared/ui/pending-toast';
 import {
   formatCardDate,
   propertyAddress,
   roomsLabel,
-} from '../../../../components/properties/PropertyCard';
-import { Icon } from '../../../../components/ui/Icon';
+} from '../../../../features/properties/components/PropertyCard';
+import { Icon } from '../../../../shared/ui/Icon';
 import {
   isFullProperty,
   listingStatusPill,
   listingStatusTone,
-} from '../../../../lib/listing-status';
+} from '../../../../features/properties/listing-status';
 
 export const Route = createFileRoute('/landlord/properties/$id/')({
   // Non-throwing, like the admin console's `toAdminSectionKey`: an absent or

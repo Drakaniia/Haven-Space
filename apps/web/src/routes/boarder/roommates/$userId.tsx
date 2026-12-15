@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, buttonClasses } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
-import { Field, SelectInput, TextArea } from '../../../components/ui/Field';
-import { Modal } from '../../../components/ui/Modal';
-import { Skeleton } from '../../../components/ui/Skeleton';
-import { ToastStack, useToasts } from '../../../components/ui/Toast';
+import { Button, buttonClasses } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
+import { Field, SelectInput, TextArea } from '../../../shared/ui/Field';
+import { Modal } from '../../../shared/ui/Modal';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { ToastStack, useToasts } from '../../../shared/ui/Toast';
 import {
   CompatibilityPill,
   DetailRow,
@@ -17,7 +17,7 @@ import {
   budgetRange,
   errorMessage,
   formatDay,
-} from '../../../components/roommates/RoommateBits';
+} from '../../../features/roommates/components/RoommateBits';
 import {
   GENDER_LABEL,
   OCCUPATION_LABEL,
@@ -31,8 +31,8 @@ import {
   sendRoommateRequest,
   type ReportReason,
   type RoommateDetail,
-} from '../../../lib/api/roommates';
-import { useAuth } from '../../../lib/auth-context';
+} from '../../../features/roommates/roommates.api';
+import { useAuth } from '../../../features/auth/auth-context';
 
 export const Route = createFileRoute('/boarder/roommates/$userId')({
   component: RoommateDetailPage,

@@ -1,10 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { RequireTenancy } from '../../components/boarder/FeatureGate';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { Card } from '../../components/ui/Card';
-import { Icon } from '../../components/ui/Icon';
-import { useBoarderNav } from '../../lib/use-boarder-nav';
+import { RequireTenancy } from '../../features/boarder/components/FeatureGate';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { Card } from '../../shared/ui/Card';
+import { Icon } from '../../shared/ui/Icon';
+import { useBoarderNav } from '../../features/boarder/use-boarder-nav';
 
 export const Route = createFileRoute('/boarder/house-rules')({
   component: () => (

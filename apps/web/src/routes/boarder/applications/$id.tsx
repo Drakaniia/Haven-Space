@@ -4,26 +4,26 @@ import { useState } from 'react';
 import {
   applicationTimeline,
   formatApplicationDate,
-} from '../../../components/boarder/applicationStatus';
-import { DetailList } from '../../../components/boarder/DetailList';
-import { Timeline } from '../../../components/boarder/Timeline';
-import { MessageButton } from '../../../components/messages/MessageButton';
-import { Button, buttonClasses } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
-import { ErrorState } from '../../../components/ui/ErrorState';
-import { Field, SelectInput } from '../../../components/ui/Field';
-import { Icon } from '../../../components/ui/Icon';
-import { Skeleton } from '../../../components/ui/Skeleton';
-import { StatusBadge } from '../../../components/ui/StatusBadge';
-import { ApiRequestError } from '../../../lib/api/http';
-import { confirmApplication, deleteApplication, getApplication } from '../../../lib/api/boarder';
-import { useAuth } from '../../../lib/auth-context';
-import { formatPeso, paymentMethodLabel } from '../../../lib/payments';
-import { BROWSE_LISTINGS_PATH } from '../../../lib/routes';
-import { BOARDER_STATUS_KEY } from '../../../lib/use-boarder-nav';
-import { setPendingToast } from '../../../lib/toast';
-import type { ApplicationSummary } from '../../../lib/types';
+} from '../../../features/boarder/components/applicationStatus';
+import { DetailList } from '../../../features/boarder/components/DetailList';
+import { Timeline } from '../../../features/boarder/components/Timeline';
+import { MessageButton } from '../../../features/messages/components/MessageButton';
+import { Button, buttonClasses } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Field, SelectInput } from '../../../shared/ui/Field';
+import { Icon } from '../../../shared/ui/Icon';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { StatusBadge } from '../../../shared/ui/StatusBadge';
+import { ApiRequestError } from '../../../shared/api/http';
+import { confirmApplication, deleteApplication, getApplication } from '../../../features/boarder/boarder.api';
+import { useAuth } from '../../../features/auth/auth-context';
+import { formatPeso, paymentMethodLabel } from '../../../features/payments/payments';
+import { BROWSE_LISTINGS_PATH } from '../../../shared/navigation/routes';
+import { BOARDER_STATUS_KEY } from '../../../features/boarder/use-boarder-nav';
+import { setPendingToast } from '../../../shared/ui/pending-toast';
+import type { ApplicationSummary } from '@haven-space/contracts/applications';
 
 export const Route = createFileRoute('/boarder/applications/$id')({
   component: ApplicationDetailPage,

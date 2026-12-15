@@ -3,9 +3,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
-import { AuthProvider } from '../../src/lib/auth-context';
-import { clearStoredAuth, setStoredAuth } from '../../src/lib/auth-store';
-import type { AuthUser, LandlordProperty, LandlordPropertyDetail } from '../../src/lib/types';
+import { AuthProvider } from '../../src/features/auth/auth-context';
+import { clearStoredAuth, setStoredAuth } from '../../src/features/auth/auth-store';
+import type { AuthUser } from '@haven-space/contracts/auth';
+import type { LandlordProperty, LandlordPropertyDetail } from '@haven-space/contracts/landlord';
 
 mock.module('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({
@@ -36,7 +37,7 @@ mock.module('@tanstack/react-router', () => ({
 }));
 
 const { LandlordPropertyCards } = await import(
-  '../../src/components/properties/LandlordPropertyCards'
+  '../../src/features/properties/components/LandlordPropertyCards'
 );
 const propertyDetailRoute = await import('../../src/routes/landlord/properties/$id/index');
 const editListingRoute = await import('../../src/routes/landlord/listings/$id/edit');

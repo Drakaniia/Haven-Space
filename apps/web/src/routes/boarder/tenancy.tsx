@@ -1,25 +1,25 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Protected } from '../../components/auth/Protected';
-import { DetailList, type DetailItem } from '../../components/boarder/DetailList';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { Button, buttonClasses } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { Field, TextArea, TextInput } from '../../components/ui/Field';
-import { Icon } from '../../components/ui/Icon';
-import { Modal } from '../../components/ui/Modal';
-import { Skeleton } from '../../components/ui/Skeleton';
-import { StatusBadge } from '../../components/ui/StatusBadge';
-import { RequireTenancy } from '../../components/boarder/FeatureGate';
-import { ToastStack, useToasts } from '../../components/ui/Toast';
-import { ApiRequestError } from '../../lib/api/http';
-import { getTenancy, leaveNow, leaveRequest } from '../../lib/api/boarder';
-import { useAuth } from '../../lib/auth-context';
-import { formatPaymentDate, formatPeso, manilaToday } from '../../lib/payments';
-import { BOARDER_STATUS_KEY, useBoarderNav } from '../../lib/use-boarder-nav';
+import { Protected } from '../../features/auth/components/Protected';
+import { DetailList, type DetailItem } from '../../features/boarder/components/DetailList';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { Button, buttonClasses } from '../../shared/ui/Button';
+import { Card } from '../../shared/ui/Card';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { ErrorState } from '../../shared/ui/ErrorState';
+import { Field, TextArea, TextInput } from '../../shared/ui/Field';
+import { Icon } from '../../shared/ui/Icon';
+import { Modal } from '../../shared/ui/Modal';
+import { Skeleton } from '../../shared/ui/Skeleton';
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { RequireTenancy } from '../../features/boarder/components/FeatureGate';
+import { ToastStack, useToasts } from '../../shared/ui/Toast';
+import { ApiRequestError } from '../../shared/api/http';
+import { getTenancy, leaveNow, leaveRequest } from '../../features/boarder/boarder.api';
+import { useAuth } from '../../features/auth/auth-context';
+import { formatPaymentDate, formatPeso, manilaToday } from '../../features/payments/payments';
+import { BOARDER_STATUS_KEY, useBoarderNav } from '../../features/boarder/use-boarder-nav';
 
 export const Route = createFileRoute('/boarder/tenancy')({
   component: () => (

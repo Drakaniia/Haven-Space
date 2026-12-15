@@ -1,24 +1,24 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { FlowSkeleton, FlowSteps, ListingSummary } from '../../../../components/rooms/BookingFlow';
+import { FlowSkeleton, FlowSteps, ListingSummary } from '../../../../features/rooms/components/BookingFlow';
 import {
   cleanRoomType,
   formatPrice,
   freeSlotsLabel,
   isRoomAvailable,
-} from '../../../../components/rooms/detail-helpers';
-import { Button, buttonClasses } from '../../../../components/ui/Button';
-import { Card } from '../../../../components/ui/Card';
-import { ErrorState } from '../../../../components/ui/ErrorState';
-import { Field, TextArea, TextInput } from '../../../../components/ui/Field';
-import { Icon } from '../../../../components/ui/Icon';
-import { PageHeader } from '../../../../components/ui/PageHeader';
-import { ApiRequestError } from '../../../../lib/api/http';
-import { createApplication } from '../../../../lib/api/boarder';
-import { getRoomDetail } from '../../../../lib/api/public';
-import { useAuth } from '../../../../lib/auth-context';
-import { BOARDER_STATUS_KEY } from '../../../../lib/use-boarder-nav';
+} from '../../../../features/rooms/components/detail-helpers';
+import { Button, buttonClasses } from '../../../../shared/ui/Button';
+import { Card } from '../../../../shared/ui/Card';
+import { ErrorState } from '../../../../shared/ui/ErrorState';
+import { Field, TextArea, TextInput } from '../../../../shared/ui/Field';
+import { Icon } from '../../../../shared/ui/Icon';
+import { PageHeader } from '../../../../shared/ui/PageHeader';
+import { ApiRequestError } from '../../../../shared/api/http';
+import { createApplication } from '../../../../features/boarder/boarder.api';
+import { getRoomDetail } from '../../../../features/rooms/public.api';
+import { useAuth } from '../../../../features/auth/auth-context';
+import { BOARDER_STATUS_KEY } from '../../../../features/boarder/use-boarder-nav';
 
 const APPLY_STEPS = [
   { label: 'Choose a place' },

@@ -1,13 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
-import { FormSection } from '../../components/auth/FormSection';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { WizardActions } from '../../components/onboarding/WizardActions';
-import { WizardLayout } from '../../components/onboarding/WizardLayout';
-import { Button } from '../../components/ui/Button';
-import { Field, TextArea, TextInput } from '../../components/ui/Field';
-import { LANDLORD_NAV } from '../../lib/nav';
+import { FormSection } from '../../features/auth/components/FormSection';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { WizardActions } from '../../features/onboarding/components/WizardActions';
+import { WizardLayout } from '../../features/onboarding/components/WizardLayout';
+import { Button } from '../../shared/ui/Button';
+import { Field, TextArea, TextInput } from '../../shared/ui/Field';
+import { LANDLORD_NAV } from '../../shared/navigation/nav';
 
 export const Route = createFileRoute('/landlord/onboarding')({
   component: () => (

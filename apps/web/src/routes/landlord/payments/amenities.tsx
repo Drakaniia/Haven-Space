@@ -8,23 +8,23 @@ import {
   EditSubscriptionModal,
   LogUsageModal,
   RejectRequestModal,
-} from '../../../components/payments/LandlordAmenityModals';
+} from '../../../features/payments/components/LandlordAmenityModals';
 import {
   AMENITY_PRESETS,
   amenityPriceLabel,
   billingModelLabel,
-} from '../../../components/payments/amenity-presets';
-import { Button } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { EmptyState } from '../../../components/ui/EmptyState';
-import { ErrorState } from '../../../components/ui/ErrorState';
-import { SelectInput } from '../../../components/ui/Field';
-import { Icon } from '../../../components/ui/Icon';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { Skeleton } from '../../../components/ui/Skeleton';
-import { StatusBadge } from '../../../components/ui/StatusBadge';
-import { ToastStack, useToasts } from '../../../components/ui/Toast';
-import { getProperties } from '../../../lib/api/landlord';
+} from '../../../features/payments/components/amenity-presets';
+import { Button } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { EmptyState } from '../../../shared/ui/EmptyState';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { SelectInput } from '../../../shared/ui/Field';
+import { Icon } from '../../../shared/ui/Icon';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { StatusBadge } from '../../../shared/ui/StatusBadge';
+import { ToastStack, useToasts } from '../../../shared/ui/Toast';
+import { getProperties } from '../../../features/landlord/landlord.api';
 import {
   approveAmenityRequest,
   approveAmenityUsage,
@@ -32,10 +32,10 @@ import {
   createLandlordAmenities,
   getLandlordAmenities,
   updateLandlordAmenity,
-} from '../../../lib/api/payments';
-import { useAuth } from '../../../lib/auth-context';
-import { PAYMENTS_ERROR_HINT, formatPaymentDate, formatPeso } from '../../../lib/payments';
-import type { PaidAmenity, TenancyAmenity } from '../../../lib/types';
+} from '../../../features/payments/payments.api';
+import { useAuth } from '../../../features/auth/auth-context';
+import { PAYMENTS_ERROR_HINT, formatPaymentDate, formatPeso } from '../../../features/payments/payments';
+import type { PaidAmenity, TenancyAmenity } from '@haven-space/contracts/payments';
 
 export const Route = createFileRoute('/landlord/payments/amenities')({
   component: LandlordAmenitiesPage,

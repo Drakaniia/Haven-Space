@@ -1,11 +1,11 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
-import { AuthAlert } from '../../components/auth/AuthAlert';
-import { AuthSplitLayout } from '../../components/auth/AuthSplitLayout';
-import { Button } from '../../components/ui/Button';
-import { Field, TextInput } from '../../components/ui/Field';
-import { ApiRequestError } from '../../lib/api/http';
-import { forgotPassword, resendResetCode, verifyResetCode } from '../../lib/api/auth';
+import { AuthAlert } from '../../features/auth/components/AuthAlert';
+import { AuthSplitLayout } from '../../features/auth/components/AuthSplitLayout';
+import { Button } from '../../shared/ui/Button';
+import { Field, TextInput } from '../../shared/ui/Field';
+import { ApiRequestError } from '../../shared/api/http';
+import { forgotPassword, resendResetCode, verifyResetCode } from '../../features/auth/auth.api';
 
 export const Route = createFileRoute('/auth/forgot-password')({
   component: ForgotPasswordPage,

@@ -1,12 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { MapEmbed } from '../../components/rooms/MapEmbed';
-import { MapLocationControl } from '../../components/rooms/MapLocationControl';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { mapUrlForCoordinates } from '../../lib/maps';
-import { LANDLORD_NAV } from '../../lib/nav';
-import { useMapLocation } from '../../lib/use-map-location';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { MapEmbed } from '../../features/rooms/components/MapEmbed';
+import { MapLocationControl } from '../../features/rooms/components/MapLocationControl';
+import { PageHeader } from '../../shared/ui/PageHeader';
+import { mapUrlForCoordinates } from '../../features/rooms/maps';
+import { LANDLORD_NAV } from '../../shared/navigation/nav';
+import { useMapLocation } from '../../features/rooms/use-map-location';
 
 export const Route = createFileRoute('/landlord/maps')({
   component: LandlordMapsPage,

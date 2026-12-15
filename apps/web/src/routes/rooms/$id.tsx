@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
-import { PublicLayout } from '../../components/layout/PublicLayout';
-import { RoomDetailView } from '../../components/rooms/RoomDetailView';
-import { buttonClasses } from '../../components/ui/Button';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { getRoomDetail, getSimilarRooms } from '../../lib/api/public';
-import type { ListingDetailResponse, SimilarPropertiesResponse } from '../../lib/types';
+import { PublicLayout } from '../../shared/layout/PublicLayout';
+import { RoomDetailView } from '../../features/rooms/components/RoomDetailView';
+import { buttonClasses } from '../../shared/ui/Button';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { getRoomDetail, getSimilarRooms } from '../../features/rooms/public.api';
+import type { SimilarPropertiesResponse } from '@haven-space/contracts/auth';
+import type { ListingDetailResponse } from '@haven-space/contracts/listings';
 
 const loadDetail = createServerFn({ method: 'GET' })
   .validator((id: number) => id)

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
-import type { TrackerRow } from '../../src/lib/types';
+import type { TrackerRow } from '@haven-space/contracts/payments';
 
 /**
  * The payments monitor (spec `landlord-payments-monitoring` §19).
@@ -13,7 +13,7 @@ import type { TrackerRow } from '../../src/lib/types';
  * create controls. The single-shell guarantee stays with `payments-shell.test.tsx`.
  */
 
-mock.module('../../src/lib/auth-context', () => ({
+mock.module('../../src/features/auth/auth-context', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
   useAuth: () => ({
     token: 'token-1',
@@ -232,7 +232,7 @@ async function renderPage(rows: TrackerRow[]) {
   stubFetch(rows);
 
   const { PaymentsMonitoringPage } = await import(
-    '../../src/components/payments/PaymentsMonitoringPage'
+    '../../src/features/payments/components/PaymentsMonitoringPage'
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 

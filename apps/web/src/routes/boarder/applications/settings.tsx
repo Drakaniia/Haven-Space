@@ -1,10 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
-import { Button } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { Icon } from '../../../components/ui/Icon';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { Toggle } from '../../../components/ui/Toggle';
+import { Button } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { Icon } from '../../../shared/ui/Icon';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Toggle } from '../../../shared/ui/Toggle';
 
 export const Route = createFileRoute('/boarder/applications/settings')({
   component: ApplicationSettingsPage,

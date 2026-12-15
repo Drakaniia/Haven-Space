@@ -1,14 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { RequireTenancy } from '../../../components/boarder/FeatureGate';
-import { Protected } from '../../../components/auth/Protected';
-import { RoleShell } from '../../../components/layout/RoleShell';
-import { RoomDetailSkeleton } from '../../../components/rooms/BookingFlow';
-import { RoomDetailView } from '../../../components/rooms/RoomDetailView';
-import { Button } from '../../../components/ui/Button';
-import { ErrorState } from '../../../components/ui/ErrorState';
-import { getRoomDetail } from '../../../lib/api/public';
-import { useBoarderNav } from '../../../lib/use-boarder-nav';
+import { RequireTenancy } from '../../../features/boarder/components/FeatureGate';
+import { Protected } from '../../../features/auth/components/Protected';
+import { RoleShell } from '../../../shared/layout/RoleShell';
+import { RoomDetailSkeleton } from '../../../features/rooms/components/BookingFlow';
+import { RoomDetailView } from '../../../features/rooms/components/RoomDetailView';
+import { Button } from '../../../shared/ui/Button';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { getRoomDetail } from '../../../features/rooms/public.api';
+import { useBoarderNav } from '../../../features/boarder/use-boarder-nav';
 
 export const Route = createFileRoute('/boarder/rooms/$id')({
   component: () => (

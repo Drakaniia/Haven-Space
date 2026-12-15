@@ -35,9 +35,9 @@ globalThis.fetch = (async () =>
     status: 200,
   })) as unknown as typeof fetch;
 
-const { RoleShell } = await import('../../src/components/layout/RoleShell');
-const { AuthProvider } = await import('../../src/lib/auth-context');
-const { BOARDER_NAV, LANDLORD_NAV } = await import('../../src/lib/nav');
+const { RoleShell } = await import('../../src/shared/layout/RoleShell');
+const { AuthProvider } = await import('../../src/features/auth/auth-context');
+const { BOARDER_NAV, LANDLORD_NAV } = await import('../../src/shared/navigation/nav');
 
 const landlordLedger = await import('../../src/routes/landlord/payments/index');
 const landlordRecord = await import('../../src/routes/landlord/payments/record');

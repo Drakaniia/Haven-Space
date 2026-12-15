@@ -1,7 +1,7 @@
 import { Link, createFileRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AuthAlert, AuthStatus } from '../../components/auth/AuthAlert';
-import { AuthSplitLayout } from '../../components/auth/AuthSplitLayout';
+import { AuthAlert, AuthStatus } from '../../features/auth/components/AuthAlert';
+import { AuthSplitLayout } from '../../features/auth/components/AuthSplitLayout';
 import {
   BoardingHouseFields,
   EMPTY_BOARDING_HOUSE,
@@ -9,21 +9,21 @@ import {
   boardingHousePayload,
   boardingHousePhoneError,
   type BoardingHouseDetails,
-} from '../../components/auth/BoardingHouseFields';
-import { FormSection } from '../../components/auth/FormSection';
-import { RoleChoice, type RoleValue } from '../../components/auth/RoleChoice';
-import { Button, buttonClasses } from '../../components/ui/Button';
-import { Field, TextInput } from '../../components/ui/Field';
-import { Spinner } from '../../components/ui/Spinner';
-import { useAuth } from '../../lib/auth-context';
-import { setPendingToast } from '../../lib/toast';
+} from '../../features/auth/components/BoardingHouseFields';
+import { FormSection } from '../../features/auth/components/FormSection';
+import { RoleChoice, type RoleValue } from '../../features/auth/components/RoleChoice';
+import { Button, buttonClasses } from '../../shared/ui/Button';
+import { Field, TextInput } from '../../shared/ui/Field';
+import { Spinner } from '../../shared/ui/Spinner';
+import { useAuth } from '../../features/auth/auth-context';
+import { setPendingToast } from '../../shared/ui/pending-toast';
 import {
   authErrorSearch,
   clearGooglePendingHash,
   handleGooglePendingHash,
   resolvePostAuthPath,
   type GooglePendingSession,
-} from '../../lib/oauth';
+} from '../../features/auth/oauth';
 
 export const Route = createFileRoute('/auth/choose-role')({
   validateSearch: authErrorSearch,

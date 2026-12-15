@@ -1,13 +1,13 @@
 import { Link, createFileRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useState, type FormEvent } from 'react';
-import { AuthAlert } from '../../../components/auth/AuthAlert';
+import { AuthAlert } from '../../../features/auth/components/AuthAlert';
 import {
   AUTH_INPUT_CLASS,
   AUTH_SUBMIT_CLASS,
   AuthDivider,
   AuthSplitLayout,
   GoogleButton,
-} from '../../../components/auth/AuthSplitLayout';
+} from '../../../features/auth/components/AuthSplitLayout';
 import {
   BoardingHouseFields,
   EMPTY_BOARDING_HOUSE,
@@ -15,18 +15,18 @@ import {
   boardingHousePayload,
   boardingHousePhoneError,
   type BoardingHouseDetails,
-} from '../../../components/auth/BoardingHouseFields';
-import { FormSection } from '../../../components/auth/FormSection';
-import { Button } from '../../../components/ui/Button';
-import { Field, PasswordInput, TextInput } from '../../../components/ui/Field';
-import { ApiRequestError } from '../../../lib/api/http';
-import { useAuth } from '../../../lib/auth-context';
+} from '../../../features/auth/components/BoardingHouseFields';
+import { FormSection } from '../../../features/auth/components/FormSection';
+import { Button } from '../../../shared/ui/Button';
+import { Field, PasswordInput, TextInput } from '../../../shared/ui/Field';
+import { ApiRequestError } from '../../../shared/api/http';
+import { useAuth } from '../../../features/auth/auth-context';
 import {
   authErrorSearch,
   googleAuthorizeUrl,
   handleOAuthHash,
   resolvePostAuthPath,
-} from '../../../lib/oauth';
+} from '../../../features/auth/oauth';
 
 export const Route = createFileRoute('/auth/signup/landlord')({
   validateSearch: authErrorSearch,

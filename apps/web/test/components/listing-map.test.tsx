@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { ListingMap } from '../../src/components/rooms/ListingMap';
-import type { PublicProperty } from '../../src/lib/types';
-import { isWithinMalaybalay, MALAYBALAY_MAP_BOUNDS } from '../../src/lib/maps';
+import { ListingMap } from '../../src/features/rooms/components/ListingMap';
+import type { PublicProperty } from '@haven-space/contracts/listings';
+import { isWithinMalaybalay, MALAYBALAY_MAP_BOUNDS } from '../../src/features/rooms/maps';
 
 // The map only reads the listing identity, title, price and coordinates.
 function property(overrides: Partial<PublicProperty> = {}): PublicProperty {

@@ -1,24 +1,24 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { Timeline } from '../../../components/boarder/Timeline';
-import { Button, buttonClasses } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { EmptyState } from '../../../components/ui/EmptyState';
-import { ErrorState } from '../../../components/ui/ErrorState';
-import { Field, TextArea, TextInput } from '../../../components/ui/Field';
-import { Icon } from '../../../components/ui/Icon';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { Skeleton } from '../../../components/ui/Skeleton';
-import { StatusBadge } from '../../../components/ui/StatusBadge';
-import { ApiRequestError } from '../../../lib/api/http';
+import { Timeline } from '../../../features/boarder/components/Timeline';
+import { Button, buttonClasses } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { EmptyState } from '../../../shared/ui/EmptyState';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Field, TextArea, TextInput } from '../../../shared/ui/Field';
+import { Icon } from '../../../shared/ui/Icon';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { StatusBadge } from '../../../shared/ui/StatusBadge';
+import { ApiRequestError } from '../../../shared/api/http';
 import {
   getBoarderCharge,
   getBoarderPayments,
   submitBoarderPayment,
   uploadPaymentProof,
-} from '../../../lib/api/payments';
-import { useAuth } from '../../../lib/auth-context';
+} from '../../../features/payments/payments.api';
+import { useAuth } from '../../../features/auth/auth-context';
 import {
   PAYMENT_METHODS,
   PAYMENTS_ERROR_HINT,
@@ -29,10 +29,10 @@ import {
   latestSubmission,
   paymentMethodLabel,
   paymentStatusMeta,
-} from '../../../lib/payments';
-import { prepareReceiptImage } from '../../../lib/receipt-image';
-import { setPendingToast } from '../../../lib/toast';
-import type { PaymentCharge } from '../../../lib/types';
+} from '../../../features/payments/payments';
+import { prepareReceiptImage } from '../../../features/payments/receipt-image';
+import { setPendingToast } from '../../../shared/ui/pending-toast';
+import type { PaymentCharge } from '@haven-space/contracts/payments';
 
 export const Route = createFileRoute('/boarder/payments/pay')({
   validateSearch: (search: Record<string, unknown>): { chargeId?: number } => {

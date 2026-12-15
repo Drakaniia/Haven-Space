@@ -3,9 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
-import { ReviewPaymentDrawer } from '../../src/components/payments/ReviewPaymentDrawer';
-import { REQUEST_NEW_PROOF_MESSAGE } from '../../src/lib/payments';
-import type { PaymentCharge, PaymentSubmission, TrackerRow } from '../../src/lib/types';
+import { ReviewPaymentDrawer } from '../../src/features/payments/components/ReviewPaymentDrawer';
+import { REQUEST_NEW_PROOF_MESSAGE } from '../../src/features/payments/payments';
+import type {
+  PaymentCharge,
+  PaymentSubmission,
+  TrackerRow,
+} from '@haven-space/contracts/payments';
 
 /**
  * The review drawer (spec `landlord-payments-monitoring` §8, §19).
@@ -15,7 +19,7 @@ import type { PaymentCharge, PaymentSubmission, TrackerRow } from '../../src/lib
  * without a reason, and asking for a new proof sends the brief's exact sentence.
  */
 
-mock.module('../../src/lib/auth-context', () => ({
+mock.module('../../src/features/auth/auth-context', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
   useAuth: () => ({
     token: 'token-1',

@@ -1,21 +1,21 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { Icon } from '../../components/ui/Icon';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { Skeleton } from '../../components/ui/Skeleton';
-import { StatusBadge } from '../../components/ui/StatusBadge';
-import { acceptInvitation, getInvitations, rejectInvitation } from '../../lib/api/landlord';
-import { useAuth } from '../../lib/auth-context';
-import { LANDLORD_NAV } from '../../lib/nav';
-import type { LandlordInvitation } from '../../lib/types';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { Button } from '../../shared/ui/Button';
+import { Card } from '../../shared/ui/Card';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { ErrorState } from '../../shared/ui/ErrorState';
+import { Icon } from '../../shared/ui/Icon';
+import { PageHeader } from '../../shared/ui/PageHeader';
+import { Skeleton } from '../../shared/ui/Skeleton';
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { acceptInvitation, getInvitations, rejectInvitation } from '../../features/landlord/landlord.api';
+import { useAuth } from '../../features/auth/auth-context';
+import { LANDLORD_NAV } from '../../shared/navigation/nav';
+import type { LandlordInvitation } from '@haven-space/contracts/landlord';
 
 export const Route = createFileRoute('/landlord/invitations')({
   component: () => (

@@ -3,9 +3,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
-import { AuthProvider } from '../../src/lib/auth-context';
-import { clearStoredAuth, setStoredAuth } from '../../src/lib/auth-store';
-import type { AuthUser } from '../../src/lib/types';
+import { AuthProvider } from '../../src/features/auth/auth-context';
+import { clearStoredAuth, setStoredAuth } from '../../src/features/auth/auth-store';
+import type { AuthUser } from '@haven-space/contracts/auth';
 
 /**
  * The landlord dashboard's payment card (spec `payments-tracker-redesign` D32).

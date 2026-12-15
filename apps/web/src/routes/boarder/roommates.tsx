@@ -1,8 +1,8 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { RoommateTabs } from '../../components/roommates/RoommateTabs';
-import { useBoarderNav } from '../../lib/use-boarder-nav';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { RoommateTabs } from '../../features/roommates/components/RoommateTabs';
+import { useBoarderNav } from '../../features/boarder/use-boarder-nav';
 
 /**
  * Roommate Finder (issue #101). Open to every boarder, with or without a

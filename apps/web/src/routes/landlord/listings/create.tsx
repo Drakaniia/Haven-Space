@@ -1,18 +1,18 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { VerificationNotice } from '../../../components/landlord/VerificationNotice';
-import { Button } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
-import { ErrorState } from '../../../components/ui/ErrorState';
-import { Field, SelectInput, TextArea, TextInput } from '../../../components/ui/Field';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { LocationPicker, type PickedPoint } from '../../../components/rooms/LocationPicker';
-import { RoomFormFields } from '../../../components/rooms/RoomFormFields';
-import { ApiRequestError } from '../../../lib/api/http';
-import { createListing, uploadRoomPhotos } from '../../../lib/api/landlord';
-import { useAuth } from '../../../lib/auth-context';
+import { VerificationNotice } from '../../../features/landlord/components/VerificationNotice';
+import { Button } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Field, SelectInput, TextArea, TextInput } from '../../../shared/ui/Field';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { LocationPicker, type PickedPoint } from '../../../features/rooms/components/LocationPicker';
+import { RoomFormFields } from '../../../features/rooms/components/RoomFormFields';
+import { ApiRequestError } from '../../../shared/api/http';
+import { createListing, uploadRoomPhotos } from '../../../features/landlord/landlord.api';
+import { useAuth } from '../../../features/auth/auth-context';
 import {
   MAX_ROOMS_PER_LISTING,
   areRoomDraftsValid,
@@ -25,8 +25,8 @@ import {
   roomsToDiscard,
   type RoomDefaults,
   type RoomDraft,
-} from '../../../lib/room-drafts';
-import { setPendingToast } from '../../../lib/toast';
+} from '../../../features/rooms/room-drafts';
+import { setPendingToast } from '../../../shared/ui/pending-toast';
 
 export const Route = createFileRoute('/landlord/listings/create')({
   component: CreateListingPage,

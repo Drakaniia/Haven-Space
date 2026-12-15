@@ -1,24 +1,24 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
-import { AuthAlert } from '../../components/auth/AuthAlert';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { WizardLayout } from '../../components/onboarding/WizardLayout';
+import { AuthAlert } from '../../features/auth/components/AuthAlert';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { WizardLayout } from '../../features/onboarding/components/WizardLayout';
 import {
   StepProfile,
   type LandlordProfileStepData,
-} from '../../components/onboarding/landlord/StepProfile';
+} from '../../features/onboarding/components/landlord/StepProfile';
 import {
   StepProperty,
   type LandlordPropertyStepData,
-} from '../../components/onboarding/landlord/StepProperty';
+} from '../../features/onboarding/components/landlord/StepProperty';
 import {
   StepVerification,
   type LandlordVerificationStepData,
-} from '../../components/onboarding/landlord/StepVerification';
-import { LANDLORD_NAV } from '../../lib/nav';
-import { updateOnboardingData } from '../../lib/api/account';
-import { useAuth } from '../../lib/auth-context';
+} from '../../features/onboarding/components/landlord/StepVerification';
+import { LANDLORD_NAV } from '../../shared/navigation/nav';
+import { updateOnboardingData } from '../../features/settings/account.api';
+import { useAuth } from '../../features/auth/auth-context';
 
 export const Route = createFileRoute('/onboarding/landlord')({
   component: () => (

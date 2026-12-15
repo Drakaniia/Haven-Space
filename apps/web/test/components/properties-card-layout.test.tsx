@@ -11,24 +11,25 @@ import {
   occupancyLabel,
   propertyAddress,
   roomsLabel,
-} from '../../src/components/properties/PropertyCard';
+} from '../../src/features/properties/components/PropertyCard';
 import {
   amenitiesLabel,
   availableRooms,
   hasRooms,
   locationLabel,
   propertyTypeLabel,
-} from '../../src/components/properties/PropertyOverview';
+} from '../../src/features/properties/components/PropertyOverview';
 import {
   DEFAULT_PROPERTY_TAB,
   PROPERTY_TAB_BAR_KEYS,
   PROPERTY_TAB_KEYS,
   PROPERTY_TAB_LABELS,
   toPropertyTabKey,
-} from '../../src/lib/property-tabs';
-import { isFullProperty } from '../../src/lib/listing-status';
-import { buildTrail } from '../../src/components/layout/Topbar';
-import type { AdminPropertyRow, LandlordProperty } from '../../src/lib/types';
+} from '../../src/features/properties/property-tabs';
+import { isFullProperty } from '../../src/features/properties/listing-status';
+import { buildTrail } from '../../src/shared/layout/Topbar';
+import type { AdminPropertyRow } from '@haven-space/contracts/admin';
+import type { LandlordProperty } from '@haven-space/contracts/landlord';
 
 /**
  * `landlord-properties-card-layout` (D23): the card list, its vocabulary and the
@@ -155,7 +156,7 @@ describe('property card contract', () => {
   const webRoot = join(import.meta.dir, '../..');
   const read = (...parts: string[]) => readFileSync(join(webRoot, 'src', ...parts), 'utf8');
 
-  const card = read('components', 'properties', 'PropertyCard.tsx');
+  const card = read('features', 'properties', 'components', 'PropertyCard.tsx');
 
   test('the stretched link opens the property detail page, not the edit form (D3/R1)', () => {
     expect(card).toContain('after:absolute after:inset-0');
@@ -206,7 +207,7 @@ describe('property card contract', () => {
   });
 
   test('the landlord card list is a pure entry point; the actions moved to the detail page (D13/D18/R15)', () => {
-    const list = read('components', 'properties', 'LandlordPropertyCards.tsx');
+    const list = read('features', 'properties', 'components', 'LandlordPropertyCards.tsx');
 
     expect(list).not.toContain('LandlordRoomList');
     expect(list).not.toContain('deleteProperty');
@@ -226,18 +227,18 @@ describe('property card contract', () => {
     expect(read('routes', 'landlord', 'properties', '$id', 'rooms.tsx')).toContain(
       'PropertyRoomsGrid'
     );
-    expect(read('components', 'rooms', 'LandlordRoomList.tsx')).toContain('RoomFormModal');
+    expect(read('features', 'rooms', 'components', 'LandlordRoomList.tsx')).toContain('RoomFormModal');
   });
 
   test('admin moderation keeps its own inline rooms inspector', () => {
-    const section = read('components', 'admin', 'sections', 'PropertiesSection.tsx');
+    const section = read('features', 'admin', 'components', 'sections', 'PropertiesSection.tsx');
 
     expect(section).toContain('rooms={{');
     expect(section).toContain('AdminPropertyRooms');
   });
 
   test('admin moderation uses cards, keeps bulk select and drops the rooms modal', () => {
-    const section = read('components', 'admin', 'sections', 'PropertiesSection.tsx');
+    const section = read('features', 'admin', 'components', 'sections', 'PropertiesSection.tsx');
 
     expect(section).toContain('PropertyCard');
     expect(section).toContain('moderationPill');
@@ -309,7 +310,7 @@ describe('property detail page', () => {
       PROPERTY_TAB_KEYS.filter(key => !(PROPERTY_TAB_BAR_KEYS as readonly string[]).includes(key))
     ).toEqual(['rooms']);
 
-    const tabs = read('components', 'properties', 'PropertyTabs.tsx');
+    const tabs = read('features', 'properties', 'components', 'PropertyTabs.tsx');
 
     expect(tabs).toContain('PROPERTY_TAB_BAR_KEYS');
     expect(tabs).not.toContain('PROPERTY_TAB_KEYS.map');
@@ -323,7 +324,7 @@ describe('property detail page', () => {
     // The rooms page keeps its single entry point on the Overview pane, and a
     // hand-typed or bookmarked `?tab=rooms` still lands there rather than being
     // reinterpreted as Overview.
-    const overview = read('components', 'properties', 'PropertyOverview.tsx');
+    const overview = read('features', 'properties', 'components', 'PropertyOverview.tsx');
     expect(overview).toContain('to="/landlord/properties/$id/rooms"');
     expect(overview).toContain('Manage rooms');
     expect(toPropertyTabKey('rooms')).toBe('rooms');
@@ -354,7 +355,7 @@ describe('property detail page', () => {
   });
 
   test('the trail names the property, and the sub-routes append their own step (D6/D7)', () => {
-    const header = read('components', 'properties', 'PropertyDetailHeader.tsx');
+    const header = read('features', 'properties', 'components', 'PropertyDetailHeader.tsx');
     expect(header).toContain('Properties');
     expect(header).toContain('trailTail');
 
@@ -379,7 +380,7 @@ describe('property detail page', () => {
   });
 
   test('the public listing pane is read-only and reuses the listing vocabulary (D12)', () => {
-    const pane = read('components', 'properties', 'PropertyPublicListing.tsx');
+    const pane = read('features', 'properties', 'components', 'PropertyPublicListing.tsx');
 
     expect(pane).toContain('House rules');
     expect(pane).toContain('Description');

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { LegalLayout } from '../../components/layout/LegalLayout';
+import { LegalLayout } from '../../shared/layout/LegalLayout';
 
 export const Route = createFileRoute('/legal/terms-of-service')({
   component: TermsOfServicePage,

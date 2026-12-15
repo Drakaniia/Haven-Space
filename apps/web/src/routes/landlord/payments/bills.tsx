@@ -2,22 +2,22 @@ import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { BillDetailPanel } from '../../../components/payments/utility-bills/BillDetailPanel';
-import { BillForm } from '../../../components/payments/utility-bills/BillForm';
-import { Button } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { Drawer } from '../../../components/ui/Drawer';
-import { EmptyState } from '../../../components/ui/EmptyState';
-import { ErrorState } from '../../../components/ui/ErrorState';
-import { Field, SelectInput } from '../../../components/ui/Field';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { Skeleton } from '../../../components/ui/Skeleton';
-import { StatusBadge } from '../../../components/ui/StatusBadge';
-import { ToastStack, useToasts } from '../../../components/ui/Toast';
-import { getProperties } from '../../../lib/api/landlord';
-import { getLandlordBill, listLandlordBills, peso, type BillDetail } from '../../../lib/api/utility-bills';
-import { useAuth } from '../../../lib/auth-context';
-import { PAYMENTS_ERROR_HINT, formatPaymentDate } from '../../../lib/payments';
+import { BillDetailPanel } from '../../../features/payments/components/utility-bills/BillDetailPanel';
+import { BillForm } from '../../../features/payments/components/utility-bills/BillForm';
+import { Button } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { Drawer } from '../../../shared/ui/Drawer';
+import { EmptyState } from '../../../shared/ui/EmptyState';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Field, SelectInput } from '../../../shared/ui/Field';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { StatusBadge } from '../../../shared/ui/StatusBadge';
+import { ToastStack, useToasts } from '../../../shared/ui/Toast';
+import { getProperties } from '../../../features/landlord/landlord.api';
+import { getLandlordBill, listLandlordBills, peso, type BillDetail } from '../../../features/payments/utility-bills.api';
+import { useAuth } from '../../../features/auth/auth-context';
+import { PAYMENTS_ERROR_HINT, formatPaymentDate } from '../../../features/payments/payments';
 
 // The shell (Protected + RoleShell) lives in `landlord/payments.tsx`.
 export const Route = createFileRoute('/landlord/payments/bills')({

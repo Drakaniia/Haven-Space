@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Card } from '../../../components/ui/Card';
-import { EmptyState } from '../../../components/ui/EmptyState';
-import { Field, SelectInput, TextInput } from '../../../components/ui/Field';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { Skeleton } from '../../../components/ui/Skeleton';
-import { buttonClasses } from '../../../components/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { EmptyState } from '../../../shared/ui/EmptyState';
+import { Field, SelectInput, TextInput } from '../../../shared/ui/Field';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { buttonClasses } from '../../../shared/ui/Button';
 import {
   CompatibilityPill,
   RoommatePhoto,
@@ -14,7 +14,7 @@ import {
   TraitChips,
   budgetRange,
   formatDay,
-} from '../../../components/roommates/RoommateBits';
+} from '../../../features/roommates/components/RoommateBits';
 import {
   CLEANLINESS_LABEL,
   ENVIRONMENT_LABEL,
@@ -26,8 +26,8 @@ import {
   discoverRoommates,
   type DiscoverQuery,
   type RoommateCard,
-} from '../../../lib/api/roommates';
-import { useAuth } from '../../../lib/auth-context';
+} from '../../../features/roommates/roommates.api';
+import { useAuth } from '../../../features/auth/auth-context';
 
 export const Route = createFileRoute('/boarder/roommates/')({
   component: DiscoverRoommatesPage,

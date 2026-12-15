@@ -1,26 +1,26 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type FormEvent } from 'react';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { MessageButton } from '../../components/messages/MessageButton';
-import { Button, buttonClasses } from '../../components/ui/Button';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { DataTable } from '../../components/ui/DataTable';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { Field, SelectInput, TextInput } from '../../components/ui/Field';
-import { Icon } from '../../components/ui/Icon';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { Modal } from '../../components/ui/Modal';
-import { Skeleton } from '../../components/ui/Skeleton';
-import { StatusBadge } from '../../components/ui/StatusBadge';
-import { ToastStack, useToasts } from '../../components/ui/Toast';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { MessageButton } from '../../features/messages/components/MessageButton';
+import { Button, buttonClasses } from '../../shared/ui/Button';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
+import { DataTable } from '../../shared/ui/DataTable';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { ErrorState } from '../../shared/ui/ErrorState';
+import { Field, SelectInput, TextInput } from '../../shared/ui/Field';
+import { Icon } from '../../shared/ui/Icon';
+import { PageHeader } from '../../shared/ui/PageHeader';
+import { Modal } from '../../shared/ui/Modal';
+import { Skeleton } from '../../shared/ui/Skeleton';
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { ToastStack, useToasts } from '../../shared/ui/Toast';
 import {
   ApproveLeaveDialog,
   type ApproveLeaveDetails,
-} from '../../components/tenancy/ApproveLeaveDialog';
-import { ApiRequestError } from '../../lib/api/http';
+} from '../../features/tenancy/components/ApproveLeaveDialog';
+import { ApiRequestError } from '../../shared/api/http';
 import {
   addBoarder,
   approveLeaveRequest,
@@ -29,11 +29,11 @@ import {
   getRooms,
   removeBoarder,
   updateBoarder,
-} from '../../lib/api/landlord';
-import { useAuth } from '../../lib/auth-context';
-import { LANDLORD_NAV } from '../../lib/nav';
-import { formatPaymentDate, formatPeso } from '../../lib/payments';
-import type { LandlordBoarder } from '../../lib/types';
+} from '../../features/landlord/landlord.api';
+import { useAuth } from '../../features/auth/auth-context';
+import { LANDLORD_NAV } from '../../shared/navigation/nav';
+import { formatPaymentDate, formatPeso } from '../../features/payments/payments';
+import type { LandlordBoarder } from '@haven-space/contracts/landlord';
 
 export const Route = createFileRoute('/landlord/boarders')({
   component: () => (

@@ -8,15 +8,15 @@ import {
   useNavigate,
 } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { AuthProvider } from '../lib/auth-context';
+import { AuthProvider } from '../features/auth/auth-context';
 import {
   handleGooglePendingHash,
   handleOAuthHash,
   redirectPathForUser,
   sanitizeRedirect,
-} from '../lib/oauth';
-import { ToastHost } from '../components/ui/Toast';
-import { setPendingToast } from '../lib/toast';
+} from '../features/auth/oauth';
+import { ToastHost } from '../shared/ui/Toast';
+import { setPendingToast } from '../shared/ui/pending-toast';
 import appCss from '../styles/app.css?url';
 
 export const Route = createRootRoute({

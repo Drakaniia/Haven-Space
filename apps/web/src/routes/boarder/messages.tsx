@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { useBoarderNav } from '../../lib/use-boarder-nav';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { useBoarderNav } from '../../features/boarder/use-boarder-nav';
 
 /**
  * Layout for the `/boarder/messages` subtree (spec `messages-feature-review`

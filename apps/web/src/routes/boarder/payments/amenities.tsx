@@ -5,30 +5,30 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   amenityPriceLabel,
   billingModelLabel,
-} from '../../../components/payments/amenity-presets';
-import { Button, buttonClasses } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { EmptyState } from '../../../components/ui/EmptyState';
-import { ErrorState } from '../../../components/ui/ErrorState';
-import { Field, TextInput } from '../../../components/ui/Field';
-import { Icon } from '../../../components/ui/Icon';
-import { Modal } from '../../../components/ui/Modal';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { Skeleton } from '../../../components/ui/Skeleton';
-import { StatusBadge } from '../../../components/ui/StatusBadge';
-import { ToastStack, useToasts } from '../../../components/ui/Toast';
+} from '../../../features/payments/components/amenity-presets';
+import { Button, buttonClasses } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { EmptyState } from '../../../shared/ui/EmptyState';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Field, TextInput } from '../../../shared/ui/Field';
+import { Icon } from '../../../shared/ui/Icon';
+import { Modal } from '../../../shared/ui/Modal';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { StatusBadge } from '../../../shared/ui/StatusBadge';
+import { ToastStack, useToasts } from '../../../shared/ui/Toast';
 import {
   ApiRequestError,
-} from '../../../lib/api/http';
+} from '../../../shared/api/http';
 import {
   cancelBoarderAmenitySubscription,
   getBoarderAmenities,
   requestBoarderAmenity,
   requestBoarderAmenityUsage,
-} from '../../../lib/api/payments';
-import { useAuth } from '../../../lib/auth-context';
-import { PAYMENTS_ERROR_HINT, formatPaymentDate, formatPeso } from '../../../lib/payments';
-import type { PaidAmenity } from '../../../lib/types';
+} from '../../../features/payments/payments.api';
+import { useAuth } from '../../../features/auth/auth-context';
+import { PAYMENTS_ERROR_HINT, formatPaymentDate, formatPeso } from '../../../features/payments/payments';
+import type { PaidAmenity } from '@haven-space/contracts/payments';
 
 export const Route = createFileRoute('/boarder/payments/amenities')({
   component: BoarderAmenitiesPage,

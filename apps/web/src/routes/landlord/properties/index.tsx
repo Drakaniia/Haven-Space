@@ -1,11 +1,11 @@
 import { Link, createFileRoute } from '@tanstack/react-router';
-import { LandlordPropertyCards } from '../../../components/properties/LandlordPropertyCards';
-import { buttonClasses } from '../../../components/ui/Button';
-import { EmptyState } from '../../../components/ui/EmptyState';
-import { Icon } from '../../../components/ui/Icon';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { Spinner } from '../../../components/ui/Spinner';
-import { useAuth } from '../../../lib/auth-context';
+import { LandlordPropertyCards } from '../../../features/properties/components/LandlordPropertyCards';
+import { buttonClasses } from '../../../shared/ui/Button';
+import { EmptyState } from '../../../shared/ui/EmptyState';
+import { Icon } from '../../../shared/ui/Icon';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Spinner } from '../../../shared/ui/Spinner';
+import { useAuth } from '../../../features/auth/auth-context';
 
 export const Route = createFileRoute('/landlord/properties/')({
   component: PropertiesPage,

@@ -1,27 +1,27 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
 import {
   ActionCenterCard,
   ActionCenterCardSkeleton,
-} from '../../components/landlord/dashboard/ActionCenterCard';
+} from '../../features/landlord/components/dashboard/ActionCenterCard';
 import {
   DashboardStatCards,
   DashboardStatCardsSkeleton,
-} from '../../components/landlord/dashboard/DashboardStatCards';
-import { MyPropertiesCard } from '../../components/landlord/dashboard/MyPropertiesCard';
-import { RecentActivityCard } from '../../components/landlord/dashboard/RecentActivityCard';
-import { RevenueTrendCard } from '../../components/landlord/dashboard/RevenueTrendCard';
-import { buttonClasses } from '../../components/ui/Button';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { Icon } from '../../components/ui/Icon';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { getLandlordActivity } from '../../lib/api/activity';
-import { getDashboardStats, getProperties } from '../../lib/api/landlord';
-import { useAuth } from '../../lib/auth-context';
-import { revenueTrend } from '../../lib/fixtures/dashboard';
-import { LANDLORD_NAV } from '../../lib/nav';
+} from '../../features/landlord/components/dashboard/DashboardStatCards';
+import { MyPropertiesCard } from '../../features/landlord/components/dashboard/MyPropertiesCard';
+import { RecentActivityCard } from '../../features/landlord/components/dashboard/RecentActivityCard';
+import { RevenueTrendCard } from '../../features/landlord/components/dashboard/RevenueTrendCard';
+import { buttonClasses } from '../../shared/ui/Button';
+import { ErrorState } from '../../shared/ui/ErrorState';
+import { Icon } from '../../shared/ui/Icon';
+import { PageHeader } from '../../shared/ui/PageHeader';
+import { getLandlordActivity } from '../../features/landlord/activity.api';
+import { getDashboardStats, getProperties } from '../../features/landlord/landlord.api';
+import { useAuth } from '../../features/auth/auth-context';
+import { revenueTrend } from '../../features/landlord/fixtures/dashboard';
+import { LANDLORD_NAV } from '../../shared/navigation/nav';
 
 export const Route = createFileRoute('/landlord/')({
   component: () => (

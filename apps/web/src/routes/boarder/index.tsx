@@ -1,22 +1,22 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { Protected } from '../../components/auth/Protected';
-import { DetailList } from '../../components/boarder/DetailList';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { Avatar } from '../../components/ui/Avatar';
-import { Button, buttonClasses } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
-import { Icon } from '../../components/ui/Icon';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { Skeleton } from '../../components/ui/Skeleton';
-import { StatusBadge } from '../../components/ui/StatusBadge';
-import { getAcceptedApplications, getBoarderAnnouncements, getTenancy } from '../../lib/api/boarder';
-import { getThreads } from '../../lib/api/messages';
-import { getBoarderPayments } from '../../lib/api/payments';
-import { useAuth } from '../../lib/auth-context';
-import { counterpartName, messagePreview, relativeTime, unreadTotal } from '../../lib/messages';
-import { getBoarderNav } from '../../lib/nav';
+import { Protected } from '../../features/auth/components/Protected';
+import { DetailList } from '../../features/boarder/components/DetailList';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { Avatar } from '../../shared/ui/Avatar';
+import { Button, buttonClasses } from '../../shared/ui/Button';
+import { Card } from '../../shared/ui/Card';
+import { Icon } from '../../shared/ui/Icon';
+import { PageHeader } from '../../shared/ui/PageHeader';
+import { Skeleton } from '../../shared/ui/Skeleton';
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { getAcceptedApplications, getBoarderAnnouncements, getTenancy } from '../../features/boarder/boarder.api';
+import { getThreads } from '../../features/messages/messages.api';
+import { getBoarderPayments } from '../../features/payments/payments.api';
+import { useAuth } from '../../features/auth/auth-context';
+import { counterpartName, messagePreview, relativeTime, unreadTotal } from '../../features/messages/messages';
+import { getBoarderNav } from '../../shared/navigation/nav';
 import {
   chargeTypeLabel,
   formatPaymentDate,
@@ -24,15 +24,12 @@ import {
   isChargeOpen,
   latestSubmission,
   paymentStatusMeta,
-} from '../../lib/payments';
-import { BROWSE_LISTINGS_PATH } from '../../lib/routes';
-import type {
-  Announcement,
-  BoarderPaymentsResponse,
-  MessageThread,
-  PaymentCharge,
-} from '../../lib/types';
-import { useBoarderStatus } from '../../lib/use-boarder-nav';
+} from '../../features/payments/payments';
+import { BROWSE_LISTINGS_PATH } from '../../shared/navigation/routes';
+import type { Announcement } from '@haven-space/contracts/landlord';
+import type { MessageThread } from '@haven-space/contracts/messages';
+import type { BoarderPaymentsResponse, PaymentCharge } from '@haven-space/contracts/payments';
+import { useBoarderStatus } from '../../features/boarder/use-boarder-nav';
 
 export const Route = createFileRoute('/boarder/')({
   component: () => (

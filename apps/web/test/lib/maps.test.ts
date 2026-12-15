@@ -13,16 +13,16 @@ import {
   mapUrlForCoordinates,
   osmEmbedUrl,
   osmEmbedUrlAtZoom,
-} from '../../src/lib/maps';
+} from '../../src/features/rooms/maps';
 import {
   GEOLOCATION_TIMEOUT_MS,
   LOCATION_OPT_IN_KEY,
   hasLocationOptIn,
   type UserCoordinates,
-} from '../../src/lib/geolocation';
-import { useMapLocation } from '../../src/lib/use-map-location';
-import { mapSubtitle } from '../../src/components/rooms/MapEmbed';
-import { MAP_MODAL_TITLE } from '../../src/components/rooms/MapModal';
+} from '../../src/features/rooms/geolocation';
+import { useMapLocation } from '../../src/features/rooms/use-map-location';
+import { mapSubtitle } from '../../src/features/rooms/components/MapEmbed';
+import { MAP_MODAL_TITLE } from '../../src/features/rooms/components/MapModal';
 
 const SRC_DIR = join(import.meta.dir, '../..', 'src');
 
@@ -49,11 +49,11 @@ const MAP_ROUTES = ['routes/maps.tsx', 'routes/landlord/maps.tsx'];
 const MAP_SURFACE_FILES = [
   ...MAP_ROUTES,
   // Hosts the view-only dialog, so it is a map surface even though it renders no frame itself.
-  'components/rooms/Hero.tsx',
-  'components/rooms/MapEmbed.tsx',
-  'components/rooms/MapLocationControl.tsx',
-  'components/rooms/MapModal.tsx',
-  'components/rooms/RoomDetailView.tsx',
+  'features/rooms/components/Hero.tsx',
+  'features/rooms/components/MapEmbed.tsx',
+  'features/rooms/components/MapLocationControl.tsx',
+  'features/rooms/components/MapModal.tsx',
+  'features/rooms/components/RoomDetailView.tsx',
 ];
 
 // --- Static locale (spec `auth-hero-map-locale`) -------------------------------------------
@@ -108,7 +108,7 @@ test('every map route renders the shared embed, not a literal URL', () => {
 });
 
 test('the shared embed is the single place the map URL is consumed', () => {
-  const embed = readFileSync(join(SRC_DIR, 'components/rooms/MapEmbed.tsx'), 'utf8');
+  const embed = readFileSync(join(SRC_DIR, 'features/rooms/components/MapEmbed.tsx'), 'utf8');
   // A runtime position when the user shared one, otherwise the Malaybalay embed.
   expect(embed).toContain('url ?? DEFAULT_MAP_URL');
 });
@@ -372,8 +372,8 @@ test('no lookup runs on mount without an opt-in', async () => {
 const LOCATION_SURFACES = [
   'routes/maps.tsx',
   'routes/landlord/maps.tsx',
-  'components/rooms/MapModal.tsx',
-  'components/rooms/RoomDetailView.tsx',
+  'features/rooms/components/MapModal.tsx',
+  'features/rooms/components/RoomDetailView.tsx',
 ];
 
 test('every location-enabled surface renders the shared location control', () => {
@@ -388,7 +388,7 @@ test('the home hero map dialog is view-only: no control, no wiring, nothing to a
   // Same reasoning the retired `/public-maps` page had: dropping any of these would silently
   // re-enable "use my location" on a page that must never ask for a position, so the absence is
   // asserted rather than assumed.
-  const source = readFileSync(join(SRC_DIR, 'components/rooms/Hero.tsx'), 'utf8');
+  const source = readFileSync(join(SRC_DIR, 'features/rooms/components/Hero.tsx'), 'utf8');
   expect(source).not.toContain('MapLocationControl');
   expect(source).not.toContain('useMapLocation');
   expect(source).not.toContain('geolocation');
@@ -402,7 +402,7 @@ test('the home hero map dialog is view-only: no control, no wiring, nothing to a
 });
 
 test('the view-only map body is the interactive one minus every geolocation piece', () => {
-  const source = readFileSync(join(SRC_DIR, 'components/rooms/MapModal.tsx'), 'utf8');
+  const source = readFileSync(join(SRC_DIR, 'features/rooms/components/MapModal.tsx'), 'utf8');
   const body = source.slice(source.indexOf('function MapModalViewOnlyBody'));
 
   expect(body).not.toContain('useMapLocation');
@@ -425,7 +425,7 @@ test('navigator.geolocation is only touched by the geolocation module', () => {
   const offenders = sourceFiles(SRC_DIR)
     .filter(file => readFileSync(file, 'utf8').includes('navigator.geolocation'))
     .map(file => file.slice(SRC_DIR.length + 1).replace(/\\/g, '/'));
-  expect(offenders).toEqual(['lib/geolocation.ts']);
+  expect(offenders).toEqual(['features/rooms/geolocation.ts']);
 });
 
 test('no map surface sends coordinates anywhere', () => {
@@ -448,14 +448,14 @@ test('only the opt-in flag is persisted, never coordinates', () => {
   );
   // The key is defined in and written by the geolocation module alone.
   expect(writers.map(file => file.slice(SRC_DIR.length + 1).replace(/\\/g, '/'))).toEqual([
-    'lib/geolocation.ts',
+    'features/rooms/geolocation.ts',
   ]);
 });
 
 // --- The Find a Room map dialog (spec `find-a-room-map-modal`) ------------------------------
 
 test('Find a Room opens the map in place instead of navigating away', () => {
-  const source = readFileSync(join(SRC_DIR, 'components/rooms/FindARoomContent.tsx'), 'utf8');
+  const source = readFileSync(join(SRC_DIR, 'features/rooms/components/FindARoomContent.tsx'), 'utf8');
 
   expect(source).toContain('<MapModal');
   expect(source).toContain('setMapOpen(true)');
@@ -465,7 +465,7 @@ test('Find a Room opens the map in place instead of navigating away', () => {
 });
 
 test('the map dialog is a host for the shared map pieces, not a copy', () => {
-  const source = readFileSync(join(SRC_DIR, 'components/rooms/MapModal.tsx'), 'utf8');
+  const source = readFileSync(join(SRC_DIR, 'features/rooms/components/MapModal.tsx'), 'utf8');
 
   expect(source).toContain('<Modal');
   expect(source).toContain('useMapLocation');
@@ -483,7 +483,7 @@ test('the map dialog is a host for the shared map pieces, not a copy', () => {
 // --- The dialog header row (spec `map-modal-header-row`) -------------------------------------
 
 test('the dialog subtitle is centred with the control pinned beside it', () => {
-  const source = readFileSync(join(SRC_DIR, 'components/rooms/MapModal.tsx'), 'utf8');
+  const source = readFileSync(join(SRC_DIR, 'features/rooms/components/MapModal.tsx'), 'utf8');
 
   // One row instead of the old subtitle line stacked above a right-aligned control (R1/R2).
   expect(source).toContain('text-center');
@@ -503,7 +503,7 @@ test('the dialog subtitle is centred with the control pinned beside it', () => {
 });
 
 test('the shared control was wrapped, not rewritten', () => {
-  const source = readFileSync(join(SRC_DIR, 'components/rooms/MapLocationControl.tsx'), 'utf8');
+  const source = readFileSync(join(SRC_DIR, 'features/rooms/components/MapLocationControl.tsx'), 'utf8');
 
   // `MapLocationControl` owns its margin and alignment (spec D8), and the modal's row simply gives
   // it a slot. If either goes, the wrapper's `-mb-4`/`sm:justify-end` stops doing anything.
@@ -512,7 +512,7 @@ test('the shared control was wrapped, not rewritten', () => {
 });
 
 test('the header-row rework is scoped to the /find-a-room dialog', () => {
-  const modal = readFileSync(join(SRC_DIR, 'components/rooms/MapModal.tsx'), 'utf8');
+  const modal = readFileSync(join(SRC_DIR, 'features/rooms/components/MapModal.tsx'), 'utf8');
 
   // The hero's view-only body keeps the old left-aligned subtitle (D1/D20).
   const viewOnly = modal.slice(modal.indexOf('function MapModalViewOnlyBody'));
@@ -528,7 +528,7 @@ test('the header-row rework is scoped to the /find-a-room dialog', () => {
 // --- The home hero map dialog (spec `hero-map-modal`) ----------------------------------------
 
 test('the home hero opens the map in place instead of navigating away', () => {
-  const source = readFileSync(join(SRC_DIR, 'components/rooms/Hero.tsx'), 'utf8');
+  const source = readFileSync(join(SRC_DIR, 'features/rooms/components/Hero.tsx'), 'utf8');
 
   expect(source).toContain('<MapModal');
   expect(source).toContain('setMapOpen(true)');
@@ -540,8 +540,8 @@ test('the home hero opens the map in place instead of navigating away', () => {
 });
 
 test('the hero dialog and the browse dialog are the same panel', () => {
-  const hero = readFileSync(join(SRC_DIR, 'components/rooms/Hero.tsx'), 'utf8');
-  const modal = readFileSync(join(SRC_DIR, 'components/rooms/MapModal.tsx'), 'utf8');
+  const hero = readFileSync(join(SRC_DIR, 'features/rooms/components/Hero.tsx'), 'utf8');
+  const modal = readFileSync(join(SRC_DIR, 'features/rooms/components/MapModal.tsx'), 'utf8');
 
   // The hero passes no `size`: both dialogs take the one `MapModal` hard-codes, so they cannot
   // drift apart (spec `hero-map-modal` D5).
@@ -556,7 +556,7 @@ test('the hero dialog and the browse dialog are the same panel', () => {
  * surface being forgotten or silently getting shorter on mobile.
  */
 const MAP_FRAME_HEIGHTS: { file: string; heights: [string, string] }[] = [
-  { file: 'components/rooms/MapModal.tsx', heights: ['h-[60vh]', 'sm:h-[70vh]'] },
+  { file: 'features/rooms/components/MapModal.tsx', heights: ['h-[60vh]', 'sm:h-[70vh]'] },
   { file: 'routes/maps.tsx', heights: ['h-[60vh]', 'sm:h-[70vh]'] },
   // Already the tallest on mobile, so it steps up to 80vh instead of 70vh.
   { file: 'routes/landlord/maps.tsx', heights: ['h-[70vh]', 'sm:h-[80vh]'] },
@@ -575,7 +575,7 @@ test('the dialog heading is the fixed one from the spec', () => {
 });
 
 test('the map body only exists while the dialog is open', () => {
-  const source = readFileSync(join(SRC_DIR, 'components/rooms/MapModal.tsx'), 'utf8');
+  const source = readFileSync(join(SRC_DIR, 'features/rooms/components/MapModal.tsx'), 'utf8');
 
   // Structural guard, not cosmetic: with this gate removed, a remembered opt-in would run a
   // geolocation lookup as soon as the host page loads, before the dialog is ever opened. Both

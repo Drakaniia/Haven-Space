@@ -1,29 +1,29 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { Field, SelectInput, TextArea, TextInput } from '../../components/ui/Field';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { Modal } from '../../components/ui/Modal';
-import { Spinner } from '../../components/ui/Spinner';
-import { StatusBadge } from '../../components/ui/StatusBadge';
-import { ToastStack, useToasts } from '../../components/ui/Toast';
-import { ApiRequestError } from '../../lib/api/http';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { Button } from '../../shared/ui/Button';
+import { Card } from '../../shared/ui/Card';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { ErrorState } from '../../shared/ui/ErrorState';
+import { Field, SelectInput, TextArea, TextInput } from '../../shared/ui/Field';
+import { PageHeader } from '../../shared/ui/PageHeader';
+import { Modal } from '../../shared/ui/Modal';
+import { Spinner } from '../../shared/ui/Spinner';
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { ToastStack, useToasts } from '../../shared/ui/Toast';
+import { ApiRequestError } from '../../shared/api/http';
 import {
   createAnnouncement,
   deleteAnnouncement,
   getAnnouncements,
   updateAnnouncement,
-} from '../../lib/api/landlord';
-import { useAuth } from '../../lib/auth-context';
-import { LANDLORD_NAV } from '../../lib/nav';
-import type { LandlordAnnouncement } from '../../lib/types';
+} from '../../features/landlord/landlord.api';
+import { useAuth } from '../../features/auth/auth-context';
+import { LANDLORD_NAV } from '../../shared/navigation/nav';
+import type { LandlordAnnouncement } from '@haven-space/contracts/landlord';
 
 export const Route = createFileRoute('/landlord/announcements')({
   component: () => (

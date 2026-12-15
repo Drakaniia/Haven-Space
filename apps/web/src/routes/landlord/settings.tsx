@@ -1,24 +1,24 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { AccountSecurityCard } from '../../components/settings/AccountSecurityCard';
-import { NotificationPreferencesCard } from '../../components/settings/NotificationPreferencesCard';
-import { SettingsSection } from '../../components/settings/SettingsSection';
-import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { Field, TextInput } from '../../components/ui/Field';
-import { Icon } from '../../components/ui/Icon';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { Spinner } from '../../components/ui/Spinner';
-import { ToastStack, useToasts } from '../../components/ui/Toast';
-import { ApiRequestError } from '../../lib/api/http';
-import { getProfile, updateProfile, uploadAvatar } from '../../lib/api/account';
-import { useAuth } from '../../lib/auth-context';
-import { setStoredAuth } from '../../lib/auth-store';
-import { LANDLORD_NAV } from '../../lib/nav';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { AccountSecurityCard } from '../../features/settings/components/AccountSecurityCard';
+import { NotificationPreferencesCard } from '../../features/settings/components/NotificationPreferencesCard';
+import { SettingsSection } from '../../features/settings/components/SettingsSection';
+import { Button } from '../../shared/ui/Button';
+import { Card } from '../../shared/ui/Card';
+import { ErrorState } from '../../shared/ui/ErrorState';
+import { Field, TextInput } from '../../shared/ui/Field';
+import { Icon } from '../../shared/ui/Icon';
+import { PageHeader } from '../../shared/ui/PageHeader';
+import { Spinner } from '../../shared/ui/Spinner';
+import { ToastStack, useToasts } from '../../shared/ui/Toast';
+import { ApiRequestError } from '../../shared/api/http';
+import { getProfile, updateProfile, uploadAvatar } from '../../features/settings/account.api';
+import { useAuth } from '../../features/auth/auth-context';
+import { setStoredAuth } from '../../features/auth/auth-store';
+import { LANDLORD_NAV } from '../../shared/navigation/nav';
 
 export const Route = createFileRoute('/landlord/settings')({
   component: () => (

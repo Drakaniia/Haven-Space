@@ -11,8 +11,8 @@ import type { ReactNode } from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { CalendarDayPanel } from '../../src/components/calendar/CalendarDayPanel';
-import { CalendarMonthGrid } from '../../src/components/calendar/CalendarMonthGrid';
+import { CalendarDayPanel } from '../../src/features/calendar/components/CalendarDayPanel';
+import { CalendarMonthGrid } from '../../src/features/calendar/components/CalendarMonthGrid';
 import {
   FAMILY_FILTERS,
   MAX_DAY_CHIPS,
@@ -30,9 +30,9 @@ import {
   monthWindow,
   packDayEvents,
   shiftMonth,
-} from '../../src/components/calendar/calendar-helpers';
-import { calendarQueryString } from '../../src/lib/api/calendar';
-import type { CalendarEvent } from '../../src/lib/types';
+} from '../../src/features/calendar/components/calendar-helpers';
+import { calendarQueryString } from '../../src/features/calendar/calendar.api';
+import type { CalendarEvent } from '@haven-space/contracts/calendar';
 
 /**
  * `landlord-calendar`: the month matrix, the day-cell vocabulary, the query the
@@ -376,12 +376,12 @@ describe('calendar wiring', () => {
     expect(dashboard).toContain('renewals.upcoming_count');
     expect(dashboard).not.toContain('to="/landlord/calendar"');
 
-    const nav = readFileSync(join(ROOT, 'src/lib/nav.ts'), 'utf8');
+    const nav = readFileSync(join(ROOT, 'src/shared/navigation/nav.ts'), 'utf8');
     expect(nav).toContain("to: '/landlord/calendar'");
   });
 
   test('the page fetches one window per month and keeps the previous month on screen', () => {
-    const page = readFileSync(join(ROOT, 'src/components/calendar/LandlordCalendar.tsx'), 'utf8');
+    const page = readFileSync(join(ROOT, 'src/features/calendar/components/LandlordCalendar.tsx'), 'utf8');
 
     expect(page).toContain("['landlord-calendar', from, to, activePropertyId, familyTypes]");
     expect(page).toContain('keepPreviousData');

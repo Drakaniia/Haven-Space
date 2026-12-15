@@ -18,10 +18,10 @@ afterEach(() => {
   clearStoredAuth();
 });
 
-const { AuthProvider } = await import('../../src/lib/auth-context');
-const { clearStoredAuth, setStoredAuth } = await import('../../src/lib/auth-store');
-const { BOARDER_LIMITED_NAV, BOARDER_NAV, LANDLORD_NAV } = await import('../../src/lib/nav');
-const { CHARGE_TYPE_LABELS } = await import('../../src/lib/payments');
+const { AuthProvider } = await import('../../src/features/auth/auth-context');
+const { clearStoredAuth, setStoredAuth } = await import('../../src/features/auth/auth-store');
+const { BOARDER_LIMITED_NAV, BOARDER_NAV, LANDLORD_NAV } = await import('../../src/shared/navigation/nav');
+const { CHARGE_TYPE_LABELS } = await import('../../src/features/payments/payments');
 const landlordAmenitiesRoute = await import('../../src/routes/landlord/payments/amenities');
 const boarderAmenitiesRoute = await import('../../src/routes/boarder/payments/amenities');
 

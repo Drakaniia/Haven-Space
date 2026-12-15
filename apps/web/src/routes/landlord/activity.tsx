@@ -1,20 +1,20 @@
 import { createFileRoute, Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { ActivityFeedRow } from '../../components/landlord/dashboard/ActivityFeedRow';
-import { Button, buttonClasses } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { Field, SelectInput } from '../../components/ui/Field';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { Skeleton } from '../../components/ui/Skeleton';
-import { getLandlordActivity } from '../../lib/api/activity';
-import { getProperties } from '../../lib/api/landlord';
-import { activityWindow } from '../../lib/activity';
-import { useAuth } from '../../lib/auth-context';
-import { LANDLORD_NAV } from '../../lib/nav';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { ActivityFeedRow } from '../../features/landlord/components/dashboard/ActivityFeedRow';
+import { Button, buttonClasses } from '../../shared/ui/Button';
+import { Card } from '../../shared/ui/Card';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { ErrorState } from '../../shared/ui/ErrorState';
+import { Field, SelectInput } from '../../shared/ui/Field';
+import { PageHeader } from '../../shared/ui/PageHeader';
+import { Skeleton } from '../../shared/ui/Skeleton';
+import { getLandlordActivity } from '../../features/landlord/activity.api';
+import { getProperties } from '../../features/landlord/landlord.api';
+import { activityWindow } from '../../features/landlord/activity';
+import { useAuth } from '../../features/auth/auth-context';
+import { LANDLORD_NAV } from '../../shared/navigation/nav';
 
 export const Route = createFileRoute('/landlord/activity')({
   component: () => (

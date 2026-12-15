@@ -1,25 +1,25 @@
 import { Link, createFileRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useState, type FormEvent } from 'react';
-import { AuthAlert } from '../../components/auth/AuthAlert';
+import { AuthAlert } from '../../features/auth/components/AuthAlert';
 import {
   AUTH_INPUT_CLASS,
   AUTH_SUBMIT_CLASS,
   AuthDivider,
   AuthSplitLayout,
   GoogleButton,
-} from '../../components/auth/AuthSplitLayout';
-import { Button } from '../../components/ui/Button';
-import { Field, PasswordInput, TextInput } from '../../components/ui/Field';
-import { ApiRequestError } from '../../lib/api/http';
-import { checkEmail } from '../../lib/api/auth';
-import { setPendingToast } from '../../lib/toast';
-import { useAuth } from '../../lib/auth-context';
+} from '../../features/auth/components/AuthSplitLayout';
+import { Button } from '../../shared/ui/Button';
+import { Field, PasswordInput, TextInput } from '../../shared/ui/Field';
+import { ApiRequestError } from '../../shared/api/http';
+import { checkEmail } from '../../features/auth/auth.api';
+import { setPendingToast } from '../../shared/ui/pending-toast';
+import { useAuth } from '../../features/auth/auth-context';
 import {
   authErrorSearch,
   googleAuthorizeUrl,
   handleOAuthHash,
   resolvePostAuthPath,
-} from '../../lib/oauth';
+} from '../../features/auth/oauth';
 
 export const Route = createFileRoute('/auth/login')({
   validateSearch: authErrorSearch,

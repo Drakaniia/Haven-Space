@@ -19,7 +19,7 @@ import {
   sharedPricingState,
   sharedPricingSummary,
   toListingStatusValue,
-} from '../../src/lib/listing-status';
+} from '../../src/features/properties/listing-status';
 
 /**
  * `edit-listing-property-info` — the landlord's listing-status vocabulary, the
@@ -247,8 +247,8 @@ describe('the Edit listing page', () => {
 
 describe('the property detail surfaces', () => {
   test('no longer offer a status mutation (D18; the toggle lives in PublicationToggle, issue #99)', () => {
-    const overview = read('components', 'properties', 'PropertyOverview.tsx');
-    const tab = read('components', 'properties', 'PropertyPublicListing.tsx');
+    const overview = read('features', 'properties', 'components', 'PropertyOverview.tsx');
+    const tab = read('features', 'properties', 'components', 'PropertyPublicListing.tsx');
 
     expect(overview).not.toContain('setListingPublication');
     expect(tab).not.toContain('setListingPublication');

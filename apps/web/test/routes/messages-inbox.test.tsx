@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MessageComposer } from '../../src/components/messages/MessageComposer';
+import { MessageComposer } from '../../src/features/messages/components/MessageComposer';
 import {
   MAX_MESSAGE_IMAGES,
   composerError,
@@ -15,8 +15,8 @@ import {
   notificationThreadId,
   relativeTime,
   unreadTotal,
-} from '../../src/lib/messages';
-import type { MessageThread, ThreadMessage } from '../../src/lib/types';
+} from '../../src/features/messages/messages';
+import type { MessageThread, ThreadMessage } from '@haven-space/contracts/messages';
 
 // Auto-cleanup isn't registered in this environment; unmount between tests so
 // queries never see elements from a previous render.
@@ -217,7 +217,7 @@ test('both roles render the same inbox with their own deep-link routes (R16)', (
 });
 
 test('the listing CTA carries the listing into the thread (R14/§4.4)', () => {
-  const detail = source('components', 'rooms', 'RoomDetailView.tsx');
+  const detail = source('features', 'rooms', 'components', 'RoomDetailView.tsx');
 
   expect(detail).toContain('compose: listing.id');
   expect(detail).toContain('search={contactSearch}');
@@ -236,7 +236,7 @@ test('the non-inbox entry points name a real counterpart (R17)', () => {
 });
 
 test('the bell deep-links message notifications without bodies (R9)', () => {
-  const bell = source('components', 'layout', 'NotificationBell.tsx');
+  const bell = source('features', 'notifications', 'components', 'NotificationBell.tsx');
 
   expect(bell).toContain('notificationThreadId');
   expect(bell).toContain('relativeTime');
@@ -245,6 +245,6 @@ test('the bell deep-links message notifications without bodies (R9)', () => {
 });
 
 test('the nav badge reads the shared unread total (R9)', () => {
-  expect(source('components', 'layout', 'Sidebar.tsx')).toContain('useUnreadMessages');
-  expect(source('lib', 'use-unread-messages.ts')).toContain('MESSAGE_UNREAD_KEY');
+  expect(source('shared', 'layout', 'Sidebar.tsx')).toContain('useUnreadMessages');
+  expect(source('features', 'messages', 'use-unread-messages.ts')).toContain('MESSAGE_UNREAD_KEY');
 });

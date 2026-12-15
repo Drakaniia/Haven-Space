@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
-import { EmptyState } from '../../../components/ui/EmptyState';
-import { ErrorState } from '../../../components/ui/ErrorState';
-import { Field, TextArea, TextInput } from '../../../components/ui/Field';
-import { Modal } from '../../../components/ui/Modal';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { Skeleton } from '../../../components/ui/Skeleton';
-import { StatusBadge } from '../../../components/ui/StatusBadge';
-import { ToastStack, useToasts } from '../../../components/ui/Toast';
-import { RoommatePhoto, errorMessage, formatDay } from '../../../components/roommates/RoommateBits';
+import { Button } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
+import { EmptyState } from '../../../shared/ui/EmptyState';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Field, TextArea, TextInput } from '../../../shared/ui/Field';
+import { Modal } from '../../../shared/ui/Modal';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { StatusBadge } from '../../../shared/ui/StatusBadge';
+import { ToastStack, useToasts } from '../../../shared/ui/Toast';
+import { RoommatePhoto, errorMessage, formatDay } from '../../../features/roommates/components/RoommateBits';
 import {
   OCCUPATION_LABEL,
   disconnectRoommate,
@@ -25,9 +25,9 @@ import {
   type PairRoom,
   type RoomProposal,
   type RoommateRequest,
-} from '../../../lib/api/roommates';
-import { useAuth } from '../../../lib/auth-context';
-import { formatPeso } from '../../../lib/payments';
+} from '../../../features/roommates/roommates.api';
+import { useAuth } from '../../../features/auth/auth-context';
+import { formatPeso } from '../../../features/payments/payments';
 
 export const Route = createFileRoute('/boarder/roommates/connections')({
   component: MyRoommatesPage,

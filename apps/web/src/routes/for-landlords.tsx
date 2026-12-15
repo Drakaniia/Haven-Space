@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { PublicLayout } from '../components/layout/PublicLayout';
-import { buttonClasses } from '../components/ui/Button';
-import { Icon } from '../components/ui/Icon';
+import { PublicLayout } from '../shared/layout/PublicLayout';
+import { buttonClasses } from '../shared/ui/Button';
+import { Icon } from '../shared/ui/Icon';
 
 export const Route = createFileRoute('/for-landlords')({
   component: ForLandlordsPage,

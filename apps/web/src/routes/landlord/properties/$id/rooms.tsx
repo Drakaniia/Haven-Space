@@ -1,13 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { PropertyDetailHeader } from '../../../../components/properties/PropertyDetailHeader';
-import { PropertyRoomsGrid } from '../../../../components/rooms/PropertyRoomsGrid';
-import { Button } from '../../../../components/ui/Button';
-import { ErrorState } from '../../../../components/ui/ErrorState';
-import { Spinner } from '../../../../components/ui/Spinner';
-import { getProperty } from '../../../../lib/api/landlord';
-import { useAuth } from '../../../../lib/auth-context';
+import { PropertyDetailHeader } from '../../../../features/properties/components/PropertyDetailHeader';
+import { PropertyRoomsGrid } from '../../../../features/rooms/components/PropertyRoomsGrid';
+import { Button } from '../../../../shared/ui/Button';
+import { ErrorState } from '../../../../shared/ui/ErrorState';
+import { Spinner } from '../../../../shared/ui/Spinner';
+import { getProperty } from '../../../../features/landlord/landlord.api';
+import { useAuth } from '../../../../features/auth/auth-context';
 
 export const Route = createFileRoute('/landlord/properties/$id/rooms')({
   component: PropertyRoomsPage,

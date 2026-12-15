@@ -1,15 +1,15 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, buttonClasses } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { EmptyState } from '../../../components/ui/EmptyState';
-import { ErrorState } from '../../../components/ui/ErrorState';
-import { Icon } from '../../../components/ui/Icon';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { Skeleton } from '../../../components/ui/Skeleton';
-import { StatusBadge } from '../../../components/ui/StatusBadge';
-import { getBoarderPayments } from '../../../lib/api/payments';
-import { useAuth } from '../../../lib/auth-context';
+import { Button, buttonClasses } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { EmptyState } from '../../../shared/ui/EmptyState';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Icon } from '../../../shared/ui/Icon';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { StatusBadge } from '../../../shared/ui/StatusBadge';
+import { getBoarderPayments } from '../../../features/payments/payments.api';
+import { useAuth } from '../../../features/auth/auth-context';
 import {
   PAYMENTS_ERROR_HINT,
   chargeTypeLabel,
@@ -20,8 +20,8 @@ import {
   latestSubmission,
   paymentMethodLabel,
   paymentStatusMeta,
-} from '../../../lib/payments';
-import type { PaymentCharge, PaymentLedgerSummary } from '../../../lib/types';
+} from '../../../features/payments/payments';
+import type { PaymentCharge, PaymentLedgerSummary } from '@haven-space/contracts/payments';
 
 // The shell (Protected + RoleShell + RequireTenancy) lives in
 // `boarder/payments.tsx`; a leaf that renders its own double-nests the chrome

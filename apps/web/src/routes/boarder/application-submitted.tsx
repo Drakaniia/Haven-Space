@@ -1,11 +1,11 @@
 import { Link, createFileRoute } from '@tanstack/react-router';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { FlowSteps } from '../../components/rooms/BookingFlow';
-import { buttonClasses } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
-import { Icon } from '../../components/ui/Icon';
-import { useBoarderNav } from '../../lib/use-boarder-nav';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { FlowSteps } from '../../features/rooms/components/BookingFlow';
+import { buttonClasses } from '../../shared/ui/Button';
+import { Card } from '../../shared/ui/Card';
+import { Icon } from '../../shared/ui/Icon';
+import { useBoarderNav } from '../../features/boarder/use-boarder-nav';
 
 const APPLY_STEPS = [
   { label: 'Choose a place' },

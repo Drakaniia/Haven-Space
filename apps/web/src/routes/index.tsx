@@ -1,10 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { AfterMoveIn } from '../components/home/AfterMoveIn';
-import { FAQSection } from '../components/home/FAQSection';
-import { HowItWorks } from '../components/home/HowItWorks';
-import { LandlordInvite } from '../components/home/LandlordInvite';
-import { PublicLayout } from '../components/layout/PublicLayout';
-import { Hero } from '../components/rooms/Hero';
+import { AfterMoveIn } from '../features/home/components/AfterMoveIn';
+import { FAQSection } from '../features/home/components/FAQSection';
+import { HowItWorks } from '../features/home/components/HowItWorks';
+import { LandlordInvite } from '../features/home/components/LandlordInvite';
+import { PublicLayout } from '../shared/layout/PublicLayout';
+import { Hero } from '../features/rooms/components/Hero';
 
 export const Route = createFileRoute('/')({
   component: HomePage,

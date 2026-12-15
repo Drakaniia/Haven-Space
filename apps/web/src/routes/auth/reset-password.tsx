@@ -1,11 +1,11 @@
 import { Link, createFileRoute, useSearch } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
-import { AuthAlert, AuthStatus } from '../../components/auth/AuthAlert';
-import { AuthSplitLayout } from '../../components/auth/AuthSplitLayout';
-import { Button, buttonClasses } from '../../components/ui/Button';
-import { Field, PasswordInput } from '../../components/ui/Field';
-import { ApiRequestError } from '../../lib/api/http';
-import { resetPassword } from '../../lib/api/auth';
+import { AuthAlert, AuthStatus } from '../../features/auth/components/AuthAlert';
+import { AuthSplitLayout } from '../../features/auth/components/AuthSplitLayout';
+import { Button, buttonClasses } from '../../shared/ui/Button';
+import { Field, PasswordInput } from '../../shared/ui/Field';
+import { ApiRequestError } from '../../shared/api/http';
+import { resetPassword } from '../../features/auth/auth.api';
 
 interface ResetSearch {
   email?: string;

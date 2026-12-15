@@ -1,20 +1,20 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { Field, SelectInput } from '../../components/ui/Field';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { Spinner } from '../../components/ui/Spinner';
-import { ApiRequestError } from '../../lib/api/http';
-import { confirmApplication, getAcceptedApplications } from '../../lib/api/boarder';
-import { useAuth } from '../../lib/auth-context';
-import { setPendingToast } from '../../lib/toast';
-import { BOARDER_STATUS_KEY, useBoarderNav } from '../../lib/use-boarder-nav';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { Button } from '../../shared/ui/Button';
+import { Card } from '../../shared/ui/Card';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { ErrorState } from '../../shared/ui/ErrorState';
+import { Field, SelectInput } from '../../shared/ui/Field';
+import { PageHeader } from '../../shared/ui/PageHeader';
+import { Spinner } from '../../shared/ui/Spinner';
+import { ApiRequestError } from '../../shared/api/http';
+import { confirmApplication, getAcceptedApplications } from '../../features/boarder/boarder.api';
+import { useAuth } from '../../features/auth/auth-context';
+import { setPendingToast } from '../../shared/ui/pending-toast';
+import { BOARDER_STATUS_KEY, useBoarderNav } from '../../features/boarder/use-boarder-nav';
 
 export const Route = createFileRoute('/boarder/confirm-booking')({
   component: () => (

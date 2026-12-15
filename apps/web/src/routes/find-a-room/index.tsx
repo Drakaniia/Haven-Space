@@ -1,9 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
-import { PublicLayout } from '../../components/layout/PublicLayout';
-import { FindARoomContent } from '../../components/rooms/FindARoomContent';
-import { listPublicRooms } from '../../lib/api/public';
-import type { PublicListingsFilters } from '../../lib/types';
+import { PublicLayout } from '../../shared/layout/PublicLayout';
+import { FindARoomContent } from '../../features/rooms/components/FindARoomContent';
+import { listPublicRooms } from '../../features/rooms/public.api';
+import type { PublicListingsFilters } from '@haven-space/contracts/listings';
 
 const loadRooms = createServerFn({ method: 'GET' })
   .validator((data: PublicListingsFilters) => data)

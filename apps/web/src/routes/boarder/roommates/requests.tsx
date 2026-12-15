@@ -1,21 +1,21 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { EmptyState } from '../../../components/ui/EmptyState';
-import { ErrorState } from '../../../components/ui/ErrorState';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { Skeleton } from '../../../components/ui/Skeleton';
-import { StatusBadge } from '../../../components/ui/StatusBadge';
-import { ToastStack, useToasts } from '../../../components/ui/Toast';
-import { RoommatePhoto, errorMessage, formatDay } from '../../../components/roommates/RoommateBits';
+import { Button } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { EmptyState } from '../../../shared/ui/EmptyState';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { StatusBadge } from '../../../shared/ui/StatusBadge';
+import { ToastStack, useToasts } from '../../../shared/ui/Toast';
+import { RoommatePhoto, errorMessage, formatDay } from '../../../features/roommates/components/RoommateBits';
 import {
   OCCUPATION_LABEL,
   listRoommateRequests,
   respondRoommateRequest,
   type RoommateRequest,
-} from '../../../lib/api/roommates';
-import { useAuth } from '../../../lib/auth-context';
+} from '../../../features/roommates/roommates.api';
+import { useAuth } from '../../../features/auth/auth-context';
 
 export const Route = createFileRoute('/boarder/roommates/requests')({
   component: RoommateRequestsPage,

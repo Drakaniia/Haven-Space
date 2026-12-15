@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { BROWSE_LISTINGS_PATH } from '../../../lib/routes';
+import { BROWSE_LISTINGS_PATH } from '../../../shared/navigation/routes';
 
 /**
  * The in-shell browse grid was a duplicate of the public `/find-a-room` page, so

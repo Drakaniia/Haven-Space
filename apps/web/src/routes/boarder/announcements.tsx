@@ -1,19 +1,19 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { RequireTenancy } from '../../components/boarder/FeatureGate';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { Card } from '../../components/ui/Card';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { Icon } from '../../components/ui/Icon';
-import { Modal } from '../../components/ui/Modal';
-import { Spinner } from '../../components/ui/Spinner';
-import { getBoarderAnnouncements, viewAnnouncement } from '../../lib/api/boarder';
-import { useAuth } from '../../lib/auth-context';
-import { useBoarderNav } from '../../lib/use-boarder-nav';
-import type { Announcement } from '../../lib/types';
+import { RequireTenancy } from '../../features/boarder/components/FeatureGate';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { Card } from '../../shared/ui/Card';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { ErrorState } from '../../shared/ui/ErrorState';
+import { Icon } from '../../shared/ui/Icon';
+import { Modal } from '../../shared/ui/Modal';
+import { Spinner } from '../../shared/ui/Spinner';
+import { getBoarderAnnouncements, viewAnnouncement } from '../../features/boarder/boarder.api';
+import { useAuth } from '../../features/auth/auth-context';
+import { useBoarderNav } from '../../features/boarder/use-boarder-nav';
+import type { Announcement } from '@haven-space/contracts/landlord';
 
 export const Route = createFileRoute('/boarder/announcements')({
   component: () => (

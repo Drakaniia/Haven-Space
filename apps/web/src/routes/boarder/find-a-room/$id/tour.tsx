@@ -1,19 +1,19 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type FormEvent } from 'react';
-import { FlowSkeleton, FlowSteps, ListingSummary } from '../../../../components/rooms/BookingFlow';
-import { cleanRoomType, formatPrice, isRoomAvailable } from '../../../../components/rooms/detail-helpers';
-import { Button, buttonClasses } from '../../../../components/ui/Button';
-import { Card } from '../../../../components/ui/Card';
-import { ErrorState } from '../../../../components/ui/ErrorState';
-import { Field, SelectInput, TextArea, TextInput } from '../../../../components/ui/Field';
-import { Icon } from '../../../../components/ui/Icon';
-import { PageHeader } from '../../../../components/ui/PageHeader';
-import { ApiRequestError } from '../../../../lib/api/http';
-import { createApplication } from '../../../../lib/api/boarder';
-import { getRoomDetail } from '../../../../lib/api/public';
-import { useAuth } from '../../../../lib/auth-context';
-import { BOARDER_STATUS_KEY } from '../../../../lib/use-boarder-nav';
+import { FlowSkeleton, FlowSteps, ListingSummary } from '../../../../features/rooms/components/BookingFlow';
+import { cleanRoomType, formatPrice, isRoomAvailable } from '../../../../features/rooms/components/detail-helpers';
+import { Button, buttonClasses } from '../../../../shared/ui/Button';
+import { Card } from '../../../../shared/ui/Card';
+import { ErrorState } from '../../../../shared/ui/ErrorState';
+import { Field, SelectInput, TextArea, TextInput } from '../../../../shared/ui/Field';
+import { Icon } from '../../../../shared/ui/Icon';
+import { PageHeader } from '../../../../shared/ui/PageHeader';
+import { ApiRequestError } from '../../../../shared/api/http';
+import { createApplication } from '../../../../features/boarder/boarder.api';
+import { getRoomDetail } from '../../../../features/rooms/public.api';
+import { useAuth } from '../../../../features/auth/auth-context';
+import { BOARDER_STATUS_KEY } from '../../../../features/boarder/use-boarder-nav';
 
 const TIME_SLOTS = [
   'Morning (9:00 AM – 12:00 PM)',

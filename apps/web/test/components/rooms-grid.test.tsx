@@ -11,7 +11,7 @@ import {
 import type { ReactNode } from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PropertyRoomsGrid } from '../../src/components/rooms/PropertyRoomsGrid';
+import { PropertyRoomsGrid } from '../../src/features/rooms/components/PropertyRoomsGrid';
 import {
   ROOM_FILTERS,
   ROOM_SORT_OPTIONS,
@@ -26,9 +26,9 @@ import {
   slotRatio,
   slotsLabel,
   sortRooms,
-} from '../../src/components/rooms/RoomCard';
-import { COVER_PHOTO_ACCEPT, coverPhotoError } from '../../src/components/rooms/RoomFormModal';
-import type { LandlordRoom } from '../../src/lib/types';
+} from '../../src/features/rooms/components/RoomCard';
+import { COVER_PHOTO_ACCEPT, coverPhotoError } from '../../src/features/rooms/components/RoomFormModal';
+import type { LandlordRoom } from '@haven-space/contracts/landlord';
 
 /**
  * `landlord-rooms-grid`: the stat rollups, the toolbar vocabulary and the markup
@@ -541,14 +541,14 @@ describe('rooms page contract', () => {
   const read = (...parts: string[]) => readFileSync(join(webRoot, 'src', ...parts), 'utf8');
 
   const page = read('routes', 'landlord', 'properties', '$id', 'rooms.tsx');
-  const grid = read('components', 'rooms', 'PropertyRoomsGrid.tsx');
-  const card = read('components', 'rooms', 'RoomCard.tsx');
-  const badge = read('components', 'ui', 'StatusBadge.tsx');
+  const grid = read('features', 'rooms', 'components', 'PropertyRoomsGrid.tsx');
+  const card = read('features', 'rooms', 'components', 'RoomCard.tsx');
+  const badge = read('shared', 'ui', 'StatusBadge.tsx');
 
   test('the page hands the header its add-room action and renders the grid (D1/D2/D14)', () => {
     expect(page).toContain('PropertyRoomsGrid');
     // The page no longer imports the compact list (its doc comment may still name it).
-    expect(page).not.toContain('components/rooms/LandlordRoomList');
+    expect(page).not.toContain('features/rooms/components/LandlordRoomList');
     expect(page).toContain('trailTail="Rooms"');
     // The redundant page subtitle was removed (redundant-copy sweep).
     expect(page).not.toContain('Manage rooms, rent and occupancy in one place.');
@@ -623,7 +623,7 @@ describe('rooms page contract', () => {
   });
 
   test('the shared dialog creates before it uploads, and the list still deletes through a confirm', () => {
-    const list = read('components', 'rooms', 'LandlordRoomList.tsx');
+    const list = read('features', 'rooms', 'components', 'LandlordRoomList.tsx');
 
     expect(list).toContain('ConfirmDialog');
     expect(list).toContain('RoomFormModal');

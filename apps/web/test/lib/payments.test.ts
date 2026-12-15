@@ -5,7 +5,7 @@ import {
   getBoarderPayments,
   getLandlordPayments,
   submitBoarderPayment,
-} from '../../src/lib/api/payments';
+} from '../../src/features/payments/payments.api';
 import {
   buildTenantTimeline,
   chargeTypeLabel,
@@ -19,8 +19,8 @@ import {
   pendingReviewCount,
   roomOrBedLabel,
   suggestNextRentDueDate,
-} from '../../src/lib/payments';
-import type { PaymentCharge } from '../../src/lib/types';
+} from '../../src/features/payments/payments';
+import type { PaymentCharge } from '@haven-space/contracts/payments';
 
 function charge(overrides: Partial<PaymentCharge> = {}): PaymentCharge {
   return {

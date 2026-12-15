@@ -1,8 +1,8 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
-import { RequireTenancy } from '../../components/boarder/FeatureGate';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { useBoarderNav } from '../../lib/use-boarder-nav';
+import { RequireTenancy } from '../../features/boarder/components/FeatureGate';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { useBoarderNav } from '../../features/boarder/use-boarder-nav';
 
 export const Route = createFileRoute('/boarder/payments')({
   component: PaymentsLayout,

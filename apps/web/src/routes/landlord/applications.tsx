@@ -1,24 +1,24 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { MessageButton } from '../../components/messages/MessageButton';
-import { Button, buttonClasses } from '../../components/ui/Button';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { DataTable } from '../../components/ui/DataTable';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { ErrorState } from '../../components/ui/ErrorState';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { Skeleton } from '../../components/ui/Skeleton';
-import { StatusBadge } from '../../components/ui/StatusBadge';
-import { ToastStack, useToasts } from '../../components/ui/Toast';
-import { ApiRequestError } from '../../lib/api/http';
-import { getApplications, patchApplicationStatus } from '../../lib/api/landlord';
-import { useAuth } from '../../lib/auth-context';
-import { LANDLORD_NAV } from '../../lib/nav';
-import { formatPaymentDate, formatPeso } from '../../lib/payments';
-import type { ApplicationSummary } from '../../lib/types';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { MessageButton } from '../../features/messages/components/MessageButton';
+import { Button, buttonClasses } from '../../shared/ui/Button';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
+import { DataTable } from '../../shared/ui/DataTable';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { ErrorState } from '../../shared/ui/ErrorState';
+import { PageHeader } from '../../shared/ui/PageHeader';
+import { Skeleton } from '../../shared/ui/Skeleton';
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { ToastStack, useToasts } from '../../shared/ui/Toast';
+import { ApiRequestError } from '../../shared/api/http';
+import { getApplications, patchApplicationStatus } from '../../features/landlord/landlord.api';
+import { useAuth } from '../../features/auth/auth-context';
+import { LANDLORD_NAV } from '../../shared/navigation/nav';
+import { formatPaymentDate, formatPeso } from '../../features/payments/payments';
+import type { ApplicationSummary } from '@haven-space/contracts/applications';
 
 export const Route = createFileRoute('/landlord/applications')({
   component: () => (

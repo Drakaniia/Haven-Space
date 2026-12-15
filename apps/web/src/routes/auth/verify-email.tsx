@@ -1,12 +1,12 @@
 import { Link, createFileRoute, useSearch } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
-import { AuthAlert } from '../../components/auth/AuthAlert';
-import { AuthSplitLayout } from '../../components/auth/AuthSplitLayout';
-import { Button, buttonClasses } from '../../components/ui/Button';
-import { Field, TextInput } from '../../components/ui/Field';
-import { Icon } from '../../components/ui/Icon';
-import { ApiRequestError } from '../../lib/api/http';
-import { resendResetCode } from '../../lib/api/auth';
+import { AuthAlert } from '../../features/auth/components/AuthAlert';
+import { AuthSplitLayout } from '../../features/auth/components/AuthSplitLayout';
+import { Button, buttonClasses } from '../../shared/ui/Button';
+import { Field, TextInput } from '../../shared/ui/Field';
+import { Icon } from '../../shared/ui/Icon';
+import { ApiRequestError } from '../../shared/api/http';
+import { resendResetCode } from '../../features/auth/auth.api';
 
 interface VerifyEmailSearch {
   email?: string;

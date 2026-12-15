@@ -1,25 +1,25 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { VerificationNotice } from '../../../../components/landlord/VerificationNotice';
-import { LocationPicker } from '../../../../components/rooms/LocationPicker';
-import { Button, buttonClasses } from '../../../../components/ui/Button';
-import { Card } from '../../../../components/ui/Card';
-import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
-import { ErrorState } from '../../../../components/ui/ErrorState';
-import { Icon } from '../../../../components/ui/Icon';
-import { Field, SelectInput, TextArea, TextInput } from '../../../../components/ui/Field';
-import { PageHeader } from '../../../../components/ui/PageHeader';
-import { Spinner } from '../../../../components/ui/Spinner';
-import { ApiRequestError } from '../../../../lib/api/http';
+import { VerificationNotice } from '../../../../features/landlord/components/VerificationNotice';
+import { LocationPicker } from '../../../../features/rooms/components/LocationPicker';
+import { Button, buttonClasses } from '../../../../shared/ui/Button';
+import { Card } from '../../../../shared/ui/Card';
+import { ConfirmDialog } from '../../../../shared/ui/ConfirmDialog';
+import { ErrorState } from '../../../../shared/ui/ErrorState';
+import { Icon } from '../../../../shared/ui/Icon';
+import { Field, SelectInput, TextArea, TextInput } from '../../../../shared/ui/Field';
+import { PageHeader } from '../../../../shared/ui/PageHeader';
+import { Spinner } from '../../../../shared/ui/Spinner';
+import { ApiRequestError } from '../../../../shared/api/http';
 import {
   getProperty,
   getRooms,
   removePropertyAccess,
   updateListing,
   uploadPropertyPhotos,
-} from '../../../../lib/api/landlord';
-import { useAuth } from '../../../../lib/auth-context';
+} from '../../../../features/landlord/landlord.api';
+import { useAuth } from '../../../../features/auth/auth-context';
 import {
   DEFAULT_LISTING_STATUS,
   DEFAULT_MIN_STAY,
@@ -34,9 +34,9 @@ import {
   sharedPricingSummary,
   toListingStatusValue,
   type ListingStatusValue,
-} from '../../../../lib/listing-status';
-import { setPendingToast } from '../../../../lib/toast';
-import { ToastStack, useToasts } from '../../../../components/ui/Toast';
+} from '../../../../features/properties/listing-status';
+import { setPendingToast } from '../../../../shared/ui/pending-toast';
+import { ToastStack, useToasts } from '../../../../shared/ui/Toast';
 
 export const Route = createFileRoute('/landlord/listings/$id/edit')({
   component: EditListingPage,

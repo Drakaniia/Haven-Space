@@ -1,16 +1,16 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { ErrorState } from '../../../components/ui/ErrorState';
-import { Field, SelectInput, TextArea, TextInput } from '../../../components/ui/Field';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { Skeleton } from '../../../components/ui/Skeleton';
-import { ToastStack, useToasts } from '../../../components/ui/Toast';
-import { Toggle } from '../../../components/ui/Toggle';
-import { RoommatePhoto, errorMessage, formatDay } from '../../../components/roommates/RoommateBits';
-import { ApiRequestError } from '../../../lib/api/http';
+import { Button } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Field, SelectInput, TextArea, TextInput } from '../../../shared/ui/Field';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { ToastStack, useToasts } from '../../../shared/ui/Toast';
+import { Toggle } from '../../../shared/ui/Toggle';
+import { RoommatePhoto, errorMessage, formatDay } from '../../../features/roommates/components/RoommateBits';
+import { ApiRequestError } from '../../../shared/api/http';
 import {
   CLEANLINESS_LABEL,
   ENVIRONMENT_LABEL,
@@ -29,8 +29,8 @@ import {
   type OwnRoommateProfile,
   type ProfileDefaults,
   type RoommateProfileInput,
-} from '../../../lib/api/roommates';
-import { useAuth } from '../../../lib/auth-context';
+} from '../../../features/roommates/roommates.api';
+import { useAuth } from '../../../features/auth/auth-context';
 
 export const Route = createFileRoute('/boarder/roommates/profile')({
   component: RoommateProfilePage,

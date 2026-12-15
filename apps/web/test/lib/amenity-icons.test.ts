@@ -2,7 +2,7 @@ import { test, expect } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { amenityIcon } from '../../src/components/rooms/FindARoomContent';
+import { amenityIcon } from '../../src/features/rooms/components/FindARoomContent';
 
 const ICON_DIR = join(import.meta.dir, '../..', 'public', 'assets', 'svg');
 

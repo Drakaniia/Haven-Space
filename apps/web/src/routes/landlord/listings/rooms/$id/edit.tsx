@@ -1,18 +1,18 @@
 import { createFileRoute, Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { VerificationNotice } from '../../../../../components/landlord/VerificationNotice';
-import { Button } from '../../../../../components/ui/Button';
-import { Card } from '../../../../../components/ui/Card';
-import { ErrorState } from '../../../../../components/ui/ErrorState';
-import { Field, SelectInput, TextArea, TextInput } from '../../../../../components/ui/Field';
-import { PageHeader } from '../../../../../components/ui/PageHeader';
-import { Spinner } from '../../../../../components/ui/Spinner';
-import { ApiRequestError } from '../../../../../lib/api/http';
-import { getRooms, updateRoom, uploadRoomPhotos } from '../../../../../lib/api/landlord';
-import { useAuth } from '../../../../../lib/auth-context';
-import { setPendingToast } from '../../../../../lib/toast';
-import { ToastStack, useToasts } from '../../../../../components/ui/Toast';
+import { VerificationNotice } from '../../../../../features/landlord/components/VerificationNotice';
+import { Button } from '../../../../../shared/ui/Button';
+import { Card } from '../../../../../shared/ui/Card';
+import { ErrorState } from '../../../../../shared/ui/ErrorState';
+import { Field, SelectInput, TextArea, TextInput } from '../../../../../shared/ui/Field';
+import { PageHeader } from '../../../../../shared/ui/PageHeader';
+import { Spinner } from '../../../../../shared/ui/Spinner';
+import { ApiRequestError } from '../../../../../shared/api/http';
+import { getRooms, updateRoom, uploadRoomPhotos } from '../../../../../features/landlord/landlord.api';
+import { useAuth } from '../../../../../features/auth/auth-context';
+import { setPendingToast } from '../../../../../shared/ui/pending-toast';
+import { ToastStack, useToasts } from '../../../../../shared/ui/Toast';
 
 interface RoomEditSearch {
   propertyId?: string;

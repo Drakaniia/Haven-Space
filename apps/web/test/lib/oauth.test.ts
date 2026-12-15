@@ -8,8 +8,8 @@ import {
   parseGooglePendingToken,
   redirectPathForUser,
   resolvePostAuthPath,
-} from '../../src/lib/oauth';
-import type { AuthUser } from '../../src/lib/types';
+} from '../../src/features/auth/oauth';
+import type { AuthUser } from '@haven-space/contracts/auth';
 
 const user = (role: AuthUser['role']): AuthUser => ({
   id: 1,

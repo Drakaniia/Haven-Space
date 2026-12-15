@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { useAuth } from '../../lib/auth-context';
-import { Spinner } from '../../components/ui/Spinner';
+import { useAuth } from '../../features/auth/auth-context';
+import { Spinner } from '../../shared/ui/Spinner';
 
 export const Route = createFileRoute('/onboarding/')({
   component: OnboardingDispatcher,

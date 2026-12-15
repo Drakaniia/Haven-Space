@@ -1,24 +1,24 @@
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { overallNextStep, formatApplicationDate } from '../../../components/boarder/applicationStatus';
-import { Button, buttonClasses } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
-import { EmptyState } from '../../../components/ui/EmptyState';
-import { ErrorState } from '../../../components/ui/ErrorState';
-import { Icon } from '../../../components/ui/Icon';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { Skeleton } from '../../../components/ui/Skeleton';
-import { StatusBadge } from '../../../components/ui/StatusBadge';
-import { ToastStack, useToasts } from '../../../components/ui/Toast';
-import { ApiRequestError } from '../../../lib/api/http';
-import { deleteApplication, getApplications } from '../../../lib/api/boarder';
-import { useAuth } from '../../../lib/auth-context';
-import { formatPeso } from '../../../lib/payments';
-import { BROWSE_LISTINGS_PATH } from '../../../lib/routes';
-import { BOARDER_STATUS_KEY } from '../../../lib/use-boarder-nav';
-import type { ApplicationSummary } from '../../../lib/types';
+import { overallNextStep, formatApplicationDate } from '../../../features/boarder/components/applicationStatus';
+import { Button, buttonClasses } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
+import { EmptyState } from '../../../shared/ui/EmptyState';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Icon } from '../../../shared/ui/Icon';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { StatusBadge } from '../../../shared/ui/StatusBadge';
+import { ToastStack, useToasts } from '../../../shared/ui/Toast';
+import { ApiRequestError } from '../../../shared/api/http';
+import { deleteApplication, getApplications } from '../../../features/boarder/boarder.api';
+import { useAuth } from '../../../features/auth/auth-context';
+import { formatPeso } from '../../../features/payments/payments';
+import { BROWSE_LISTINGS_PATH } from '../../../shared/navigation/routes';
+import { BOARDER_STATUS_KEY } from '../../../features/boarder/use-boarder-nav';
+import type { ApplicationSummary } from '@haven-space/contracts/applications';
 
 export const Route = createFileRoute('/boarder/applications/')({
   component: ApplicationsPage,

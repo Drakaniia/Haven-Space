@@ -2,23 +2,23 @@ import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 
-import { Button, buttonClasses } from '../../../components/ui/Button';
-import { Card } from '../../../components/ui/Card';
-import { EmptyState } from '../../../components/ui/EmptyState';
-import { ErrorState } from '../../../components/ui/ErrorState';
-import { Modal } from '../../../components/ui/Modal';
-import { PageHeader } from '../../../components/ui/PageHeader';
-import { Skeleton } from '../../../components/ui/Skeleton';
-import { StatusBadge } from '../../../components/ui/StatusBadge';
-import { ApiRequestError } from '../../../lib/api/http';
+import { Button, buttonClasses } from '../../../shared/ui/Button';
+import { Card } from '../../../shared/ui/Card';
+import { EmptyState } from '../../../shared/ui/EmptyState';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Modal } from '../../../shared/ui/Modal';
+import { PageHeader } from '../../../shared/ui/PageHeader';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { StatusBadge } from '../../../shared/ui/StatusBadge';
+import { ApiRequestError } from '../../../shared/api/http';
 import {
   SHARE_STATUS_LABEL,
   listBoarderBills,
   peso,
   type BoarderBill,
-} from '../../../lib/api/utility-bills';
-import { useAuth } from '../../../lib/auth-context';
-import { PAYMENTS_ERROR_HINT, formatPaymentDate } from '../../../lib/payments';
+} from '../../../features/payments/utility-bills.api';
+import { useAuth } from '../../../features/auth/auth-context';
+import { PAYMENTS_ERROR_HINT, formatPaymentDate } from '../../../features/payments/payments';
 
 // The shell (Protected + RoleShell) lives in `boarder/payments.tsx`.
 export const Route = createFileRoute('/boarder/payments/bills')({

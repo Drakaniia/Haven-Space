@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { MessageInbox } from '../../../components/messages/MessageInbox';
+import { MessageInbox } from '../../../features/messages/components/MessageInbox';
 
 export const Route = createFileRoute('/landlord/messages/$threadId')({
   /**

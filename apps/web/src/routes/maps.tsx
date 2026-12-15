@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { PublicLayout } from '../components/layout/PublicLayout';
-import { LOCATION_SUBTITLE, MapEmbed, mapSubtitle } from '../components/rooms/MapEmbed';
-import { MapLocationControl } from '../components/rooms/MapLocationControl';
-import { buttonClasses } from '../components/ui/Button';
-import { PageHeader } from '../components/ui/PageHeader';
-import { mapUrlForCoordinates } from '../lib/maps';
-import { useMapLocation } from '../lib/use-map-location';
+import { PublicLayout } from '../shared/layout/PublicLayout';
+import { LOCATION_SUBTITLE, MapEmbed, mapSubtitle } from '../features/rooms/components/MapEmbed';
+import { MapLocationControl } from '../features/rooms/components/MapLocationControl';
+import { buttonClasses } from '../shared/ui/Button';
+import { PageHeader } from '../shared/ui/PageHeader';
+import { mapUrlForCoordinates } from '../features/rooms/maps';
+import { useMapLocation } from '../features/rooms/use-map-location';
 
 export const Route = createFileRoute('/maps')({
   component: MapsPage,

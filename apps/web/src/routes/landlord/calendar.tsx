@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { Protected } from '../../components/auth/Protected';
-import { LandlordCalendar } from '../../components/calendar/LandlordCalendar';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { LANDLORD_NAV } from '../../lib/nav';
+import { Protected } from '../../features/auth/components/Protected';
+import { LandlordCalendar } from '../../features/calendar/components/LandlordCalendar';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { LANDLORD_NAV } from '../../shared/navigation/nav';
 
 export const Route = createFileRoute('/landlord/calendar')({
   component: () => (

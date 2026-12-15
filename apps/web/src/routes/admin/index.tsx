@@ -1,25 +1,25 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
-import { AdminSection } from '../../components/admin/AdminSection';
-import { PropertyAccessTab } from '../../components/admin/PropertyAccessTab';
-import { ApplicationsSection } from '../../components/admin/sections/ApplicationsSection';
-import { AuditSection } from '../../components/admin/sections/AuditSection';
-import { LandlordsSection } from '../../components/admin/sections/LandlordsSection';
-import { OverviewSection } from '../../components/admin/sections/OverviewSection';
-import { PropertiesSection } from '../../components/admin/sections/PropertiesSection';
-import { RoommateReportsSection } from '../../components/admin/sections/RoommateReportsSection';
-import { SettingsSection } from '../../components/admin/sections/SettingsSection';
-import { UsersSection } from '../../components/admin/sections/UsersSection';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { ToastStack, useToasts } from '../../components/ui/Toast';
-import { useAuth } from '../../lib/auth-context';
+import { AdminSection } from '../../features/admin/components/AdminSection';
+import { PropertyAccessTab } from '../../features/admin/components/PropertyAccessTab';
+import { ApplicationsSection } from '../../features/admin/components/sections/ApplicationsSection';
+import { AuditSection } from '../../features/admin/components/sections/AuditSection';
+import { LandlordsSection } from '../../features/admin/components/sections/LandlordsSection';
+import { OverviewSection } from '../../features/admin/components/sections/OverviewSection';
+import { PropertiesSection } from '../../features/admin/components/sections/PropertiesSection';
+import { RoommateReportsSection } from '../../features/admin/components/sections/RoommateReportsSection';
+import { SettingsSection } from '../../features/admin/components/sections/SettingsSection';
+import { UsersSection } from '../../features/admin/components/sections/UsersSection';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { ToastStack, useToasts } from '../../shared/ui/Toast';
+import { useAuth } from '../../features/auth/auth-context';
 import {
   ADMIN_NAV,
   ADMIN_SECTION_LABELS,
   toAdminSectionKey,
   type AdminSectionKey,
-} from '../../lib/nav';
+} from '../../shared/navigation/nav';
 
 /**
  * The admin console.

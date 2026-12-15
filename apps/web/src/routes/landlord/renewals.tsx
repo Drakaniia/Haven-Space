@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { Protected } from '../../components/auth/Protected';
-import { RoleShell } from '../../components/layout/RoleShell';
-import { buttonClasses } from '../../components/ui/Button';
-import { PlaceholderPage } from '../../components/ui/PlaceholderPage';
-import { LANDLORD_NAV } from '../../lib/nav';
+import { Protected } from '../../features/auth/components/Protected';
+import { RoleShell } from '../../shared/layout/RoleShell';
+import { buttonClasses } from '../../shared/ui/Button';
+import { PlaceholderPage } from '../../shared/ui/PlaceholderPage';
+import { LANDLORD_NAV } from '../../shared/navigation/nav';
 
 export const Route = createFileRoute('/landlord/renewals')({
   component: () => (

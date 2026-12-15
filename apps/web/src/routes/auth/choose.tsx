@@ -1,9 +1,9 @@
 import { Link, createFileRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
-import { AUTH_SUBMIT_CLASS, AuthSplitLayout } from '../../components/auth/AuthSplitLayout';
-import { RoleChoice, type RoleValue } from '../../components/auth/RoleChoice';
-import { Button } from '../../components/ui/Button';
-import { authErrorSearch, sanitizeRedirect } from '../../lib/oauth';
+import { AUTH_SUBMIT_CLASS, AuthSplitLayout } from '../../features/auth/components/AuthSplitLayout';
+import { RoleChoice, type RoleValue } from '../../features/auth/components/RoleChoice';
+import { Button } from '../../shared/ui/Button';
+import { authErrorSearch, sanitizeRedirect } from '../../features/auth/oauth';
 
 export const Route = createFileRoute('/auth/choose')({
   validateSearch: authErrorSearch,

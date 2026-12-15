@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
-import { chatStream, type AiHistoryMessage } from '../lib/api/ai';
-import { useAuth } from '../lib/auth-context';
-import { PublicNavbar } from '../components/layout/PublicNavbar';
-import { LoginPromptOverlay } from '../components/ai/LoginPromptOverlay';
-import { buttonClasses } from '../components/ui/Button';
-import { Icon } from '../components/ui/Icon';
+import { chatStream, type AiHistoryMessage } from '../features/ai/ai.api';
+import { useAuth } from '../features/auth/auth-context';
+import { PublicNavbar } from '../shared/layout/PublicNavbar';
+import { LoginPromptOverlay } from '../features/ai/components/LoginPromptOverlay';
+import { buttonClasses } from '../shared/ui/Button';
+import { Icon } from '../shared/ui/Icon';
 
 export const Route = createFileRoute('/haven-ai')({
   component: HavenAiPage,

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
-import { PaymentMonitorTable } from '../../src/components/payments/PaymentMonitorTable';
+import { PaymentMonitorTable } from '../../src/features/payments/components/PaymentMonitorTable';
 import {
   buildTenantTimeline,
   formatDateTime,
@@ -12,8 +12,8 @@ import {
   monitorStatusMeta,
   needsAttention,
   emptyMonitorFilters,
-} from '../../src/lib/payments';
-import type { PaymentCharge, TrackerRow } from '../../src/lib/types';
+} from '../../src/features/payments/payments';
+import type { PaymentCharge, TrackerRow } from '@haven-space/contracts/payments';
 
 /**
  * The monitoring table and its status vocabulary (spec
