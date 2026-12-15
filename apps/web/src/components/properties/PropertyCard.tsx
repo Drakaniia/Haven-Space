@@ -160,6 +160,7 @@ function PropertyTile({
   facts,
   note,
   occupancy,
+  actions,
 }: {
   title: string;
   propertyId?: number;
@@ -170,6 +171,7 @@ function PropertyTile({
   facts: PropertyFact[];
   note?: string;
   occupancy?: { occupied: number; total: number };
+  actions?: ReactNode;
 }) {
   const total = Math.max(Number(occupancy?.total ?? 0), 0);
   const occupied = Math.max(Number(occupancy?.occupied ?? 0), 0);
@@ -242,7 +244,13 @@ function PropertyTile({
           ))}
         </ul>
 
-        {note ? <p className="text-xs text-muted">{note}</p> : null}
+        {note || actions ? (
+          <div className="flex items-center justify-between gap-2">
+            {note ? <p className="text-xs text-muted">{note}</p> : <span />}
+            {/* Sits above the title's stretched link so the button stays clickable. */}
+            {actions ? <div className="relative z-10">{actions}</div> : null}
+          </div>
+        ) : null}
       </div>
     </li>
   );
@@ -296,6 +304,7 @@ export function PropertyCard({
         facts={facts}
         note={note}
         occupancy={occupancy}
+        actions={actions}
       />
     );
   }

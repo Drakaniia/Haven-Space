@@ -14,8 +14,8 @@ import { amenitiesLabel, locationLabel, propertyTypeLabel } from './PropertyOver
  *
  * Deliberately a *view*, not a second editor: editing stays on the edit route
  * (D24), which is what keeps "what boarders see" and "what I edit" from
- * becoming two drifting forms. Publishing moved there too
- * (`edit-listing-property-info` D18).
+ * becoming two drifting forms. Publishing lives in the edit form and the
+ * page header's Publish / Unpublish toggle (`edit-listing-property-info` D18, issue #99).
  */
 export function PropertyPublicListing({ detail }: { detail: LandlordPropertyDetail }) {
   const cover = detail.photos[0];

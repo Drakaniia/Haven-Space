@@ -155,6 +155,22 @@ export function updateListing(
   );
 }
 
+/** Publish (`available`) or unpublish (`hidden`) a listing (issue #99). */
+export function setListingPublication(
+  token: string,
+  id: number,
+  status: 'available' | 'hidden'
+): Promise<{ message: string; data: { id: number; status: 'available' | 'hidden' } }> {
+  return apiFetch(
+    base(),
+    `/api/landlord/listings/${id}/publication`,
+    jsonOptions(token, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    })
+  );
+}
+
 export function deleteProperty(
   token: string,
   id: number

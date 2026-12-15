@@ -37,6 +37,7 @@ const form = {
   name: 'Onda Boarding House',
   type: 'boarding-house',
   gender_preference: 'female',
+  min_stay: '3 months',
   description: 'Near campus',
   price: '4200',
   deposit: '1000',
@@ -147,6 +148,7 @@ describe('the PUT body this form sends (R2/R3)', () => {
       name: 'Onda Boarding House',
       type: 'boarding-house',
       gender_preference: 'female',
+      min_stay: '3 months',
       description: 'Near campus',
       price: 4200,
       deposit: 1000,
@@ -160,9 +162,6 @@ describe('the PUT body this form sends (R2/R3)', () => {
     for (const roomField of ['total_rooms', 'propertyRooms', 'capacity', 'propertyCapacity']) {
       expect(payload).not.toHaveProperty(roomField);
     }
-
-    // `min_stay` is not editable on this form, so it must not be round-tripped.
-    expect(payload).not.toHaveProperty('min_stay');
   });
 
   test('sends the map pin only once one is placed', () => {
@@ -247,12 +246,14 @@ describe('the Edit listing page', () => {
 });
 
 describe('the property detail surfaces', () => {
-  test('no longer offer a status mutation (D18)', () => {
+  test('no longer offer a status mutation (D18; the toggle lives in PublicationToggle, issue #99)', () => {
     const overview = read('components', 'properties', 'PropertyOverview.tsx');
     const tab = read('components', 'properties', 'PropertyPublicListing.tsx');
 
-    expect(overview).not.toContain('Unpublish');
-    expect(tab).not.toContain('Unpublish');
+    expect(overview).not.toContain('setListingPublication');
+    expect(tab).not.toContain('setListingPublication');
+    expect(overview).not.toContain('PublicationToggle');
+    expect(tab).not.toContain('PublicationToggle');
     expect(overview).toContain('listingStatusTone');
     expect(tab).toContain('listingStatusPill');
     // Both still point at the one place that edits a listing.

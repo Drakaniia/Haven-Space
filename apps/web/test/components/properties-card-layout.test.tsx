@@ -192,10 +192,11 @@ describe('property card contract', () => {
     // The shell moved to the layout so `$id` children can nest under it.
     expect(read('routes', 'landlord', 'properties.tsx')).toContain('Outlet');
 
-    // The duplicate page is gone; its create/edit routes are not.
-    expect(existsSync(join(webRoot, 'src', 'routes', 'landlord', 'listings', 'index.tsx'))).toBe(
-      false
-    );
+    // The duplicate page is gone: only a redirect to the properties list remains
+    // (0b3f55b), so old links still land somewhere. Its create/edit routes stay.
+    const listingsIndex = read('routes', 'landlord', 'listings', 'index.tsx');
+    expect(listingsIndex).toContain("redirect({ to: '/landlord/properties'");
+    expect(listingsIndex).not.toContain('LandlordPropertyCards');
     expect(existsSync(join(webRoot, 'src', 'routes', 'landlord', 'listings', 'create.tsx'))).toBe(
       true
     );

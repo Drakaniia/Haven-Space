@@ -134,9 +134,9 @@ export function PublicListingCard({ detail }: { detail: LandlordPropertyDetail }
       </dl>
 
       {/*
-        One control per destination (`edit-listing-property-info` D18): publishing
-        and unpublishing live on the Edit listing form's Listing status section, so
-        this card only offers the way there.
+        One control per destination (`edit-listing-property-info` D18, relaxed by
+        issue #99): the Publish / Unpublish toggle sits in the page header and on the
+        property card, so this card only offers the way to the editor.
       */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
         <p className="text-sm text-gray-ink">Name, pricing, photos and publishing.</p>

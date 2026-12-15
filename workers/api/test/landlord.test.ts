@@ -37,7 +37,7 @@ function createSequenceDb(responses: D1Response[], capturedBinds: unknown[][] = 
               },
           };
         },
-      } as unknown as D1PreparedStatement),
+      }) as unknown as D1PreparedStatement,
   } as unknown as D1Database;
 }
 
@@ -214,9 +214,8 @@ describe('landlord property routes', () => {
         4500,
         1000,
         '1 month',
-        // Spec D19: create no longer writes a minimum stay, so the column
-        // default ('') applies.
-        '',
+        // No min_stay in the body: create writes the default (d30281a).
+        '1 month or longer',
         '[]',
         'any',
         'No smoking',
@@ -408,8 +407,8 @@ describe('landlord property routes', () => {
     });
 
     // Property insert binds end with houseRules/genderPreference/propertyRules;
-    // index 8 is min_stay, which create no longer sets (spec D19).
-    expect(capturedBinds[2][8]).toBe('');
+    // index 8 is min_stay, which falls back to the default (d30281a).
+    expect(capturedBinds[2][8]).toBe('1 month or longer');
     expect(capturedBinds[3]).toEqual([
       10,
       3,

@@ -254,3 +254,39 @@ export async function softDeleteLandlordPropertyRooms(
     .bind(propertyId)
     .run();
 }
+
+/**
+ * Publish (`available`) or unpublish (`hidden`) a listing (issue #99). Touches only
+ * the publication column: rooms, tenancies, applications and billing stay as they
+ * are. Drafts are left to the create/edit flow, and publishing needs a live room
+ * (R9). `landlordId` null means an admin acting on any property.
+ * Returns the number of rows changed (0 = not allowed or not found).
+ */
+export async function setPropertyPublication(
+  db: D1Database,
+  input: { propertyId: number; status: 'available' | 'hidden'; landlordId: number | null }
+): Promise<number> {
+  const accessClause = input.landlordId === null ? '' : `AND ${accessiblePropertyClause()}`;
+  const accessParams = input.landlordId === null ? [] : [input.landlordId, input.landlordId];
+  const result = await db
+    .prepare(
+      `
+        UPDATE properties
+        SET status = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+          AND deleted_at IS NULL
+          AND status IN ('available', 'active', 'hidden', 'inactive')
+          AND (
+            ? = 'hidden'
+            OR EXISTS (
+              SELECT 1 FROM rooms r WHERE r.property_id = properties.id AND r.deleted_at IS NULL
+            )
+          )
+          ${accessClause}
+      `
+    )
+    .bind(input.status, input.propertyId, input.status, ...accessParams)
+    .run();
+
+  return result.meta.changes ?? 0;
+}

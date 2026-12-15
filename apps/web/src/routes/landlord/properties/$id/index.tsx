@@ -9,6 +9,7 @@ import {
 } from '../../../../components/properties/PropertyOverview';
 import { PropertyPublicListing } from '../../../../components/properties/PropertyPublicListing';
 import { PropertyTabs } from '../../../../components/properties/PropertyTabs';
+import { PublicationToggle } from '../../../../components/properties/PublicationToggle';
 import { Button, buttonClasses } from '../../../../components/ui/Button';
 import { Card } from '../../../../components/ui/Card';
 import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
@@ -141,6 +142,12 @@ function PropertyDetailPage() {
           <>
             {/* The public page lives outside the landlord shell, so it opens
                 beside this one rather than replacing it (D17/R12). */}
+            <PublicationToggle
+              token={token!}
+              propertyId={detail.id}
+              status={detail.status}
+              onResult={(tone, message) => push({ tone, message })}
+            />
             <a
               href={publicDetailPath(detail.id)}
               target="_blank"
