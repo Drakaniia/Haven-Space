@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $DbDir = Join-Path $Root ".wrangler\demo-video"
-$ApiDir = Join-Path $Root "workers\api"
+$ApiDir = Join-Path $Root "apps\api"
 $WebDir = Join-Path $Root "apps\web"
 $SeedFile = Join-Path $Root "scripts\video\seed-demo.sql"
 $OutDir = Join-Path $Root "output"

@@ -12,8 +12,8 @@ rem   2. Installs anything missing (winget -> Chocolatey -> direct
 rem      download; Bun via its official installer).
 rem   3. Re-reads PATH from the registry so freshly installed tools
 rem      (e.g. Bun) work in THIS session - no restart needed.
-rem   4. Runs "bun install" at the root, workers/api and apps/web.
-rem   5. Checks env files and creates workers/api/.dev.vars from the
+rem   4. Runs "bun install" at the workspace root (covers apps/*, packages/*).
+rem   5. Checks env files and creates apps/api/.dev.vars from the
 rem      example when a fresh clone doesn't have one yet.
 rem
 rem  Run as Administrator for full privileges.
@@ -70,13 +70,11 @@ call :Verify "npm"  "npm --version"
 call :Verify "bun"  "bun --version"
 
 rem ------------------------------------------------------------
-rem  6. Install dependencies (root + each subproject).
+rem  6. Install dependencies (one workspace install covers every package).
 rem ------------------------------------------------------------
 echo.
 echo  === Installing dependencies with Bun ===
-call :BunInstall "bun install"                   "root"
-call :BunInstall "bun install --cwd workers/api" "workers/api"
-call :BunInstall "bun install --cwd apps/web"    "apps/web"
+call :BunInstall "bun install"                   "workspace"
 
 rem ------------------------------------------------------------
 rem  7. Environment files.
@@ -92,15 +90,15 @@ if exist ".env" (
     echo        Create it if the app needs root-level env vars.
 )
 
-if exist "workers\api\.dev.vars" (
-    echo  [OK] workers/api/.dev.vars found.
+if exist "apps\api\.dev.vars" (
+    echo  [OK] apps/api/.dev.vars found.
 ) else (
-    echo  [..] workers/api/.dev.vars missing - creating from example...
-    copy /y "workers\api\.dev.vars.example" "workers\api\.dev.vars" >nul
+    echo  [..] apps/api/.dev.vars missing - creating from example...
+    copy /y "apps\api\.dev.vars.example" "apps\api\.dev.vars" >nul
     if errorlevel 1 (
-        echo  [FAIL] Could not create workers/api/.dev.vars. Create it manually.
+        echo  [FAIL] Could not create apps/api/.dev.vars. Create it manually.
     ) else (
-        echo  [OK] Created workers/api/.dev.vars.
+        echo  [OK] Created apps/api/.dev.vars.
         echo       Edit it and replace the placeholder values with real secrets.
     )
 )

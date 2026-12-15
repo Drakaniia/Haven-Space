@@ -24,7 +24,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const DIR = process.argv[2] ?? join(ROOT, 'workers', 'api', 'migrations');
+const DIR = process.argv[2] ?? join(ROOT, 'apps', 'api', 'migrations');
 
 const NAME_PATTERN = /^(\d{4})_[a-z0-9]+(?:_[a-z0-9]+)*\.sql$/;
 

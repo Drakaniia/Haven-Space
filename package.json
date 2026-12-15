@@ -1,21 +1,33 @@
 {
   "name": "haven-space",
   "version": "1.0.3",
+  "private": true,
   "type": "module",
   "description": "Boarding house platform connecting boarders and landlords",
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "catalog": {
+      "typescript": "^7.0.2",
+      "wrangler": "^4.151.3",
+      "@cloudflare/workers-types": "^5.20260814.1"
+    }
+  },
   "scripts": {
     "dev": "bun run --parallel web:dev cf:api:dev",
     "server": "bun run cf:api:dev",
-    "db:setup": "bun run --cwd workers/api migrate:local",
+    "db:setup": "bun run --cwd apps/api migrate:local",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "deploy": "bun run cf:api:deploy && bun run web:deploy",
-    "cf:api:dev": "bun run --cwd workers/api dev",
-    "cf:api:deploy": "bun run --cwd workers/api deploy",
-    "cf:api:deploy:staging": "bun run --cwd workers/api deploy:staging",
-    "cf:api:typecheck": "bun run --cwd workers/api typecheck",
-    "cf:api:migrate:check": "bun scripts/tools/check-migrations.mjs && bun run --cwd workers/api migrate:local --persist-to .wrangler/ci-migrations",
-    "cf:api:test": "bun run --cwd workers/api test",
+    "cf:api:dev": "bun run --cwd apps/api dev",
+    "cf:api:deploy": "bun run --cwd apps/api deploy",
+    "cf:api:deploy:staging": "bun run --cwd apps/api deploy:staging",
+    "cf:api:typecheck": "bun run --cwd apps/api typecheck",
+    "cf:api:migrate:check": "bun scripts/tools/check-migrations.mjs && bun run --cwd apps/api migrate:local --persist-to .wrangler/ci-migrations",
+    "cf:api:test": "bun run --cwd apps/api test",
     "web:dev": "bun run --cwd apps/web dev",
     "web:build": "bun run --cwd apps/web build",
     "web:deploy": "bun run --cwd apps/web deploy",
@@ -33,6 +45,6 @@
   "license": "MIT",
   "devDependencies": {
     "prettier": "^2.8.8",
-    "wrangler": "^4.151.3"
+    "wrangler": "catalog:"
   }
 }

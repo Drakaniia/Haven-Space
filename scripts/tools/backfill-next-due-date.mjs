@@ -27,7 +27,7 @@ import {
   manilaToday,
   nextDueAfter,
   toDateOnly,
-} from '../../workers/api/src/repositories/payments/helpers.ts';
+} from '../../apps/api/src/repositories/payments/helpers.ts';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
@@ -44,7 +44,7 @@ function discoverLocalDatabase() {
     import.meta.dir,
     '..',
     '..',
-    'workers',
+    'apps',
     'api',
     '.wrangler',
     'state',
@@ -118,7 +118,7 @@ function main() {
 
   if (!hasColumn) {
     console.error(
-      'applications.next_due_date is missing — run `bun run --cwd workers/api migrate:local` first.'
+      'applications.next_due_date is missing — run `bun run --cwd apps/api migrate:local` first.'
     );
     process.exit(1);
   }

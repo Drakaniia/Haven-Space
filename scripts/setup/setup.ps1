@@ -12,8 +12,8 @@
        download; Bun via its official installer).
     3. Re-reads PATH from the registry so freshly installed tools
        (e.g. Bun) work in THIS session - no restart needed.
-    4. Runs "bun install" at the root, workers/api and apps/web.
-    5. Checks env files and creates workers/api/.dev.vars from the
+    4. Runs "bun install" at the workspace root (covers apps/*, packages/*).
+    5. Checks env files and creates apps/api/.dev.vars from the
        example when a fresh clone doesn't have one yet.
 
   Run as Administrator for full privileges.
@@ -258,9 +258,7 @@ Verify-Tool 'bun'
 
 Write-Host ''
 Write-Host '  === 4/5 Installing dependencies with Bun ==='
-Invoke-BunInstall -Arguments @('install') -Label 'root'
-Invoke-BunInstall -Arguments @('install', '--cwd', 'workers/api') -Label 'workers/api'
-Invoke-BunInstall -Arguments @('install', '--cwd', 'apps/web') -Label 'apps/web'
+Invoke-BunInstall -Arguments @('install') -Label 'workspace'
 
 Write-Host ''
 Write-Host '  === 5/5 Environment files ==='
@@ -274,18 +272,18 @@ else {
     Write-Host '        Create it if the app needs root-level env vars.'
 }
 
-if (Test-Path 'workers\api\.dev.vars') {
-    Write-Host '  [OK] workers/api/.dev.vars found.'
+if (Test-Path 'apps\api\.dev.vars') {
+    Write-Host '  [OK] apps/api/.dev.vars found.'
 }
 else {
-    Write-Host '  [..] workers/api/.dev.vars missing - creating from example...'
+    Write-Host '  [..] apps/api/.dev.vars missing - creating from example...'
     try {
-        Copy-Item 'workers\api\.dev.vars.example' 'workers\api\.dev.vars'
-        Write-Host '  [OK] Created workers/api/.dev.vars.'
+        Copy-Item 'apps\api\.dev.vars.example' 'apps\api\.dev.vars'
+        Write-Host '  [OK] Created apps/api/.dev.vars.'
         Write-Host '       Edit it and replace the placeholder values with real secrets.'
     }
     catch {
-        Write-Host '  [FAIL] Could not create workers/api/.dev.vars. Create it manually.'
+        Write-Host '  [FAIL] Could not create apps/api/.dev.vars. Create it manually.'
     }
 }
 

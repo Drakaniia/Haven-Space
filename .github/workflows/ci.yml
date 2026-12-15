@@ -29,14 +29,8 @@ jobs:
         with:
           bun-version: latest
 
-      - name: Install root dependencies
-        run: bun install
-
-      - name: Install API dependencies
-        run: bun install --cwd workers/api
-
-      - name: Install web dependencies
-        run: bun install --cwd apps/web
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
 
       - name: Typecheck API
         run: bun run cf:api:typecheck
@@ -46,6 +40,9 @@ jobs:
       # here instead of leaving the deployed database behind the code.
       - name: Check migrations
         run: bun run cf:api:migrate:check
+
+      - name: Typecheck contracts
+        run: bun run --cwd packages/contracts typecheck
 
       - name: Typecheck web
         run: bun run web:typecheck

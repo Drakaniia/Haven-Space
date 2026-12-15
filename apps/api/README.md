@@ -203,7 +203,7 @@ The auth route expects a Cloudflare D1 binding named `DB`.
 Create the database and add the generated binding to `wrangler.jsonc`:
 
 ```bash
-cd workers/api
+cd apps/api
 bunx wrangler d1 create haven-space
 ```
 
@@ -238,4 +238,4 @@ Point the TanStack Start frontend at a Worker API without editing files by openi
 ?apiBaseUrl=http://localhost:8000
 ```
 
-The value is saved to `localStorage.havenSpaceApiBaseUrl`. Clear that key to return to the default Worker API. See `apps/web/src/lib/config.ts`.
+The value is saved to `localStorage.havenSpaceApiBaseUrl`. Clear that key to return to the default Worker API. See `apps/web/src/shared/api/config.ts`.
