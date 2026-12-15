@@ -46,6 +46,8 @@ const TONES: Record<string, string> = {
   paid: 'bg-success-tint text-success-ink',
   due_soon: 'bg-warning-tint text-warning-ink',
   awaiting_verification: 'bg-info-tint text-info-ink',
+  pending_verification: 'bg-info-tint text-info-ink',
+  unpaid: 'bg-warning-tint text-warning-ink',
   overdue: 'bg-error-tint text-error-ink',
   // payments tracker — the five brief colours plus the two quiet states
   // (`payments-tracker-redesign` §3.4). `overdue_severe` is the darker red for

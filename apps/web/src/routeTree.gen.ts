@@ -70,6 +70,7 @@ import { Route as BoarderMessagesIndexRouteImport } from './routes/boarder/messa
 import { Route as BoarderMessagesThreadIdRouteImport } from './routes/boarder/messages/$threadId'
 import { Route as BoarderPaymentsIndexRouteImport } from './routes/boarder/payments/index'
 import { Route as BoarderPaymentsAmenitiesRouteImport } from './routes/boarder/payments/amenities'
+import { Route as BoarderPaymentsBillsRouteImport } from './routes/boarder/payments/bills'
 import { Route as BoarderPaymentsPayRouteImport } from './routes/boarder/payments/pay'
 import { Route as BoarderRoomsIdRouteImport } from './routes/boarder/rooms/$id'
 import { Route as LandlordListingsIndexRouteImport } from './routes/landlord/listings/index'
@@ -78,6 +79,7 @@ import { Route as LandlordMessagesIndexRouteImport } from './routes/landlord/mes
 import { Route as LandlordMessagesThreadIdRouteImport } from './routes/landlord/messages/$threadId'
 import { Route as LandlordPaymentsIndexRouteImport } from './routes/landlord/payments/index'
 import { Route as LandlordPaymentsAmenitiesRouteImport } from './routes/landlord/payments/amenities'
+import { Route as LandlordPaymentsBillsRouteImport } from './routes/landlord/payments/bills'
 import { Route as LandlordPaymentsRecordRouteImport } from './routes/landlord/payments/record'
 import { Route as LandlordPropertiesIndexRouteImport } from './routes/landlord/properties/index'
 import { Route as BoarderFindARoomIdIndexRouteImport } from './routes/boarder/find-a-room/$id/index'
@@ -397,6 +399,11 @@ const BoarderPaymentsAmenitiesRoute =
     path: '/amenities',
     getParentRoute: () => BoarderPaymentsRoute,
   } as any)
+const BoarderPaymentsBillsRoute = BoarderPaymentsBillsRouteImport.update({
+  id: '/bills',
+  path: '/bills',
+  getParentRoute: () => BoarderPaymentsRoute,
+} as any)
 const BoarderPaymentsPayRoute = BoarderPaymentsPayRouteImport.update({
   id: '/pay',
   path: '/pay',
@@ -439,6 +446,11 @@ const LandlordPaymentsAmenitiesRoute =
     path: '/amenities',
     getParentRoute: () => LandlordPaymentsRoute,
   } as any)
+const LandlordPaymentsBillsRoute = LandlordPaymentsBillsRouteImport.update({
+  id: '/bills',
+  path: '/bills',
+  getParentRoute: () => LandlordPaymentsRoute,
+} as any)
 const LandlordPaymentsRecordRoute = LandlordPaymentsRecordRouteImport.update({
   id: '/record',
   path: '/record',
@@ -545,11 +557,13 @@ export interface FileRoutesByFullPath {
   '/boarder/find-a-room/$id': typeof BoarderFindARoomIdRouteWithChildren
   '/boarder/messages/$threadId': typeof BoarderMessagesThreadIdRoute
   '/boarder/payments/amenities': typeof BoarderPaymentsAmenitiesRoute
+  '/boarder/payments/bills': typeof BoarderPaymentsBillsRoute
   '/boarder/payments/pay': typeof BoarderPaymentsPayRoute
   '/boarder/rooms/$id': typeof BoarderRoomsIdRoute
   '/landlord/listings/create': typeof LandlordListingsCreateRoute
   '/landlord/messages/$threadId': typeof LandlordMessagesThreadIdRoute
   '/landlord/payments/amenities': typeof LandlordPaymentsAmenitiesRoute
+  '/landlord/payments/bills': typeof LandlordPaymentsBillsRoute
   '/landlord/payments/record': typeof LandlordPaymentsRecordRoute
   '/auth/signup/': typeof AuthSignupIndexRoute
   '/boarder/applications/': typeof BoarderApplicationsIndexRoute
@@ -615,11 +629,13 @@ export interface FileRoutesByTo {
   '/boarder/applications/settings': typeof BoarderApplicationsSettingsRoute
   '/boarder/messages/$threadId': typeof BoarderMessagesThreadIdRoute
   '/boarder/payments/amenities': typeof BoarderPaymentsAmenitiesRoute
+  '/boarder/payments/bills': typeof BoarderPaymentsBillsRoute
   '/boarder/payments/pay': typeof BoarderPaymentsPayRoute
   '/boarder/rooms/$id': typeof BoarderRoomsIdRoute
   '/landlord/listings/create': typeof LandlordListingsCreateRoute
   '/landlord/messages/$threadId': typeof LandlordMessagesThreadIdRoute
   '/landlord/payments/amenities': typeof LandlordPaymentsAmenitiesRoute
+  '/landlord/payments/bills': typeof LandlordPaymentsBillsRoute
   '/landlord/payments/record': typeof LandlordPaymentsRecordRoute
   '/auth/signup': typeof AuthSignupIndexRoute
   '/boarder/applications': typeof BoarderApplicationsIndexRoute
@@ -696,11 +712,13 @@ export interface FileRoutesById {
   '/boarder/find-a-room/$id': typeof BoarderFindARoomIdRouteWithChildren
   '/boarder/messages/$threadId': typeof BoarderMessagesThreadIdRoute
   '/boarder/payments/amenities': typeof BoarderPaymentsAmenitiesRoute
+  '/boarder/payments/bills': typeof BoarderPaymentsBillsRoute
   '/boarder/payments/pay': typeof BoarderPaymentsPayRoute
   '/boarder/rooms/$id': typeof BoarderRoomsIdRoute
   '/landlord/listings/create': typeof LandlordListingsCreateRoute
   '/landlord/messages/$threadId': typeof LandlordMessagesThreadIdRoute
   '/landlord/payments/amenities': typeof LandlordPaymentsAmenitiesRoute
+  '/landlord/payments/bills': typeof LandlordPaymentsBillsRoute
   '/landlord/payments/record': typeof LandlordPaymentsRecordRoute
   '/auth/signup/': typeof AuthSignupIndexRoute
   '/boarder/applications/': typeof BoarderApplicationsIndexRoute
@@ -778,11 +796,13 @@ export interface FileRouteTypes {
     | '/boarder/find-a-room/$id'
     | '/boarder/messages/$threadId'
     | '/boarder/payments/amenities'
+    | '/boarder/payments/bills'
     | '/boarder/payments/pay'
     | '/boarder/rooms/$id'
     | '/landlord/listings/create'
     | '/landlord/messages/$threadId'
     | '/landlord/payments/amenities'
+    | '/landlord/payments/bills'
     | '/landlord/payments/record'
     | '/auth/signup/'
     | '/boarder/applications/'
@@ -848,11 +868,13 @@ export interface FileRouteTypes {
     | '/boarder/applications/settings'
     | '/boarder/messages/$threadId'
     | '/boarder/payments/amenities'
+    | '/boarder/payments/bills'
     | '/boarder/payments/pay'
     | '/boarder/rooms/$id'
     | '/landlord/listings/create'
     | '/landlord/messages/$threadId'
     | '/landlord/payments/amenities'
+    | '/landlord/payments/bills'
     | '/landlord/payments/record'
     | '/auth/signup'
     | '/boarder/applications'
@@ -928,11 +950,13 @@ export interface FileRouteTypes {
     | '/boarder/find-a-room/$id'
     | '/boarder/messages/$threadId'
     | '/boarder/payments/amenities'
+    | '/boarder/payments/bills'
     | '/boarder/payments/pay'
     | '/boarder/rooms/$id'
     | '/landlord/listings/create'
     | '/landlord/messages/$threadId'
     | '/landlord/payments/amenities'
+    | '/landlord/payments/bills'
     | '/landlord/payments/record'
     | '/auth/signup/'
     | '/boarder/applications/'
@@ -1435,6 +1459,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BoarderPaymentsAmenitiesRouteImport
       parentRoute: typeof BoarderPaymentsRoute
     }
+    '/boarder/payments/bills': {
+      id: '/boarder/payments/bills'
+      path: '/bills'
+      fullPath: '/boarder/payments/bills'
+      preLoaderRoute: typeof BoarderPaymentsBillsRouteImport
+      parentRoute: typeof BoarderPaymentsRoute
+    }
     '/boarder/payments/pay': {
       id: '/boarder/payments/pay'
       path: '/pay'
@@ -1489,6 +1520,13 @@ declare module '@tanstack/react-router' {
       path: '/amenities'
       fullPath: '/landlord/payments/amenities'
       preLoaderRoute: typeof LandlordPaymentsAmenitiesRouteImport
+      parentRoute: typeof LandlordPaymentsRoute
+    }
+    '/landlord/payments/bills': {
+      id: '/landlord/payments/bills'
+      path: '/bills'
+      fullPath: '/landlord/payments/bills'
+      preLoaderRoute: typeof LandlordPaymentsBillsRouteImport
       parentRoute: typeof LandlordPaymentsRoute
     }
     '/landlord/payments/record': {
@@ -1630,12 +1668,14 @@ const BoarderMessagesRouteWithChildren = BoarderMessagesRoute._addFileChildren(
 
 interface BoarderPaymentsRouteChildren {
   BoarderPaymentsAmenitiesRoute: typeof BoarderPaymentsAmenitiesRoute
+  BoarderPaymentsBillsRoute: typeof BoarderPaymentsBillsRoute
   BoarderPaymentsPayRoute: typeof BoarderPaymentsPayRoute
   BoarderPaymentsIndexRoute: typeof BoarderPaymentsIndexRoute
 }
 
 const BoarderPaymentsRouteChildren: BoarderPaymentsRouteChildren = {
   BoarderPaymentsAmenitiesRoute: BoarderPaymentsAmenitiesRoute,
+  BoarderPaymentsBillsRoute: BoarderPaymentsBillsRoute,
   BoarderPaymentsPayRoute: BoarderPaymentsPayRoute,
   BoarderPaymentsIndexRoute: BoarderPaymentsIndexRoute,
 }
@@ -1676,12 +1716,14 @@ const LandlordMessagesRouteWithChildren =
 
 interface LandlordPaymentsRouteChildren {
   LandlordPaymentsAmenitiesRoute: typeof LandlordPaymentsAmenitiesRoute
+  LandlordPaymentsBillsRoute: typeof LandlordPaymentsBillsRoute
   LandlordPaymentsRecordRoute: typeof LandlordPaymentsRecordRoute
   LandlordPaymentsIndexRoute: typeof LandlordPaymentsIndexRoute
 }
 
 const LandlordPaymentsRouteChildren: LandlordPaymentsRouteChildren = {
   LandlordPaymentsAmenitiesRoute: LandlordPaymentsAmenitiesRoute,
+  LandlordPaymentsBillsRoute: LandlordPaymentsBillsRoute,
   LandlordPaymentsRecordRoute: LandlordPaymentsRecordRoute,
   LandlordPaymentsIndexRoute: LandlordPaymentsIndexRoute,
 }
