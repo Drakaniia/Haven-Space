@@ -19,6 +19,9 @@ export interface ApplicationListRow {
   last_name: string;
   email?: string | null;
   landlord_email?: string | null;
+  /** Set on joint applications (issue #101); siblings share it. */
+  roommate_proposal_id: number | null;
+  roommate_name: string | null;
 }
 
 export interface ApplicationDetailRow {
@@ -28,6 +31,8 @@ export interface ApplicationDetailRow {
   room_id: number;
   message: string | null;
   status: string;
+  roommate_proposal_id: number | null;
+  roommate_name: string | null;
   payment_method: string | null;
   confirmed_at: string | null;
   created_at: string;
@@ -82,6 +87,20 @@ function propertyAddressExpression(): string {
   return `a.address_line_1 || ', ' || a.city || ', ' || a.province`;
 }
 
+/** The other roommate on a joint application, by name (issue #101). */
+const roommateNameColumn = `
+  (
+    SELECT ru.first_name || ' ' || ru.last_name
+    FROM applications sib
+    JOIN users ru ON ru.id = sib.boarder_id
+    WHERE app.roommate_proposal_id IS NOT NULL
+      AND sib.roommate_proposal_id = app.roommate_proposal_id
+      AND sib.id <> app.id
+      AND sib.deleted_at IS NULL
+    LIMIT 1
+  ) AS roommate_name
+`;
+
 export async function listBoarderApplications(
   db: D1Database,
   boarderId: number
@@ -98,7 +117,8 @@ export async function listBoarderApplications(
           p.id as property_id,
           u.first_name,
           u.last_name,
-          u.email as landlord_email
+          u.email as landlord_email,
+          ${roommateNameColumn}
         FROM applications app
         JOIN rooms r ON app.room_id = r.id
         JOIN properties p ON r.property_id = p.id
@@ -131,7 +151,8 @@ export async function listLandlordApplications(
           p.id as property_id,
           u.first_name,
           u.last_name,
-          u.email
+          u.email,
+          ${roommateNameColumn}
         FROM applications app
         JOIN rooms r ON app.room_id = r.id
         JOIN properties p ON r.property_id = p.id
@@ -172,7 +193,8 @@ export async function findApplicationById(
           ul.first_name as landlord_first_name,
           ul.last_name as landlord_last_name,
           ul.email as landlord_email,
-          NULL as landlord_avatar
+          NULL as landlord_avatar,
+          ${roommateNameColumn}
         FROM applications app
         JOIN rooms r ON app.room_id = r.id
         JOIN properties p ON r.property_id = p.id
@@ -329,12 +351,16 @@ export async function updateBoarderStatus(
     .run();
 }
 
+/**
+ * Cancels the boarder's other live applications. Returns the roommate proposal
+ * ids of cancelled joint applications so the caller can withdraw the partners.
+ */
 export async function cancelOtherBoarderApplications(
   db: D1Database,
   boarderId: number,
   applicationId: number
-): Promise<void> {
-  await db
+): Promise<number[]> {
+  const result = await db
     .prepare(
       `
         UPDATE applications
@@ -344,10 +370,15 @@ export async function cancelOtherBoarderApplications(
         WHERE boarder_id = ?
           AND id != ?
           AND status IN (?, ?)
+        RETURNING roommate_proposal_id
       `
     )
     .bind('cancelled', boarderId, applicationId, 'pending', 'accepted')
-    .run();
+    .all<{ roommate_proposal_id: number | null }>();
+
+  return (result.results ?? [])
+    .map(row => Number(row.roommate_proposal_id))
+    .filter(id => id > 0);
 }
 
 export async function updateApplicationStatus(
@@ -359,6 +390,83 @@ export async function updateApplicationStatus(
     .prepare('UPDATE applications SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
     .bind(status, applicationId)
     .run();
+}
+
+/** Live applications sharing a roommate proposal — a joint application's members. */
+export async function listLinkedApplications(
+  db: D1Database,
+  proposalId: number
+): Promise<{ id: number; boarder_id: number; status: string }[]> {
+  const result = await db
+    .prepare(
+      `
+        SELECT id, boarder_id, status FROM applications
+        WHERE roommate_proposal_id = ? AND deleted_at IS NULL
+        ORDER BY id
+      `
+    )
+    .bind(proposalId)
+    .all<{ id: number; boarder_id: number; status: string }>();
+
+  return result.results ?? [];
+}
+
+/**
+ * Accepts a roommate room proposal and opens one pending application per
+ * roommate in one transaction (issue #101). The inserts only run once the
+ * proposal is accepted and never duplicate a member, so a double click is safe.
+ * False when the proposal was no longer pending.
+ */
+export async function createLinkedApplications(
+  db: D1Database,
+  input: {
+    proposalId: number;
+    roomId: number;
+    landlordId: number;
+    message: string;
+    boarderIds: number[];
+  }
+): Promise<boolean> {
+  const [accepted] = await db.batch([
+    db
+      .prepare(
+        `
+          UPDATE roommate_room_proposals
+          SET status = 'accepted', responded_at = CURRENT_TIMESTAMP
+          WHERE id = ? AND status = 'pending'
+        `
+      )
+      .bind(input.proposalId),
+    ...input.boarderIds.map(boarderId =>
+      db
+        .prepare(
+          `
+            INSERT INTO applications
+              (boarder_id, landlord_id, room_id, message, status, roommate_proposal_id)
+            SELECT ?, ?, ?, ?, 'pending', ?
+            WHERE EXISTS (
+                SELECT 1 FROM roommate_room_proposals WHERE id = ? AND status = 'accepted'
+              )
+              AND NOT EXISTS (
+                SELECT 1 FROM applications
+                WHERE roommate_proposal_id = ? AND boarder_id = ?
+              )
+          `
+        )
+        .bind(
+          boarderId,
+          input.landlordId,
+          input.roomId,
+          input.message,
+          input.proposalId,
+          input.proposalId,
+          input.proposalId,
+          boarderId
+        )
+    ),
+  ]);
+
+  return Number(accepted.meta.changes ?? 0) > 0;
 }
 
 export async function verifyBoarderEmail(db: D1Database, boarderId: number): Promise<void> {

@@ -21,11 +21,14 @@ export interface MessageThreadRow {
   landlord_deleted_at: string | null;
   boarder_deleted_at: string | null;
   created_at: string;
+  /** 'roommate' threads hold two boarders: lower user id in landlord_id (issue #101). */
+  kind: 'landlord' | 'roommate';
 }
 
 /** A thread plus everything the inbox row and the thread header need. */
 export interface MessageThreadSummary {
   id: number;
+  kind: 'landlord' | 'roommate';
   property_id: number | null;
   property_title: string | null;
   counterpart_id: number;
@@ -121,16 +124,23 @@ export async function insertMessageThread(
     boarderId: number;
     propertyId: number | null;
     createdBy: number;
+    kind?: 'landlord' | 'roommate';
   }
 ): Promise<number> {
   const result = await db
     .prepare(
       `
-        INSERT INTO message_threads (landlord_id, boarder_id, property_id, created_by)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO message_threads (landlord_id, boarder_id, property_id, created_by, kind)
+        VALUES (?, ?, ?, ?, ?)
       `
     )
-    .bind(input.landlordId, input.boarderId, input.propertyId, input.createdBy)
+    .bind(
+      input.landlordId,
+      input.boarderId,
+      input.propertyId,
+      input.createdBy,
+      input.kind ?? 'landlord'
+    )
     .run();
 
   return Number(result.meta.last_row_id);
@@ -174,6 +184,7 @@ export async function countRecentThreadMessages(db: D1Database, threadId: number
 const threadSummarySelect = `
   SELECT
     t.id,
+    t.kind,
     t.property_id,
     t.last_message_at,
     t.created_at,
@@ -217,21 +228,29 @@ function threadSummaryBinds(userId: number): unknown[] {
   return [userId, userId, userId, userId, userId, userId, userId];
 }
 
+/**
+ * Threads the user sits in, by either slot, minus the ones they soft-deleted. A
+ * boarder appears in the landlord slot only on roommate threads (issue #101).
+ */
+const memberOfThreadClause = `
+  ((t.landlord_id = ? AND t.landlord_deleted_at IS NULL)
+    OR (t.boarder_id = ? AND t.boarder_deleted_at IS NULL))
+`;
+
 /** The caller's inbox, newest activity first (R2: their own soft-delete filter only). */
 export async function listMessageThreadsForUser(
   db: D1Database,
-  input: { userId: number; side: MessageSide }
+  input: { userId: number }
 ): Promise<MessageThreadSummary[]> {
   const result = await db
     .prepare(
       `
         ${threadSummarySelect}
-        WHERE t.${sideColumn(input.side, 'id')} = ?
-          AND t.${sideColumn(input.side, 'deleted_at')} IS NULL
+        WHERE ${memberOfThreadClause}
         ORDER BY t.last_message_at DESC, t.id DESC
       `
     )
-    .bind(...threadSummaryBinds(input.userId), input.userId)
+    .bind(...threadSummaryBinds(input.userId), input.userId, input.userId)
     .all<MessageThreadSummary>();
 
   return (result.results ?? []).map(row => ({
@@ -446,7 +465,7 @@ export async function markThreadRead(
 /** Unread total for the nav badge — same side filter as the inbox (R9). */
 export async function countUnreadMessagesForUser(
   db: D1Database,
-  input: { userId: number; side: MessageSide }
+  input: { userId: number }
 ): Promise<number> {
   const row = await db
     .prepare(
@@ -457,11 +476,10 @@ export async function countUnreadMessagesForUser(
         WHERE m.sender_id <> ?
           AND m.read_at IS NULL
           AND m.deleted_at IS NULL
-          AND t.${sideColumn(input.side, 'id')} = ?
-          AND t.${sideColumn(input.side, 'deleted_at')} IS NULL
+          AND ${memberOfThreadClause}
       `
     )
-    .bind(input.userId, input.userId)
+    .bind(input.userId, input.userId, input.userId)
     .first<{ total: number }>();
 
   return Number(row?.total ?? 0);

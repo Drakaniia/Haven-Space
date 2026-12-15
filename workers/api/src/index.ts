@@ -16,6 +16,7 @@ import notificationRoutes from './routes/notifications';
 import paymentsRoutes from './routes/payments';
 import propertiesRoutes from './routes/properties';
 import roomsRoutes from './routes/rooms';
+import roommateRoutes from './routes/roommates';
 import systemRoutes from './routes/system';
 import { runBillingJob } from './repositories/payments';
 import tenancyRoutes from './routes/tenancy';
@@ -109,6 +110,7 @@ app.route('/', tenancyRoutes);
 app.route('/', paymentsRoutes);
 app.route('/', announcementRoutes);
 app.route('/', aiRoutes);
+app.route('/', roommateRoutes);
 
 app.notFound(c => {
   return jsonResponse({ error: 'Route not found' }, 404);

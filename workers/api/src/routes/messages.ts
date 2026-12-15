@@ -38,6 +38,7 @@ import {
   type MessageThreadRow,
 } from '../repositories/messages';
 import { maxPhotoSizeBytes } from './landlord/shared';
+import { findActiveConnectionBetween } from '../repositories/roommates';
 
 /**
  * Landlord ↔ boarder messaging (spec `messages-feature-review` §4.2).
@@ -173,11 +174,10 @@ async function threadPayload(db: D1Database, input: { thread: MessageThreadRow; 
 messageRoutes.get('/api/messages/unread-count', async c => {
   const db = requireD1(c.env);
   const user = await requireMessagingUser(c);
-  const side: MessageSide = user.role === 'landlord' ? 'landlord' : 'boarder';
 
   return jsonResponse({
     data: {
-      unread_count: await countUnreadMessagesForUser(db, { userId: user.user_id, side }),
+      unread_count: await countUnreadMessagesForUser(db, { userId: user.user_id }),
     },
   });
 });
@@ -186,8 +186,7 @@ messageRoutes.get('/api/messages/unread-count', async c => {
 messageRoutes.get('/api/messages/threads', async c => {
   const db = requireD1(c.env);
   const user = await requireMessagingUser(c);
-  const side: MessageSide = user.role === 'landlord' ? 'landlord' : 'boarder';
-  const threads = await listMessageThreadsForUser(db, { userId: user.user_id, side });
+  const threads = await listMessageThreadsForUser(db, { userId: user.user_id });
 
   return jsonResponse({
     data: threads,
@@ -386,13 +385,26 @@ messageRoutes.post('/api/messages/threads/:id/messages', async c => {
     throw blockedError();
   }
 
+  // Roommate threads stay readable after a disconnect, but only connected
+  // roommates can keep writing (issue #101).
+  if (
+    thread.kind === 'roommate' &&
+    !(await findActiveConnectionBetween(db, thread.landlord_id, thread.boarder_id))
+  ) {
+    throw new HttpError(403, 'You are no longer connected with this roommate', {
+      code: 'roommate_not_connected',
+    });
+  }
+
   if ((await countRecentThreadMessages(db, threadId)) >= IN_THREAD_RATE_LIMIT) {
     throw new HttpError(429, 'You are sending messages too quickly. Try again in a minute.', {
       code: 'message_rate_limited',
     });
   }
 
-  let propertyId = positiveInt(body.property_id) ?? thread.property_id;
+  // Roommate threads carry no listing chips; rooms are coordinated through proposals.
+  let propertyId =
+    thread.kind === 'roommate' ? null : (positiveInt(body.property_id) ?? thread.property_id);
 
   if (propertyId && propertyId !== thread.property_id) {
     const property = await findInquiryProperty(db, propertyId);

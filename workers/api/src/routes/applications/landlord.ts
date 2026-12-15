@@ -8,6 +8,7 @@ import { errorResponse, jsonResponse } from '../../lib/http';
 import {
   findApplicationById,
   listLandlordApplications,
+  listLinkedApplications,
   updateApplicationStatus,
   verifyBoarderEmail,
 } from '../../repositories/applications';
@@ -101,10 +102,22 @@ export async function handleUpdateApplicationStatus(c: Context<{ Bindings: Env }
     return errorResponse(403, 'Application has already been processed');
   }
 
-  await updateApplicationStatus(db, applicationId, status);
+  // A joint application (issue #101) is decided as one: every live member moves
+  // together, so the landlord cannot split a roommate pair.
+  const members = application.roommate_proposal_id
+    ? await listLinkedApplications(db, Number(application.roommate_proposal_id))
+    : [{ id: applicationId, boarder_id: Number(application.boarder_id), status: application.status }];
 
-  if (status === 'accepted') {
-    await verifyBoarderEmail(db, Number(application.boarder_id));
+  for (const member of members) {
+    if (member.id !== applicationId && !canTransition(member.status, status)) {
+      continue;
+    }
+
+    await updateApplicationStatus(db, member.id, status);
+
+    if (status === 'accepted') {
+      await verifyBoarderEmail(db, member.boarder_id);
+    }
   }
 
   const updatedApplication = await findApplicationById(db, applicationId);

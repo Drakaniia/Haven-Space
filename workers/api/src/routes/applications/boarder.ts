@@ -14,11 +14,13 @@ import {
   findExistingApplicationForRoom,
   hardDeleteApplication,
   listBoarderApplications,
+  listLinkedApplications,
   occupyRoom,
   softDeleteApplication,
   updateBoarderStatus,
 } from '../../repositories/applications';
 import { generateScheduleForApplication } from '../../repositories/payments';
+import { insertNotification } from '../../repositories/payments/notify';
 import {
   parseRouteId,
   readApplicationJson,
@@ -156,7 +158,36 @@ export async function handleWithdrawApplication(c: Context<{ Bindings: Env }>) {
 
   await softDeleteApplication(db, applicationId);
 
+  if (application.roommate_proposal_id) {
+    await withdrawJointPartners(
+      db,
+      Number(application.roommate_proposal_id),
+      'Your roommate withdrew your joint application, so it was withdrawn for both of you.'
+    );
+  }
+
   return jsonResponse({ message: 'Application deleted successfully' });
+}
+
+/**
+ * A joint application (issue #101) lives or dies as a pair: the landlord never
+ * sees half of it. Withdraws the remaining live members and tells them why.
+ */
+async function withdrawJointPartners(db: D1Database, proposalId: number, reason: string) {
+  for (const member of await listLinkedApplications(db, proposalId)) {
+    if (!canTransition(member.status, 'cancelled')) {
+      continue;
+    }
+
+    await softDeleteApplication(db, member.id);
+    await insertNotification(db, {
+      userId: member.boarder_id,
+      type: 'roommate_room_declined',
+      title: 'Joint application withdrawn',
+      message: reason,
+      metadata: { route: '/boarder/applications', application_id: member.id },
+    });
+  }
 }
 
 export async function handleConfirmBooking(c: Context<{ Bindings: Env }>) {
@@ -195,7 +226,13 @@ export async function handleConfirmBooking(c: Context<{ Bindings: Env }>) {
   await generateScheduleForApplication(db, applicationId);
   await occupyRoom(db, Number(application.room_id));
   await updateBoarderStatus(db, user.user_id, 'accepted');
-  await cancelOtherBoarderApplications(db, user.user_id, applicationId);
+  for (const proposalId of await cancelOtherBoarderApplications(db, user.user_id, applicationId)) {
+    await withdrawJointPartners(
+      db,
+      proposalId,
+      'Your roommate booked a different room, so your joint application was withdrawn.'
+    );
+  }
 
   const confirmedApplication = await findApplicationById(db, applicationId);
 

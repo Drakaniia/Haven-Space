@@ -6,6 +6,7 @@ import { registerApplicationAdminRoutes } from './applications';
 import { registerLandlordRoutes } from './landlords';
 import { registerPropertyAdminRoutes } from './properties';
 import { registerPropertyAccessRoutes } from './property-access';
+import { registerRoommateReportRoutes } from './roommate-reports';
 import { registerSettingsRoutes } from './settings';
 
 /**
@@ -22,5 +23,6 @@ registerAccountRoutes(adminRoutes);
 registerPropertyAdminRoutes(adminRoutes);
 registerApplicationAdminRoutes(adminRoutes);
 registerSettingsRoutes(adminRoutes);
+registerRoommateReportRoutes(adminRoutes);
 
 export default adminRoutes;

@@ -105,6 +105,15 @@ function roleVisibleTypes(role: string): string[] | null {
       'amenity_approved',
       'amenity_assigned',
       'amenity_rejected',
+      // Roommate Finder requests, connections and joint rooms (issue #101).
+      'roommate_request',
+      'roommate_accepted',
+      'roommate_rejected',
+      'roommate_cancelled',
+      'roommate_disconnected',
+      'roommate_room_proposal',
+      'roommate_room_declined',
+      'roommate_applied',
     ];
   }
 
