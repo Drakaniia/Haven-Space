@@ -9,6 +9,7 @@ import { registerLedgerRoutes } from './ledger';
 import { registerRecordRoutes } from './record';
 import { registerSubmissionRoutes } from './submissions';
 import { registerTrackerRoutes } from './tracker';
+import { registerUtilityBillRoutes } from './utility-bills';
 
 /**
  * Payments routes (spec `payments-feature` §5).
@@ -32,5 +33,6 @@ registerChargeRoutes(paymentsRoutes);
 registerRecordRoutes(paymentsRoutes);
 registerSubmissionRoutes(paymentsRoutes);
 registerTrackerRoutes(paymentsRoutes);
+registerUtilityBillRoutes(paymentsRoutes);
 
 export default paymentsRoutes;

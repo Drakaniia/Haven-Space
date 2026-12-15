@@ -10,3 +10,6 @@ export * from './charges';
 export * from './reporting';
 export * from './billing-run';
 export * from './amenities';
+export * from './utility-bill-math';
+export * from './utility-bills';
+export * from './utility-bill-writes';

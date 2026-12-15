@@ -130,6 +130,8 @@ async function applyLateFees(db: D1Database, today: string): Promise<number> {
         LEFT JOIN properties pr ON pay.property_id = pr.id
         WHERE pay.status = 'overdue'
           AND pay.charge_type NOT IN ('late_fee', 'amenity')
+          -- Utility bill shares (issue #100) only go overdue; they never accrue a late fee.
+          AND pay.utility_bill_id IS NULL
       `
     )
     .bind()
