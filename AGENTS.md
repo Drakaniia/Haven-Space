@@ -16,20 +16,26 @@ Haven Space is a boarding house platform connecting boarders and landlords, with
 
 ## Project Structure
 
+The repo is a Bun workspace (`apps/*` = deployables, `packages/*` = shared libraries) with one
+root `bun.lock`. Shared tool versions (`typescript`, `wrangler`, `@cloudflare/workers-types`) are
+pinned once in the root `package.json` `workspaces.catalog` and referenced as `"catalog:"`.
+
 - `/apps/web`: TanStack Start frontend.
-  - `/src/routes`: File-based TanStack routes (public, auth, boarder, landlord, admin).
-  - `/src/components`: React components (`ui/`, `layout/`, `rooms/`, `auth/`).
-  - `/src/lib`: API clients (`api/`), types, auth context, nav config.
+  - `/src/routes`: File-based TanStack routes (public, auth, boarder, landlord, admin). Framework-mandated; route files stay thin and compose feature components.
+  - `/src/features/<domain>`: One slice per domain (`admin`, `auth`, `payments`, `rooms`, …): `components/`, the domain's API client (`<domain>.api.ts`), hooks and pure logic.
+  - `/src/shared`: Technical kernel with no business logic: `ui/` (primitives), `layout/` (shells, navbar, sidebar), `api/` (`http.ts`, `config.ts`), `navigation/` (`nav.ts`, `routes.ts`).
   - `/src/styles`: Single Tailwind CSS entry.
-- `/workers/api`: Cloudflare Worker API.
-  - `/src`: TypeScript source.
-    - `/repositories`: Data access layer using D1.
-    - `/routes`: Hono route definitions.
-    - `/lib`: Shared utilities (auth, validation, HTTP helpers).
+- `/apps/api`: Cloudflare Worker API.
+  - `/src/index.ts`: Composition root (mounts every feature's routes, cron handler).
+  - `/src/features/<domain>`: One slice per domain: `routes/` (Hono route definitions) and `repositories/` (D1 data access).
+  - `/src/lib`: Technical kernel (auth, validation, HTTP helpers, D1, UploadThing).
   - `/migrations`: D1 database migrations.
+- `/packages/contracts` (`@haven-space/contracts`): API wire types (snake_case JSON shapes) and their
+  enum value lists, shared by web and api. Import per domain (`@haven-space/contracts/payments`);
+  there is no root barrel.
 - `/scripts`: Build scripts (`build/build-pages.mjs` assembles the Cloudflare Pages bundle, `setup/` holds install helpers, `tools/` holds utilities).
 - `/docs`: Detailed project documentation (design, schemas, manuals).
-- `.github/workflows/deploy.yml`: CI — checks (typechecks + API tests) gate the API Worker production deploy on push to `main`. The web app is deployed by the Cloudflare Pages git integration (bot previews on pull requests, production on push to `main`).
+- `.github/workflows/ci.yml`: CI checks on every push to `main` and every pull request — typechecks (api, contracts, web), the D1 migration check, and the web build. The web app is deployed by the Cloudflare Pages git integration (bot previews on pull requests, production on push to `main`).
 
 ## Key Commands
 
@@ -37,15 +43,13 @@ Haven Space is a boarding house platform connecting boarders and landlords, with
 
 ```bash
 bun install
-bun install --cwd workers/api
-bun install --cwd apps/web
 ```
 
 ### Development
 
 - **Run Frontend:** `bun run web:dev` (TanStack Start dev server at `http://localhost:3000`)
 - **Run API:** `bun run cf:api:dev` (Starts Worker local dev server at `http://localhost:8000`)
-- **Database Migrations (Local):** `bun run --cwd workers/api migrate:local`
+- **Database Migrations (Local):** `bun run --cwd apps/api migrate:local`
 
 ### Testing & Quality
 
@@ -75,19 +79,19 @@ output dir `apps/web/dist/pages` (assembled by `scripts/build/build-pages.mjs`).
 ### Backend
 
 - **Hono & TypeScript:** Use Hono for routing. Strictly type environment bindings and request/response payloads.
-- **Repository Pattern:** Keep database logic in `workers/api/src/repositories`. Routes should call repository methods rather than D1 directly.
+- **Repository Pattern:** Keep database logic in `apps/api/src/features/<domain>/repositories`. Routes should call repository methods rather than D1 directly.
 - **Error Handling:** Use `HttpError` and `jsonResponse`/`responseFromError` helpers from `lib/http` for consistent API responses.
 - **Validation:** Validate incoming JSON using helpers in `lib/validation`.
 
 ### Frontend
 
 - **File-based routes:** Add pages as `.tsx` files under `apps/web/src/routes`; regenerate the route tree with `bun run web:build`.
-- **Server functions:** Fetch API data with `createServerFn` from `@tanstack/react-start`; keep mutations in `apps/web/src/lib/api/*`.
-- **Role shells:** Wrap role pages in `<Protected role="...">` + `<RoleShell>`; configure nav in `apps/web/src/lib/nav.ts`.
-- **UI primitives:** Reuse `components/ui/*` (Card, DataTable, Modal, Button, Field).
+- **Server functions:** Fetch API data with `createServerFn` from `@tanstack/react-start`; keep mutations in each feature's `apps/web/src/features/<domain>/<domain>.api.ts`. Response/request types come from `@haven-space/contracts/<domain>` — add or change a wire type there, not in an app.
+- **Role shells:** Wrap role pages in `<Protected role="...">` + `<RoleShell>`; configure nav in `apps/web/src/shared/navigation/nav.ts`.
+- **UI primitives:** Reuse `shared/ui/*` (Card, DataTable, Modal, Button, Field).
 
 ### General
 
 - **Naming:** Use `camelCase` for JavaScript/TypeScript variables and functions, `snake_case` for database columns and API response fields (where matching DB schema).
 - **Commits:** Follow conventional commit messages.
-- **File-Router Nesting:** `apps/web/src/routes/` uses TanStack file-router directory-per-segment convention; nesting depth >4 there is intentional and exempt from the 4-level audit threshold. Enforce ≤4 only for non-routes trees (`components/`, `lib/`, `workers/api/src/`).
+- **File-Router Nesting:** `apps/web/src/routes/` uses TanStack file-router directory-per-segment convention; nesting depth >4 there is intentional and exempt from the 4-level audit threshold. Enforce ≤4 only for non-routes trees (`apps/web/src/features/`, `apps/web/src/shared/`, `apps/api/src/`).

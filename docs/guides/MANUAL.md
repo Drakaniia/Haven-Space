@@ -12,8 +12,6 @@
 
 ```bash
 bun install
-bun install --cwd workers/api
-bun install --cwd apps/web
 ```
 
 ## Local API
@@ -31,21 +29,21 @@ The local API runs at `http://localhost:8000`.
 Apply migrations locally:
 
 ```bash
-cd workers/api
+cd apps/api
 bunx wrangler d1 migrations apply haven-space --local
 ```
 
 Apply migrations remotely:
 
 ```bash
-cd workers/api
+cd apps/api
 bunx wrangler d1 migrations apply haven-space --remote
 ```
 
 ## Secrets
 
 ```bash
-cd workers/api
+cd apps/api
 bunx wrangler secret put JWT_SECRET --env=""
 bunx wrangler secret put UPLOADTHING_TOKEN --env=""
 ```
@@ -87,7 +85,7 @@ The Pages project's git build settings (build command
 output dir `apps/web/dist/pages`) are configured so that any git-triggered or dashboard build
 also produces the correct `_worker.js` + assets deployment.
 
-After changing `APP_ORIGIN` in `workers/api/wrangler.jsonc`, redeploy the Worker:
+After changing `APP_ORIGIN` in `apps/api/wrangler.jsonc`, redeploy the Worker:
 
 ```bash
 bun run cf:api:deploy
@@ -109,8 +107,8 @@ You can override the API URL with:
 ```bash
 bun run cf:api:typecheck
 bun run cf:api:test
-cd workers/api
+cd apps/api
 bunx wrangler deploy --dry-run --env=""
 ```
 
-Payments ship as a **manual ledger** — no payment gateway, no in-app money movement (spec `payments-feature`). Routes are mounted from `workers/api/src/routes/payments.ts` (migration `0021_payments.sql`): a confirmed booking auto-generates the rent/deposit/advance schedule, the boarder submits a payment with a reference (and optional receipt), and the landlord verifies it. Messaging ships in full — `POST /api/messages/threads` and friends are mounted from `workers/api/src/routes/messages.ts` (migration `0020_messages.sql`).
+Payments ship as a **manual ledger** — no payment gateway, no in-app money movement (spec `payments-feature`). Routes are mounted from `apps/api/src/features/payments/routes/index.ts` (migration `0021_payments.sql`): a confirmed booking auto-generates the rent/deposit/advance schedule, the boarder submits a payment with a reference (and optional receipt), and the landlord verifies it. Messaging ships in full — `POST /api/messages/threads` and friends are mounted from `apps/api/src/features/messages/routes/messages.ts` (migration `0020_messages.sql`).

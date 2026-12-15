@@ -14,7 +14,7 @@ Haven Space is a boarding house platform for boarders, landlords, and admins.
 
 ## Backend Status
 
-The PHP `functions/` backend has been removed. The active API lives in [workers/api](./workers/api).
+The PHP `functions/` backend has been removed. The active API lives in [apps/api](./apps/api).
 
 Payments and messages are intentionally deferred for now. Their route groups are not registered on the Worker, so they return the standard `404` until they are implemented.
 
@@ -24,12 +24,10 @@ Install dependencies:
 
 ```bash
 bun install
-bun install --cwd workers/api
-bun install --cwd apps/web
 ```
 
-> The root `bun install` only covers repo-level tooling; the app and API have their own
-> lockfiles and dependencies.
+> One `bun install` at the root installs every workspace package (`apps/*`, `packages/*`)
+> from the single root `bun.lock`. Shared tool versions are pinned in the root `catalog`.
 
 Run the Worker API locally:
 
@@ -50,7 +48,7 @@ The local frontend URL is `http://localhost:3000`.
 Apply D1 migrations:
 
 ```bash
-cd workers/api
+cd apps/api
 bunx wrangler d1 migrations apply haven-space --local
 bunx wrangler d1 migrations apply haven-space --remote
 ```
@@ -58,7 +56,7 @@ bunx wrangler d1 migrations apply haven-space --remote
 Required Worker secrets:
 
 ```bash
-cd workers/api
+cd apps/api
 bunx wrangler secret put JWT_SECRET --env=""
 bunx wrangler secret put GOOGLE_CLIENT_ID --env=""
 bunx wrangler secret put GOOGLE_CLIENT_SECRET --env=""

@@ -40,8 +40,8 @@ The user asked two direct questions this spec answers:
 | Boarder signup page (Google button → `action=signup`, role `boarder`) | `apps/web/src/routes/auth/signup/index.tsx`                  |
 | Landlord signup page (**no** Google button)                           | `apps/web/src/routes/auth/signup/landlord.tsx`               |
 | Email signup role chooser (`/auth/choose`)                            | `apps/web/src/routes/auth/choose.tsx`                        |
-| API Google authorize + callback + user resolution                     | `workers/api/src/routes/auth.ts`                             |
-| User repo (google account create / link)                              | `workers/api/src/repositories/users.ts`                      |
+| API Google authorize + callback + user resolution                     | `apps/api/src/routes/auth.ts`                             |
+| User repo (google account create / link)                              | `apps/api/src/repositories/users.ts`                      |
 | Auth session hydration (localStorage → context, `isHydrated`)         | `apps/web/src/lib/auth-context.tsx`                          |
 | Role gate                                                             | `apps/web/src/components/auth/Protected.tsx`                 |
 
@@ -179,7 +179,7 @@ status-aware boarder landing is branch-only but not the cause of the bounce-back
 > No code has been written yet. The sections below are the intended shape, to be validated while
 > implementing and testing locally.
 
-### 5.1 API (`workers/api/src/routes/auth.ts`, `repositories/users.ts`)
+### 5.1 API (`apps/api/src/routes/auth.ts`, `repositories/users.ts`)
 
 - **Split user resolution from account creation** in the callback:
   - Resolve existing user (by `google_id` or email) → existing path (tokens + status-aware
@@ -237,7 +237,7 @@ province?, phoneNumber? }` plus `link: true` for the existing-account case.
 
 ### 5.3 Tests
 
-- API (`workers/api/test/auth.test.ts`): extend Google OAuth tests —
+- API (`apps/api/test/auth.test.ts`): extend Google OAuth tests —
   - new email → callback redirects to chooser URL with pending token, **no** account row created;
   - `google/complete` with role `boarder` creates boarder (`status new`, verified);
   - `google/complete` with role `landlord` creates landlord (unverified, email-verified);
@@ -256,12 +256,12 @@ province?, phoneNumber? }` plus `link: true` for the existing-account case.
 
 ### 6.1 Local reproduction & diagnosis of the prod bug (before/while implementing)
 
-Preconditions already confirmed with the user: `workers/api/.dev.vars` has `GOOGLE_CLIENT_ID` /
+Preconditions already confirmed with the user: `apps/api/.dev.vars` has `GOOGLE_CLIENT_ID` /
 `GOOGLE_CLIENT_SECRET`, and `http://localhost:8000/api/auth/google/callback` is registered in
 Google Cloud Console.
 
-1. `bun install` (root, `workers/api`, `apps/web` as needed).
-2. `bun run --cwd workers/api migrate:local` (apply D1 migrations to the local DB).
+1. `bun install` (workspace root; covers `apps/api` and `apps/web`).
+2. `bun run --cwd apps/api migrate:local` (apply D1 migrations to the local DB).
 3. Terminal A: `bun run cf:api:dev` (API at `http://localhost:8000`).
 4. Terminal B: `bun run web:dev` (frontend at `http://localhost:3000`).
 5. Open `http://localhost:3000/auth/login`, click _Continue with Google_, sign in with a test
