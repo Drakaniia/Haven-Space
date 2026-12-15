@@ -18,6 +18,9 @@ export interface ApplicationSummary {
   last_name: string;
   email?: string | null;
   landlord_email?: string | null;
+  /** Joint application with a roommate (issue #101); siblings share the id. */
+  roommate_proposal_id?: number | null;
+  roommate_name?: string | null;
 }
 
 export interface ApplicationsResponse {

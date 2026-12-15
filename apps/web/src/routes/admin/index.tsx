@@ -7,6 +7,7 @@ import { AuditSection } from '../../components/admin/sections/AuditSection';
 import { LandlordsSection } from '../../components/admin/sections/LandlordsSection';
 import { OverviewSection } from '../../components/admin/sections/OverviewSection';
 import { PropertiesSection } from '../../components/admin/sections/PropertiesSection';
+import { RoommateReportsSection } from '../../components/admin/sections/RoommateReportsSection';
 import { SettingsSection } from '../../components/admin/sections/SettingsSection';
 import { UsersSection } from '../../components/admin/sections/UsersSection';
 import { Protected } from '../../components/auth/Protected';
@@ -23,7 +24,7 @@ import {
 /**
  * The admin console.
  *
- * One route, eight sections, and the open section is a **search param**
+ * One route, nine sections, and the open section is a **search param**
  * (`/admin?tab=users`) rather than local state — so a section is deep-linkable,
  * survives a refresh, and Back steps between sections instead of leaving admin
  * (`admin-apple-ui-restructure` D5/R6/R7). `validateSearch` is non-throwing: an
@@ -50,7 +51,7 @@ function AdminConsole() {
 
   // The section lives in the query string, which a browser tab or history entry
   // does not show — so the document title is the one place it can say *which*
-  // section is open, instead of eight entries all reading "Admin" (R44).
+  // section is open, instead of nine entries all reading "Admin" (R44).
   useEffect(() => {
     document.title = `${ADMIN_SECTION_LABELS[tab] ?? 'Admin'} · Admin · Haven Space`;
     return () => {
@@ -72,6 +73,7 @@ function AdminConsole() {
     properties: <PropertiesSection token={token!} push={push} />,
     applications: <ApplicationsSection token={token!} push={push} />,
     landlords: <LandlordsSection token={token!} push={push} />,
+    'roommate-reports': <RoommateReportsSection token={token!} push={push} />,
     // Property Access owns its own query and dialogs, so it only needs the
     // shared frame around it to open like every other section (R38).
     'property-access': (

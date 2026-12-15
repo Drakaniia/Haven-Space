@@ -22,6 +22,7 @@ export const BOARDER_NAV: NavItem[] = [
   { to: '/boarder/tenancy', label: 'My Tenancy', icon: 'document', group: 'Main' },
   { to: '/boarder/applications', label: 'Applications', icon: 'application', group: 'Main' },
   { to: BROWSE_LISTINGS_PATH, label: 'Find a Room', icon: 'search', group: 'Discovery' },
+  { to: '/boarder/roommates', label: 'Roommate Finder', icon: 'users', group: 'Discovery' },
   { to: '/boarder/messages', label: 'Messages', icon: 'chat', group: 'Communication' },
   {
     to: '/boarder/announcements',
@@ -43,13 +44,14 @@ export const BOARDER_NAV: NavItem[] = [
 
 /**
  * Sidebar for boarders without a confirmed tenancy (`boarder_status` !==
- * 'confirmed'): enough to discover rooms, apply, and manage the account —
+ * 'confirmed'): enough to discover rooms and roommates, apply, and manage the account —
  * nothing that only makes sense once they live in a boarding house (spec
  * `pre-tenancy-boarder-nav` R1/R2/R4). Rendered as a single `Main` group.
  */
 export const BOARDER_LIMITED_NAV: NavItem[] = [
   { to: '/boarder/applications', label: 'Applications', icon: 'application', group: 'Main' },
   { to: BROWSE_LISTINGS_PATH, label: 'Find a Room', icon: 'search', group: 'Main' },
+  { to: '/boarder/roommates', label: 'Roommate Finder', icon: 'users', group: 'Main' },
   { to: '/boarder/settings', label: 'Settings', icon: 'settings', group: 'Main' },
 ];
 
@@ -110,6 +112,7 @@ export const ADMIN_SECTION_KEYS = [
   'properties',
   'applications',
   'landlords',
+  'roommate-reports',
   'property-access',
   'settings',
   'audit',
@@ -170,6 +173,13 @@ export const ADMIN_NAV: (NavItem & { search: { tab: AdminSectionKey } })[] = [
     icon: 'shieldCheck',
     group: 'Operations',
     search: { tab: 'landlords' },
+  },
+  {
+    to: '/admin',
+    label: 'Roommate Reports',
+    icon: 'flag',
+    group: 'Operations',
+    search: { tab: 'roommate-reports' },
   },
   {
     to: '/admin',

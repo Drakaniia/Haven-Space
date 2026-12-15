@@ -28,6 +28,7 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   applications: 'Applications',
   landlord_verification: 'Verification',
   message_report: 'Reports',
+  roommate_report: 'Roommate reports',
 };
 
 function humanize(value: string): string {
@@ -88,6 +89,15 @@ export function describeAuditEntry(entry: AdminAuditLogEntry): AuditDescription 
         status: 'pending',
         label: 'Documents requested',
       };
+  }
+
+  if (entity === 'roommate_report') {
+    if (action === 'roommate_profile_hidden')
+      return { summary: 'Hid a roommate profile', status: 'hidden', label: 'Hidden' };
+    if (action === 'roommate_report_dismissed')
+      return { summary: 'Dismissed a roommate report', status: 'cancelled', label: 'Dismissed' };
+    if (action === 'roommate_profile_unhidden')
+      return { summary: 'Restored a roommate profile', status: 'active', label: 'Restored' };
   }
 
   if (entity === 'message_report' && action.startsWith('reported')) {

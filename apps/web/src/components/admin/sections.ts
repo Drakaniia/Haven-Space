@@ -90,6 +90,7 @@ export const SECTION_SUBTITLES: Record<AdminSectionKey, string> = {
   properties: 'Review listings before they go live, and act on flagged ones.',
   applications: 'Boarder applications across all properties.',
   landlords: 'Review landlord documents and approve or reject verification.',
+  'roommate-reports': 'Review reported Roommate Finder profiles. Hide a profile or dismiss the report.',
   'property-access': "Grant and revoke a landlord's access to a property.",
   settings: 'Platform-wide configuration. Changes apply as soon as they are saved.',
   audit: 'Every administrative action, newest first.',

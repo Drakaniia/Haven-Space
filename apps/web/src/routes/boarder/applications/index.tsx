@@ -143,7 +143,11 @@ function ApplicationsPage() {
           confirmWithdraw
             ? `${confirmWithdraw.property_title ?? 'This landlord'} will no longer see your application${
                 confirmWithdraw.status === 'accepted' ? ', and the room offer will be released' : ''
-              }. You can apply again later if the room is still open.`
+              }.${
+                confirmWithdraw.roommate_proposal_id
+                  ? ' This is a joint application, so it is withdrawn for your roommate too.'
+                  : ''
+              } You can apply again later if the room is still open.`
             : ''
         }
         confirmLabel="Withdraw"
@@ -243,6 +247,11 @@ function ApplicationRow({
           {row.room_price ? `${formatPeso(row.room_price)} / month · ` : ''}
           Applied {formatApplicationDate(row.created_at)}
         </p>
+        {row.roommate_proposal_id ? (
+          <p className="mt-1 text-xs font-medium text-primary">
+            Joint application with {row.roommate_name ?? 'your roommate'}
+          </p>
+        ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {row.status === 'accepted' ? (

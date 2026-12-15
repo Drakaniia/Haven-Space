@@ -31,6 +31,7 @@ import { Route as BoarderFindARoomRouteImport } from './routes/boarder/find-a-ro
 import { Route as BoarderHouseRulesRouteImport } from './routes/boarder/house-rules'
 import { Route as BoarderMessagesRouteImport } from './routes/boarder/messages'
 import { Route as BoarderPaymentsRouteImport } from './routes/boarder/payments'
+import { Route as BoarderRoommatesRouteImport } from './routes/boarder/roommates'
 import { Route as BoarderSettingsRouteImport } from './routes/boarder/settings'
 import { Route as BoarderTenancyRouteImport } from './routes/boarder/tenancy'
 import { Route as FindARoomIndexRouteImport } from './routes/find-a-room/index'
@@ -72,6 +73,11 @@ import { Route as BoarderPaymentsIndexRouteImport } from './routes/boarder/payme
 import { Route as BoarderPaymentsAmenitiesRouteImport } from './routes/boarder/payments/amenities'
 import { Route as BoarderPaymentsBillsRouteImport } from './routes/boarder/payments/bills'
 import { Route as BoarderPaymentsPayRouteImport } from './routes/boarder/payments/pay'
+import { Route as BoarderRoommatesIndexRouteImport } from './routes/boarder/roommates/index'
+import { Route as BoarderRoommatesUserIdRouteImport } from './routes/boarder/roommates/$userId'
+import { Route as BoarderRoommatesConnectionsRouteImport } from './routes/boarder/roommates/connections'
+import { Route as BoarderRoommatesProfileRouteImport } from './routes/boarder/roommates/profile'
+import { Route as BoarderRoommatesRequestsRouteImport } from './routes/boarder/roommates/requests'
 import { Route as BoarderRoomsIdRouteImport } from './routes/boarder/rooms/$id'
 import { Route as LandlordListingsIndexRouteImport } from './routes/landlord/listings/index'
 import { Route as LandlordListingsCreateRouteImport } from './routes/landlord/listings/create'
@@ -199,6 +205,11 @@ const BoarderMessagesRoute = BoarderMessagesRouteImport.update({
 const BoarderPaymentsRoute = BoarderPaymentsRouteImport.update({
   id: '/boarder/payments',
   path: '/boarder/payments',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BoarderRoommatesRoute = BoarderRoommatesRouteImport.update({
+  id: '/boarder/roommates',
+  path: '/boarder/roommates',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BoarderSettingsRoute = BoarderSettingsRouteImport.update({
@@ -409,6 +420,33 @@ const BoarderPaymentsPayRoute = BoarderPaymentsPayRouteImport.update({
   path: '/pay',
   getParentRoute: () => BoarderPaymentsRoute,
 } as any)
+const BoarderRoommatesIndexRoute = BoarderRoommatesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => BoarderRoommatesRoute,
+} as any)
+const BoarderRoommatesUserIdRoute = BoarderRoommatesUserIdRouteImport.update({
+  id: '/$userId',
+  path: '/$userId',
+  getParentRoute: () => BoarderRoommatesRoute,
+} as any)
+const BoarderRoommatesConnectionsRoute =
+  BoarderRoommatesConnectionsRouteImport.update({
+    id: '/connections',
+    path: '/connections',
+    getParentRoute: () => BoarderRoommatesRoute,
+  } as any)
+const BoarderRoommatesProfileRoute = BoarderRoommatesProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => BoarderRoommatesRoute,
+} as any)
+const BoarderRoommatesRequestsRoute =
+  BoarderRoommatesRequestsRouteImport.update({
+    id: '/requests',
+    path: '/requests',
+    getParentRoute: () => BoarderRoommatesRoute,
+  } as any)
 const BoarderRoomsIdRoute = BoarderRoomsIdRouteImport.update({
   id: '/boarder/rooms/$id',
   path: '/boarder/rooms/$id',
@@ -521,6 +559,7 @@ export interface FileRoutesByFullPath {
   '/boarder/house-rules': typeof BoarderHouseRulesRoute
   '/boarder/messages': typeof BoarderMessagesRouteWithChildren
   '/boarder/payments': typeof BoarderPaymentsRouteWithChildren
+  '/boarder/roommates': typeof BoarderRoommatesRouteWithChildren
   '/boarder/settings': typeof BoarderSettingsRoute
   '/boarder/tenancy': typeof BoarderTenancyRoute
   '/landlord/activity': typeof LandlordActivityRoute
@@ -559,6 +598,10 @@ export interface FileRoutesByFullPath {
   '/boarder/payments/amenities': typeof BoarderPaymentsAmenitiesRoute
   '/boarder/payments/bills': typeof BoarderPaymentsBillsRoute
   '/boarder/payments/pay': typeof BoarderPaymentsPayRoute
+  '/boarder/roommates/$userId': typeof BoarderRoommatesUserIdRoute
+  '/boarder/roommates/connections': typeof BoarderRoommatesConnectionsRoute
+  '/boarder/roommates/profile': typeof BoarderRoommatesProfileRoute
+  '/boarder/roommates/requests': typeof BoarderRoommatesRequestsRoute
   '/boarder/rooms/$id': typeof BoarderRoomsIdRoute
   '/landlord/listings/create': typeof LandlordListingsCreateRoute
   '/landlord/messages/$threadId': typeof LandlordMessagesThreadIdRoute
@@ -570,6 +613,7 @@ export interface FileRoutesByFullPath {
   '/boarder/find-a-room/': typeof BoarderFindARoomIndexRoute
   '/boarder/messages/': typeof BoarderMessagesIndexRoute
   '/boarder/payments/': typeof BoarderPaymentsIndexRoute
+  '/boarder/roommates/': typeof BoarderRoommatesIndexRoute
   '/landlord/listings/': typeof LandlordListingsIndexRoute
   '/landlord/messages/': typeof LandlordMessagesIndexRoute
   '/landlord/payments/': typeof LandlordPaymentsIndexRoute
@@ -631,6 +675,10 @@ export interface FileRoutesByTo {
   '/boarder/payments/amenities': typeof BoarderPaymentsAmenitiesRoute
   '/boarder/payments/bills': typeof BoarderPaymentsBillsRoute
   '/boarder/payments/pay': typeof BoarderPaymentsPayRoute
+  '/boarder/roommates/$userId': typeof BoarderRoommatesUserIdRoute
+  '/boarder/roommates/connections': typeof BoarderRoommatesConnectionsRoute
+  '/boarder/roommates/profile': typeof BoarderRoommatesProfileRoute
+  '/boarder/roommates/requests': typeof BoarderRoommatesRequestsRoute
   '/boarder/rooms/$id': typeof BoarderRoomsIdRoute
   '/landlord/listings/create': typeof LandlordListingsCreateRoute
   '/landlord/messages/$threadId': typeof LandlordMessagesThreadIdRoute
@@ -642,6 +690,7 @@ export interface FileRoutesByTo {
   '/boarder/find-a-room': typeof BoarderFindARoomIndexRoute
   '/boarder/messages': typeof BoarderMessagesIndexRoute
   '/boarder/payments': typeof BoarderPaymentsIndexRoute
+  '/boarder/roommates': typeof BoarderRoommatesIndexRoute
   '/landlord/listings': typeof LandlordListingsIndexRoute
   '/landlord/messages': typeof LandlordMessagesIndexRoute
   '/landlord/payments': typeof LandlordPaymentsIndexRoute
@@ -676,6 +725,7 @@ export interface FileRoutesById {
   '/boarder/house-rules': typeof BoarderHouseRulesRoute
   '/boarder/messages': typeof BoarderMessagesRouteWithChildren
   '/boarder/payments': typeof BoarderPaymentsRouteWithChildren
+  '/boarder/roommates': typeof BoarderRoommatesRouteWithChildren
   '/boarder/settings': typeof BoarderSettingsRoute
   '/boarder/tenancy': typeof BoarderTenancyRoute
   '/landlord/activity': typeof LandlordActivityRoute
@@ -714,6 +764,10 @@ export interface FileRoutesById {
   '/boarder/payments/amenities': typeof BoarderPaymentsAmenitiesRoute
   '/boarder/payments/bills': typeof BoarderPaymentsBillsRoute
   '/boarder/payments/pay': typeof BoarderPaymentsPayRoute
+  '/boarder/roommates/$userId': typeof BoarderRoommatesUserIdRoute
+  '/boarder/roommates/connections': typeof BoarderRoommatesConnectionsRoute
+  '/boarder/roommates/profile': typeof BoarderRoommatesProfileRoute
+  '/boarder/roommates/requests': typeof BoarderRoommatesRequestsRoute
   '/boarder/rooms/$id': typeof BoarderRoomsIdRoute
   '/landlord/listings/create': typeof LandlordListingsCreateRoute
   '/landlord/messages/$threadId': typeof LandlordMessagesThreadIdRoute
@@ -725,6 +779,7 @@ export interface FileRoutesById {
   '/boarder/find-a-room/': typeof BoarderFindARoomIndexRoute
   '/boarder/messages/': typeof BoarderMessagesIndexRoute
   '/boarder/payments/': typeof BoarderPaymentsIndexRoute
+  '/boarder/roommates/': typeof BoarderRoommatesIndexRoute
   '/landlord/listings/': typeof LandlordListingsIndexRoute
   '/landlord/messages/': typeof LandlordMessagesIndexRoute
   '/landlord/payments/': typeof LandlordPaymentsIndexRoute
@@ -760,6 +815,7 @@ export interface FileRouteTypes {
     | '/boarder/house-rules'
     | '/boarder/messages'
     | '/boarder/payments'
+    | '/boarder/roommates'
     | '/boarder/settings'
     | '/boarder/tenancy'
     | '/landlord/activity'
@@ -798,6 +854,10 @@ export interface FileRouteTypes {
     | '/boarder/payments/amenities'
     | '/boarder/payments/bills'
     | '/boarder/payments/pay'
+    | '/boarder/roommates/$userId'
+    | '/boarder/roommates/connections'
+    | '/boarder/roommates/profile'
+    | '/boarder/roommates/requests'
     | '/boarder/rooms/$id'
     | '/landlord/listings/create'
     | '/landlord/messages/$threadId'
@@ -809,6 +869,7 @@ export interface FileRouteTypes {
     | '/boarder/find-a-room/'
     | '/boarder/messages/'
     | '/boarder/payments/'
+    | '/boarder/roommates/'
     | '/landlord/listings/'
     | '/landlord/messages/'
     | '/landlord/payments/'
@@ -870,6 +931,10 @@ export interface FileRouteTypes {
     | '/boarder/payments/amenities'
     | '/boarder/payments/bills'
     | '/boarder/payments/pay'
+    | '/boarder/roommates/$userId'
+    | '/boarder/roommates/connections'
+    | '/boarder/roommates/profile'
+    | '/boarder/roommates/requests'
     | '/boarder/rooms/$id'
     | '/landlord/listings/create'
     | '/landlord/messages/$threadId'
@@ -881,6 +946,7 @@ export interface FileRouteTypes {
     | '/boarder/find-a-room'
     | '/boarder/messages'
     | '/boarder/payments'
+    | '/boarder/roommates'
     | '/landlord/listings'
     | '/landlord/messages'
     | '/landlord/payments'
@@ -914,6 +980,7 @@ export interface FileRouteTypes {
     | '/boarder/house-rules'
     | '/boarder/messages'
     | '/boarder/payments'
+    | '/boarder/roommates'
     | '/boarder/settings'
     | '/boarder/tenancy'
     | '/landlord/activity'
@@ -952,6 +1019,10 @@ export interface FileRouteTypes {
     | '/boarder/payments/amenities'
     | '/boarder/payments/bills'
     | '/boarder/payments/pay'
+    | '/boarder/roommates/$userId'
+    | '/boarder/roommates/connections'
+    | '/boarder/roommates/profile'
+    | '/boarder/roommates/requests'
     | '/boarder/rooms/$id'
     | '/landlord/listings/create'
     | '/landlord/messages/$threadId'
@@ -963,6 +1034,7 @@ export interface FileRouteTypes {
     | '/boarder/find-a-room/'
     | '/boarder/messages/'
     | '/boarder/payments/'
+    | '/boarder/roommates/'
     | '/landlord/listings/'
     | '/landlord/messages/'
     | '/landlord/payments/'
@@ -997,6 +1069,7 @@ export interface RootRouteChildren {
   BoarderHouseRulesRoute: typeof BoarderHouseRulesRoute
   BoarderMessagesRoute: typeof BoarderMessagesRouteWithChildren
   BoarderPaymentsRoute: typeof BoarderPaymentsRouteWithChildren
+  BoarderRoommatesRoute: typeof BoarderRoommatesRouteWithChildren
   BoarderSettingsRoute: typeof BoarderSettingsRoute
   BoarderTenancyRoute: typeof BoarderTenancyRoute
   LandlordActivityRoute: typeof LandlordActivityRoute
@@ -1184,6 +1257,13 @@ declare module '@tanstack/react-router' {
       path: '/boarder/payments'
       fullPath: '/boarder/payments'
       preLoaderRoute: typeof BoarderPaymentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/boarder/roommates': {
+      id: '/boarder/roommates'
+      path: '/boarder/roommates'
+      fullPath: '/boarder/roommates'
+      preLoaderRoute: typeof BoarderRoommatesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/boarder/settings': {
@@ -1473,6 +1553,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BoarderPaymentsPayRouteImport
       parentRoute: typeof BoarderPaymentsRoute
     }
+    '/boarder/roommates/': {
+      id: '/boarder/roommates/'
+      path: '/'
+      fullPath: '/boarder/roommates/'
+      preLoaderRoute: typeof BoarderRoommatesIndexRouteImport
+      parentRoute: typeof BoarderRoommatesRoute
+    }
+    '/boarder/roommates/$userId': {
+      id: '/boarder/roommates/$userId'
+      path: '/$userId'
+      fullPath: '/boarder/roommates/$userId'
+      preLoaderRoute: typeof BoarderRoommatesUserIdRouteImport
+      parentRoute: typeof BoarderRoommatesRoute
+    }
+    '/boarder/roommates/connections': {
+      id: '/boarder/roommates/connections'
+      path: '/connections'
+      fullPath: '/boarder/roommates/connections'
+      preLoaderRoute: typeof BoarderRoommatesConnectionsRouteImport
+      parentRoute: typeof BoarderRoommatesRoute
+    }
+    '/boarder/roommates/profile': {
+      id: '/boarder/roommates/profile'
+      path: '/profile'
+      fullPath: '/boarder/roommates/profile'
+      preLoaderRoute: typeof BoarderRoommatesProfileRouteImport
+      parentRoute: typeof BoarderRoommatesRoute
+    }
+    '/boarder/roommates/requests': {
+      id: '/boarder/roommates/requests'
+      path: '/requests'
+      fullPath: '/boarder/roommates/requests'
+      preLoaderRoute: typeof BoarderRoommatesRequestsRouteImport
+      parentRoute: typeof BoarderRoommatesRoute
+    }
     '/boarder/rooms/$id': {
       id: '/boarder/rooms/$id'
       path: '/boarder/rooms/$id'
@@ -1684,6 +1799,25 @@ const BoarderPaymentsRouteWithChildren = BoarderPaymentsRoute._addFileChildren(
   BoarderPaymentsRouteChildren,
 )
 
+interface BoarderRoommatesRouteChildren {
+  BoarderRoommatesUserIdRoute: typeof BoarderRoommatesUserIdRoute
+  BoarderRoommatesConnectionsRoute: typeof BoarderRoommatesConnectionsRoute
+  BoarderRoommatesProfileRoute: typeof BoarderRoommatesProfileRoute
+  BoarderRoommatesRequestsRoute: typeof BoarderRoommatesRequestsRoute
+  BoarderRoommatesIndexRoute: typeof BoarderRoommatesIndexRoute
+}
+
+const BoarderRoommatesRouteChildren: BoarderRoommatesRouteChildren = {
+  BoarderRoommatesUserIdRoute: BoarderRoommatesUserIdRoute,
+  BoarderRoommatesConnectionsRoute: BoarderRoommatesConnectionsRoute,
+  BoarderRoommatesProfileRoute: BoarderRoommatesProfileRoute,
+  BoarderRoommatesRequestsRoute: BoarderRoommatesRequestsRoute,
+  BoarderRoommatesIndexRoute: BoarderRoommatesIndexRoute,
+}
+
+const BoarderRoommatesRouteWithChildren =
+  BoarderRoommatesRoute._addFileChildren(BoarderRoommatesRouteChildren)
+
 interface LandlordListingsRouteChildren {
   LandlordListingsCreateRoute: typeof LandlordListingsCreateRoute
   LandlordListingsIndexRoute: typeof LandlordListingsIndexRoute
@@ -1767,6 +1901,7 @@ const rootRouteChildren: RootRouteChildren = {
   BoarderHouseRulesRoute: BoarderHouseRulesRoute,
   BoarderMessagesRoute: BoarderMessagesRouteWithChildren,
   BoarderPaymentsRoute: BoarderPaymentsRouteWithChildren,
+  BoarderRoommatesRoute: BoarderRoommatesRouteWithChildren,
   BoarderSettingsRoute: BoarderSettingsRoute,
   BoarderTenancyRoute: BoarderTenancyRoute,
   LandlordActivityRoute: LandlordActivityRoute,

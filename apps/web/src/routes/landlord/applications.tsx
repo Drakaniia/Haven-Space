@@ -210,6 +210,11 @@ function ApplicationsPage() {
                       <p className="text-xs text-gray-ink">
                         Applied {formatPaymentDate(row.created_at.slice(0, 10))}
                       </p>
+                      {row.roommate_proposal_id ? (
+                        <p className="mt-1 text-xs font-medium text-primary">
+                          Joint with {row.roommate_name ?? 'a roommate'} · decided together
+                        </p>
+                      ) : null}
                     </div>
                   ),
                 },

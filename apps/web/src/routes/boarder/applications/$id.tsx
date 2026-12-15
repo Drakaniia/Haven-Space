@@ -164,6 +164,9 @@ function ApplicationDetailPage() {
               className="mt-4"
               items={[
                 { label: 'Room', value: app.room_title ?? '—' },
+                ...(app.roommate_proposal_id
+                  ? [{ label: 'Applying with', value: app.roommate_name ?? 'Your roommate' }]
+                  : []),
                 {
                   label: 'Monthly rent',
                   value: formatPeso(app.room_price ?? 0),
@@ -230,7 +233,11 @@ function ApplicationDetailPage() {
         title="Withdraw this application?"
         message={`${app.property_title ?? 'The landlord'} will no longer see your application${
           isAccepted ? ', and the room offer will be released' : ''
-        }. You can apply again later if the room is still open.`}
+        }.${
+          app.roommate_proposal_id
+            ? ' This is a joint application, so it is withdrawn for your roommate too.'
+            : ''
+        } You can apply again later if the room is still open.`}
         confirmLabel="Withdraw"
         cancelLabel="Keep it"
         busy={remove.isPending}

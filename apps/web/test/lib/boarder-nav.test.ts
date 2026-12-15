@@ -4,14 +4,14 @@ import { BOARDER_LIMITED_NAV, BOARDER_NAV, getBoarderNav } from '../../src/lib/n
 const FULL_TO = BOARDER_NAV.map(item => item.to);
 // Find a Room leaves the boarder shell: the in-shell grid was retired and now
 // redirects to the public /find-a-room page (spec boarder-find-a-room-redirect).
-const LIMITED_TO = ['/boarder/applications', '/find-a-room', '/boarder/settings'];
+const LIMITED_TO = ['/boarder/applications', '/find-a-room', '/boarder/roommates', '/boarder/settings'];
 
 test('confirmed boarders get the full sidebar', () => {
   expect(getBoarderNav('confirmed')).toEqual(BOARDER_NAV);
   expect(getBoarderNav('confirmed').map(item => item.to)).toEqual(FULL_TO);
 });
 
-test('every non-confirmed status gets only Applications, Find a Room, Settings', () => {
+test('every non-confirmed status gets only Applications, Find a Room, Roommate Finder, Settings', () => {
   const statuses = [
     'new',
     'browsing',
