@@ -1,0 +1,24 @@
+{
+  "name": "@haven-space/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API wire contracts (JSON response/request shapes) shared by apps/web and apps/api.",
+  "exports": {
+    "./activity": "./src/activity.ts",
+    "./admin": "./src/admin.ts",
+    "./applications": "./src/applications.ts",
+    "./auth": "./src/auth.ts",
+    "./calendar": "./src/calendar.ts",
+    "./landlord": "./src/landlord.ts",
+    "./listings": "./src/listings.ts",
+    "./messages": "./src/messages.ts",
+    "./payments": "./src/payments.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}
