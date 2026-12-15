@@ -13,6 +13,11 @@ import {
   listLandlordManagedRooms,
   listLandlordRoomPhotos,
 } from '../../repositories/landlord-rooms';
+import { setPropertyPublication } from '../../repositories/landlord-properties';
+import {
+  PUBLICATION_NOT_ALLOWED,
+  publicationStatusFromBody,
+} from '../landlord/listings/publication';
 import { requireAdmin } from './shared';
 
 async function handleAdminProperties(c: Context<{ Bindings: Env }>) {
@@ -89,10 +94,10 @@ async function handleUpdateAdminProperty(c: Context<{ Bindings: Env }>) {
     action === 'publish'
       ? 'published'
       : action === 'reject'
-      ? 'rejected'
-      : action === 'flag'
-      ? 'flagged'
-      : '';
+        ? 'rejected'
+        : action === 'flag'
+          ? 'flagged'
+          : '';
 
   if (!action || !newStatus) {
     return errorResponse(400, 'Invalid action. Use publish, reject, or flag');
@@ -148,8 +153,45 @@ async function handleUpdateAdminProperty(c: Context<{ Bindings: Env }>) {
   return jsonResponse({ message, data: { updated, failed } });
 }
 
+/** Admin publish / unpublish (issue #99): same column and rules as the landlord toggle. */
+async function handleAdminPropertyPublication(c: Context<{ Bindings: Env }>) {
+  const db = requireD1(c.env);
+  const user = await requireAdmin(c);
+
+  if (!user) {
+    return errorResponse(403, 'Access denied. Admins only.');
+  }
+
+  const propertyId = Number.parseInt(c.req.param('id') ?? '', 10);
+  const status = publicationStatusFromBody(await readJsonObject(c.req.raw));
+
+  if (!Number.isFinite(propertyId) || propertyId <= 0 || !status) {
+    return errorResponse(400, "Property ID and status ('available' or 'hidden') are required");
+  }
+
+  const changes = await setPropertyPublication(db, { propertyId, status, landlordId: null });
+
+  if (changes === 0) {
+    return errorResponse(409, PUBLICATION_NOT_ALLOWED);
+  }
+
+  await insertAdminAuditLog(
+    db,
+    user.user_id,
+    'properties',
+    [propertyId],
+    status === 'available' ? 'listing_publish' : 'listing_unpublish'
+  );
+
+  return jsonResponse({
+    message: status === 'available' ? 'Property published' : 'Property unpublished',
+    data: { id: propertyId, status },
+  });
+}
+
 export function registerPropertyAdminRoutes(router: Hono<{ Bindings: Env }>) {
   router.get('/api/admin/properties', handleAdminProperties);
   router.get('/api/admin/properties/rooms', handleAdminPropertyRooms);
   router.post('/api/admin/properties', handleUpdateAdminProperty);
+  router.patch('/api/admin/properties/:id/publication', handleAdminPropertyPublication);
 }

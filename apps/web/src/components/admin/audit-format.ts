@@ -45,10 +45,12 @@ export function describeAuditEntry(entry: AdminAuditLogEntry): AuditDescription 
 
   if (entity === 'users') {
     const noun = plural(count, 'account');
-    if (action === 'active') return { summary: `Reactivated ${noun}`, status: 'active', label: 'Active' };
+    if (action === 'active')
+      return { summary: `Reactivated ${noun}`, status: 'active', label: 'Active' };
     if (action === 'suspended')
       return { summary: `Suspended ${noun}`, status: 'suspended', label: 'Suspended' };
-    if (action === 'banned') return { summary: `Banned ${noun}`, status: 'banned', label: 'Banned' };
+    if (action === 'banned')
+      return { summary: `Banned ${noun}`, status: 'banned', label: 'Banned' };
   }
 
   if (entity === 'properties') {
@@ -57,7 +59,12 @@ export function describeAuditEntry(entry: AdminAuditLogEntry): AuditDescription 
       return { summary: `Published ${noun}`, status: 'published', label: 'Published' };
     if (action === 'reject')
       return { summary: `Rejected ${noun}`, status: 'rejected', label: 'Rejected' };
-    if (action === 'flag') return { summary: `Flagged ${noun}`, status: 'flagged', label: 'Flagged' };
+    if (action === 'flag')
+      return { summary: `Flagged ${noun}`, status: 'flagged', label: 'Flagged' };
+    if (action === 'listing_publish')
+      return { summary: `Made ${noun} public`, status: 'available', label: 'Published' };
+    if (action === 'listing_unpublish')
+      return { summary: `Unpublished ${noun}`, status: 'hidden', label: 'Unpublished' };
   }
 
   if (entity === 'applications') {

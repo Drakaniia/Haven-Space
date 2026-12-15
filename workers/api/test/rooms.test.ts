@@ -19,7 +19,7 @@ function createDb(rows: PopularLocationRow[]): D1Database {
         bind: () => ({
           all: async () => ({ results: rows }),
         }),
-      } as unknown as D1PreparedStatement),
+      }) as unknown as D1PreparedStatement,
   } as unknown as D1Database;
 }
 
@@ -51,7 +51,7 @@ function createSequenceDb(responses: D1Response[], capturedBinds: unknown[][] = 
             all: async () => ({ results: response.all ?? [] }),
           };
         },
-      } as unknown as D1PreparedStatement),
+      }) as unknown as D1PreparedStatement,
   } as unknown as D1Database;
 }
 
@@ -64,14 +64,12 @@ function createSequenceEnv(responses: D1Response[], capturedBinds: unknown[][] =
 }
 
 describe('room routes', () => {
-  it('returns popular locations with the PHP response shape', async () => {
+  it('returns the fixed Bukidnon popular locations with the PHP response shape', async () => {
+    // The chips are a curated list now (d30281a), not a query, so DB rows are ignored.
     const response = await app.request(
-      'http://localhost/api/rooms/popular-locations?limit=6',
+      'http://localhost/api/rooms/popular-locations?limit=2',
       {},
-      createEnv([
-        { city: 'City of Manila', province: 'Metro Manila', property_count: 8 },
-        { city: 'Cebu City', province: 'Cebu', property_count: 4 },
-      ])
+      createEnv([{ city: 'City of Manila', province: 'Metro Manila', property_count: 8 }])
     );
 
     expect(response.status).toBe(200);
@@ -79,18 +77,18 @@ describe('room routes', () => {
       data: {
         locations: [
           {
-            name: 'Manila, Metro Manila',
-            search_value: 'Manila, Metro Manila',
-            property_count: 8,
+            name: 'Malaybalay City, Bukidnon',
+            search_value: 'Malaybalay City, Bukidnon',
+            property_count: 0,
             avg_price: 0,
             min_price: 0,
             max_price: 0,
             price_range: 'Various prices',
           },
           {
-            name: 'Cebu City, Cebu',
-            search_value: 'Cebu City, Cebu',
-            property_count: 4,
+            name: 'Valencia City, Bukidnon',
+            search_value: 'Valencia City, Bukidnon',
+            property_count: 0,
             avg_price: 0,
             min_price: 0,
             max_price: 0,
@@ -101,22 +99,16 @@ describe('room routes', () => {
     });
   });
 
-  it('caps popular location limit at 20', async () => {
-    const rows = Array.from({ length: 25 }, (_, index) => ({
-      city: `City ${index + 1}`,
-      province: 'Province',
-      property_count: 25 - index,
-    }));
-
+  it('returns every popular location when the limit exceeds the list', async () => {
     const response = await app.request(
       'http://localhost/api/rooms/popular-locations?limit=99',
       {},
-      createEnv(rows)
+      createEnv([])
     );
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body.data.locations).toHaveLength(20);
+    expect(body.data.locations).toHaveLength(5);
   });
 
   it('returns public room listings with the PHP response shape', async () => {
@@ -161,6 +153,7 @@ describe('room routes', () => {
         room_number: 'A2',
         room_type: 'Shared',
         capacity: 2,
+        occupied: 2,
         status: 'occupied',
         room_price: 4200,
         title: 'Shared room',
@@ -232,8 +225,8 @@ describe('room routes', () => {
                 room_name: 'Shared',
                 type: 'Shared',
                 capacity: 2,
-                occupied: 0,
-                free_slots: 2,
+                occupied: 2,
+                free_slots: 0,
                 status: 'occupied',
                 availability: 'Occupied',
                 description: 'Shared room',
