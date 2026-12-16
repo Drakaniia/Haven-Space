@@ -83,12 +83,17 @@ output dir `apps/web/dist/pages` (assembled by `scripts/build/build-pages.mjs`).
 - `staging` is the production clone used for verification. Branch features from `staging` and
   open PRs into `staging`.
 - After the change is verified on staging, open a `staging` → `main` PR to promote it to production.
-- Hotfixes that land on `main` directly must be merged back into `staging` right after.
+- `main` is branch-protected: changes land only through a PR, the `Typechecks & build` check
+  must pass on an up-to-date branch, and force pushes and deletion are blocked.
+- A hotfix PR merged straight into `main` must be merged back into `staging` right after.
 - Pushes to `staging` get a Cloudflare Pages branch preview at `https://staging.haven-space.pages.dev`.
 - Deploy the staging API Worker (`haven-space-api-staging`) with `pnpm cf:api:deploy:staging`.
-  It needs its own Postgres database and Hyperdrive config: replace the all-zero placeholder
-  `hyperdrive.id` under `env.staging` in `apps/api/wrangler.jsonc` before the first deploy, and
-  never point staging at the production database.
+  It uses the `haven-space-db-staging` Hyperdrive config, which points at the `staging` branch of
+  the PlanetScale `haven-space-db` database (a point-in-time clone of production `main`, so it
+  holds real user data). Never point staging at the production database. To refresh the clone,
+  recreate the PlanetScale branch with `pscale branch create haven-space-db staging --from main
+  --restore-point <UTC time ≥5 min ago>`, create a role with `pscale role create`, then run
+  `wrangler hyperdrive update aa511ae6497448518e44ad3fa73b3ae6 --connection-string=<new URL>`.
 
 ## Development Conventions
 
