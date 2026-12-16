@@ -9,10 +9,7 @@ import {
   UtilityBillError,
   cancelBill,
   findBillForLandlord,
-  getBillDetail,
   isUtilityCategory,
-  listBillsForBoarder,
-  listBillsForLandlord,
   listEligibleTenants,
   manilaToday,
   markRefunded,
@@ -22,6 +19,11 @@ import {
   type BillFieldsInput,
   type BillTenantInput,
 } from '../repositories';
+import {
+  getBillDetail,
+  listBillsForBoarder,
+  listBillsForLandlord,
+} from '../repositories/utility-bill-detail';
 import {
   changePublishedBill,
   type BillChangeInput,
