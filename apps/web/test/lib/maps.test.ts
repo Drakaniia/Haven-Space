@@ -73,10 +73,12 @@ test('every map route renders the shared embed, not a literal URL', () => {
   }
 });
 
-test('the shared embed is the single place the map URL is consumed', () => {
+test('the shared embed uses Mapbox GL JS with the default locale center', () => {
   const embed = readFileSync(join(SRC_DIR, 'features/rooms/components/MapEmbed.tsx'), 'utf8');
-  // A runtime position when the user shared one, otherwise the Malaybalay embed.
-  expect(embed).toContain('url ?? DEFAULT_MAP_URL');
+  expect(embed).toContain('mapbox-gl');
+  expect(embed).toContain('DEFAULT_MAP_CENTER');
+  expect(embed).not.toContain('<iframe');
+  expect(embed).not.toContain('openstreetmap.org');
 });
 
 test('no source file still hardcodes the old nationwide map search', () => {

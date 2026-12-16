@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useAuth } from '../../auth/auth-context';
-import { osmEmbedUrl } from '../maps';
 import {
   BOARDER_MESSAGES_PATH,
   BROWSE_LISTINGS_PATH,
@@ -16,6 +15,7 @@ import { buttonClasses } from '../../../shared/ui/Button';
 import { Card } from '../../../shared/ui/Card';
 import { Icon } from '../../../shared/ui/Icon';
 import { StatusBadge } from '../../../shared/ui/StatusBadge';
+import { MapEmbed } from './MapEmbed';
 import { MapLocationControl } from './MapLocationControl';
 import { SaveButton } from './SaveButton';
 import {
@@ -42,14 +42,12 @@ function ListingMap({
   longitude: number;
   title: string;
 }) {
-  // The bbox math lives in `lib/maps` so the listing marker and the user's position are framed
-  // identically (spec `map-use-location` R11).
   return (
-    <iframe
+    <MapEmbed
       title={`Map of ${title}`}
-      src={osmEmbedUrl(latitude, longitude)}
-      className="h-[320px] w-full rounded-xl border-0 bg-subtle sm:h-[420px]"
-      loading="lazy"
+      heightClass="h-[320px] sm:h-[420px]"
+      coordinates={{ latitude, longitude }}
+      zoom={15}
     />
   );
 }

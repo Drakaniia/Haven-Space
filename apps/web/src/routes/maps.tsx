@@ -4,7 +4,6 @@ import { LOCATION_SUBTITLE, MapEmbed, mapSubtitle } from '../features/rooms/comp
 import { MapLocationControl } from '../features/rooms/components/MapLocationControl';
 import { buttonClasses } from '../shared/ui/Button';
 import { PageHeader } from '../shared/ui/PageHeader';
-import { mapUrlForCoordinates } from '../features/rooms/maps';
 import { useMapLocation } from '../features/rooms/use-map-location';
 
 export const Route = createFileRoute('/maps')({
@@ -28,11 +27,11 @@ function MapsPage() {
           }
         />
 
-        <div className="overflow-hidden rounded-2xl border border-border bg-subtle shadow-card [&>iframe]:block [&>iframe]:rounded-none [&>iframe]:shadow-none">
+        <div className="overflow-hidden rounded-2xl border border-border bg-subtle shadow-card">
           <MapEmbed
             title="Haven Space map"
             heightClass="h-[60vh] sm:h-[70vh]"
-            url={pin ? mapUrlForCoordinates(pin.latitude, pin.longitude) : undefined}
+            coordinates={pin ?? undefined}
           />
         </div>
 

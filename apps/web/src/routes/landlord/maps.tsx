@@ -4,7 +4,6 @@ import { RoleShell } from '../../shared/layout/RoleShell';
 import { MapEmbed } from '../../features/rooms/components/MapEmbed';
 import { MapLocationControl } from '../../features/rooms/components/MapLocationControl';
 import { PageHeader } from '../../shared/ui/PageHeader';
-import { mapUrlForCoordinates } from '../../features/rooms/maps';
 import { LANDLORD_NAV } from '../../shared/navigation/nav';
 import { useMapLocation } from '../../features/rooms/use-map-location';
 
@@ -23,7 +22,7 @@ function LandlordMapsPage() {
         <MapEmbed
           title="Haven Space map"
           heightClass="h-[70vh] sm:h-[80vh]"
-          url={pin ? mapUrlForCoordinates(pin.latitude, pin.longitude) : undefined}
+          coordinates={pin ?? undefined}
         />
       </RoleShell>
     </Protected>

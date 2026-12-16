@@ -1,4 +1,3 @@
-import { mapUrlForCoordinates } from '../maps';
 import { useMapLocation } from '../use-map-location';
 import { Modal } from '../../../shared/ui/Modal';
 import { LOCATION_SUBTITLE, MapEmbed, mapSubtitle } from './MapEmbed';
@@ -73,7 +72,7 @@ function MapModalBody() {
         title="Haven Space map"
         // Taller from 640px up, where the panel has the width to justify it (spec D8).
         heightClass="h-[60vh] sm:h-[70vh]"
-        url={pin ? mapUrlForCoordinates(pin.latitude, pin.longitude) : undefined}
+        coordinates={pin ?? undefined}
       />
     </>
   );
