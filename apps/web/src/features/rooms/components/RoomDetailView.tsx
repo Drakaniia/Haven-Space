@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useAuth } from '../../auth/auth-context';
 import { osmEmbedUrl } from '../maps';
@@ -10,7 +10,7 @@ import {
   loginRedirectPath,
 } from '../../../shared/navigation/routes';
 import type { SimilarProperty } from '@haven-space/contracts/auth';
-import type { ListingDetail, RoomDetail } from '@haven-space/contracts/listings';
+import type { ListingDetail } from '@haven-space/contracts/listings';
 import { useMapLocation } from '../use-map-location';
 import { buttonClasses } from '../../../shared/ui/Button';
 import { Card } from '../../../shared/ui/Card';
@@ -19,48 +19,19 @@ import { StatusBadge } from '../../../shared/ui/StatusBadge';
 import { MapLocationControl } from './MapLocationControl';
 import { SaveButton } from './SaveButton';
 import {
-  amenityIcon,
   capitalize,
   cleanRoomType,
-  formatAmount,
   formatPrice,
   freeSlotsLabel,
   genderInfo,
   isRoomAvailable,
-  roomStatusLabel,
 } from './detail-helpers';
-
-const PLACEHOLDER_IMAGE = '/assets/images/placeholder-room.svg';
-
-/** Status-badge key for a room's tenant-facing label (Available / Limited / Full / Maintenance). */
-function roomTone(room: RoomDetail): string {
-  const { label } = roomStatusLabel(room);
-  if (label === 'Available') return 'available';
-  if (label === 'Limited') return 'pending';
-  if (label === 'Full') return 'rejected';
-  return 'maintenance';
-}
-
-function listingBadge(badge: string): { status: string; label: string; icon?: string } {
-  const key = badge.toLowerCase();
-  if (key === 'verified') return { status: 'verified', label: 'Verified property', icon: 'shieldCheck' };
-  if (key === 'new') return { status: 'submitted', label: 'New listing' };
-  if (key === 'promo') return { status: 'pending', label: 'Promo' };
-  return { status: key, label: badge };
-}
-
-function Stars({ rating }: { rating: number }) {
-  const clamped = Math.max(0, Math.min(5, Math.round(rating)));
-  return (
-    <span className="inline-flex items-center gap-0.5" aria-label={`${rating.toFixed(1)} out of 5 stars`}>
-      {[1, 2, 3, 4, 5].map(star => (
-        <span key={star} aria-hidden="true" className={star <= clamped ? 'text-ink' : 'text-border-strong'}>
-          ★
-        </span>
-      ))}
-    </span>
-  );
-}
+import { DetailSection, Fact, Gallery, listingBadge } from './RoomDetailParts';
+import { RoomDetailAmenitiesRules } from './RoomDetailAmenitiesRules';
+import { RoomDetailBookingCard } from './RoomDetailBookingCard';
+import { RoomDetailReviews } from './RoomDetailReviews';
+import { RoomDetailRooms } from './RoomDetailRooms';
+import { RoomDetailSimilar } from './RoomDetailSimilar';
 
 function ListingMap({
   latitude,
@@ -80,102 +51,6 @@ function ListingMap({
       className="h-[320px] w-full rounded-xl border-0 bg-subtle sm:h-[420px]"
       loading="lazy"
     />
-  );
-}
-
-/**
- * Photo gallery that is honest about what it has: no photos renders a quiet
- * "no photos yet" panel instead of a stock image; one photo renders alone; many
- * get arrows, a counter and a thumbnail strip.
- */
-function Gallery({ images, title }: { images: string[]; title: string }) {
-  const [current, setCurrent] = useState(0);
-  const count = images.length;
-
-  if (count === 0) {
-    return (
-      <div className="flex aspect-[16/9] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border-strong bg-subtle text-center sm:aspect-[21/9]">
-        <Icon name="photo" size={28} className="text-muted" />
-        <p className="text-sm font-medium text-gray-ink">No photos yet</p>
-        <p className="max-w-xs text-xs text-muted">
-          The landlord hasn&apos;t added photos of this property.
-        </p>
-      </div>
-    );
-  }
-
-  const index = Math.min(current, count - 1);
-  const go = (delta: number) => setCurrent(i => (i + delta + count) % count);
-
-  return (
-    <div>
-      <div
-        className="relative overflow-hidden rounded-2xl bg-subtle"
-        onKeyDown={e => {
-          if (count < 2) return;
-          if (e.key === 'ArrowLeft') go(-1);
-          if (e.key === 'ArrowRight') go(1);
-        }}
-      >
-        <img
-          src={images[index]}
-          alt={`${title} — photo ${index + 1} of ${count}`}
-          className="aspect-[4/3] w-full object-cover sm:aspect-[16/9] lg:aspect-[2/1]"
-          onError={e => {
-            e.currentTarget.src = PLACEHOLDER_IMAGE;
-          }}
-        />
-        {count > 1 ? (
-          <>
-            <button
-              type="button"
-              onClick={() => go(-1)}
-              aria-label="Previous photo"
-              className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface/95 text-ink shadow-card transition-[background-color,transform] duration-150 hover:bg-surface active:scale-[0.94]"
-            >
-              <Icon name="chevronLeft" size={22} />
-            </button>
-            <button
-              type="button"
-              onClick={() => go(1)}
-              aria-label="Next photo"
-              className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface/95 text-ink shadow-card transition-[background-color,transform] duration-150 hover:bg-surface active:scale-[0.94]"
-            >
-              <Icon name="chevronRight" size={22} />
-            </button>
-            <span className="tabular absolute bottom-3 right-3 rounded-md bg-ink/70 px-2 py-0.5 text-xs font-medium text-cream">
-              {index + 1} / {count}
-            </span>
-          </>
-        ) : null}
-      </div>
-
-      {count > 1 ? (
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Choose a photo">
-          {images.map((image, i) => (
-            <button
-              key={image + i}
-              type="button"
-              onClick={() => setCurrent(i)}
-              aria-label={`View photo ${i + 1}`}
-              aria-current={i === index ? 'true' : undefined}
-              className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition-[opacity,border-color] duration-150 sm:h-[72px] sm:w-24 ${
-                i === index ? 'border-primary opacity-100' : 'border-transparent opacity-70 hover:opacity-100'
-              }`}
-            >
-              <img
-                src={image}
-                alt=""
-                className="h-full w-full object-cover"
-                onError={e => {
-                  e.currentTarget.src = PLACEHOLDER_IMAGE;
-                }}
-              />
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -300,7 +175,14 @@ export function RoomDetailView({
             <div className="mb-3 flex flex-wrap gap-1.5">
               {listing.badges.map(badge => {
                 const meta = listingBadge(badge);
-                return <StatusBadge key={badge} status={meta.status} label={meta.label} icon={meta.icon} />;
+                return (
+                  <StatusBadge
+                    key={badge}
+                    status={meta.status}
+                    label={meta.label}
+                    icon={meta.icon}
+                  />
+                );
               })}
             </div>
           ) : null}
@@ -312,9 +194,11 @@ export function RoomDetailView({
             </span>
             {hasRating ? (
               <span className="tabular flex items-center gap-1.5">
-                <span aria-hidden="true" className="text-ink">★</span>
-                <span className="font-semibold text-ink">{listing.rating.toFixed(1)}</span>
-                ({listing.reviews} review{listing.reviews === 1 ? '' : 's'})
+                <span aria-hidden="true" className="text-ink">
+                  ★
+                </span>
+                <span className="font-semibold text-ink">{listing.rating.toFixed(1)}</span>(
+                {listing.reviews} review{listing.reviews === 1 ? '' : 's'})
               </span>
             ) : null}
             <span>{openLabel}</span>
@@ -334,9 +218,21 @@ export function RoomDetailView({
           {/* Quick facts */}
           <Card padding="p-0">
             <dl className="grid grid-cols-2 divide-border sm:grid-cols-4 sm:divide-x [&>div]:p-4 sm:[&>div]:p-5">
-              <Fact icon="users" label="Room types" value={capitalize(listing.roomTypes) || 'Ask the landlord'} />
-              <Fact icon="calendar" label="Availability" value={listing.availability || 'Contact for availability'} />
-              <Fact icon="clock" label="Minimum stay" value={listing.minStay || '1 month or longer'} />
+              <Fact
+                icon="users"
+                label="Room types"
+                value={capitalize(listing.roomTypes) || 'Ask the landlord'}
+              />
+              <Fact
+                icon="calendar"
+                label="Availability"
+                value={listing.availability || 'Contact for availability'}
+              />
+              <Fact
+                icon="clock"
+                label="Minimum stay"
+                value={listing.minStay || '1 month or longer'}
+              />
               <Fact icon={gender.icon} label="Who can stay" value={gender.label} />
             </dl>
           </Card>
@@ -354,160 +250,17 @@ export function RoomDetailView({
           </DetailSection>
 
           {/* Rooms */}
-          <DetailSection
-            title="Rooms"
-            id="rooms"
-            aside={
-              roomTypeFilters.length > 1 ? (
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter rooms by type">
-                  <FilterChip active={roomFilter === 'all'} onClick={() => setRoomFilter('all')}>
-                    All
-                  </FilterChip>
-                  {roomTypeFilters.map(type => (
-                    <FilterChip key={type} active={roomFilter === type} onClick={() => setRoomFilter(type)}>
-                      {type}
-                    </FilterChip>
-                  ))}
-                </div>
-              ) : null
-            }
-          >
-            {filteredRooms.length > 0 ? (
-              <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {filteredRooms.map(room => {
-                  const status = roomStatusLabel(room);
-                  const bookable = isRoomAvailable(room);
-                  const selected = bookable && room.id === activeRoomId;
-                  const roomImage = room.images[0];
-                  return (
-                    <li
-                      key={room.id}
-                      className={`flex flex-col overflow-hidden rounded-2xl border bg-surface shadow-card transition-[border-color,box-shadow] duration-200 ${
-                        selected ? 'border-primary ring-4 ring-primary/10' : 'border-border/80'
-                      }`}
-                    >
-                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-subtle">
-                        {roomImage ? (
-                          <img
-                            src={roomImage}
-                            alt=""
-                            className="h-full w-full object-cover"
-                            onError={e => {
-                              e.currentTarget.src = PLACEHOLDER_IMAGE;
-                            }}
-                          />
-                        ) : (
-                          <span className="flex h-full w-full items-center justify-center text-muted">
-                            <Icon name="photo" size={24} />
-                          </span>
-                        )}
-                        <span className="absolute left-3 top-3">
-                          <StatusBadge status={roomTone(room)} label={status.label} />
-                        </span>
-                      </div>
-                      <div className="flex flex-1 flex-col p-4">
-                        <div className="flex items-baseline justify-between gap-3">
-                          <h3 className="truncate font-semibold text-ink">
-                            {cleanRoomType(room)}
-                            {room.roomNumber ? (
-                              <span className="font-normal text-gray-ink"> · {room.roomNumber}</span>
-                            ) : null}
-                          </h3>
-                          <p className="tabular shrink-0 font-semibold text-ink">
-                            {formatPrice(room.price)}
-                            <span className="text-xs font-normal text-gray-ink"> / mo</span>
-                          </p>
-                        </div>
-                        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-gray-ink">
-                          <span>
-                            {room.capacity} {room.capacity === 1 ? 'person' : 'people'}
-                          </span>
-                          <span>{freeSlotsLabel(room)}</span>
-                          {room.size ? <span>{room.size} sqm</span> : null}
-                          {room.furnishing && room.furnishing !== 'Not specified' ? (
-                            <span>{room.furnishing}</span>
-                          ) : null}
-                        </p>
-                        {room.deposit > 0 ? (
-                          <p className="mt-1 text-sm text-gray-ink">
-                            Deposit <span className="tabular font-medium text-ink">{formatPrice(room.deposit)}</span>
-                          </p>
-                        ) : null}
-                        {room.description ? (
-                          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-gray-ink">
-                            {room.description}
-                          </p>
-                        ) : null}
-                        <div className="mt-auto pt-4">
-                          {bookable ? (
-                            <button
-                              type="button"
-                              aria-pressed={selected}
-                              onClick={() => setSelectedRoomId(room.id)}
-                              className={buttonClasses({
-                                variant: selected ? 'primary' : 'outline',
-                                size: 'sm',
-                                className: 'w-full',
-                              })}
-                            >
-                              {selected ? (
-                                <>
-                                  <Icon name="check" size={14} />
-                                  Selected
-                                </>
-                              ) : (
-                                'Choose this room'
-                              )}
-                            </button>
-                          ) : (
-                            <p className="text-sm text-muted">Not taking boarders right now</p>
-                          )}
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="rounded-2xl border border-dashed border-border-strong p-6 text-center text-sm text-gray-ink">
-                {listing.rooms.length === 0
-                  ? 'The landlord hasn’t listed individual rooms yet.'
-                  : 'No rooms of this type. Try another filter.'}
-              </p>
-            )}
-          </DetailSection>
+          <RoomDetailRooms
+            listing={listing}
+            roomTypeFilters={roomTypeFilters}
+            roomFilter={roomFilter}
+            setRoomFilter={setRoomFilter}
+            filteredRooms={filteredRooms}
+            activeRoomId={activeRoomId}
+            setSelectedRoomId={setSelectedRoomId}
+          />
 
-          <DetailSection title="Amenities">
-            {listing.amenities.length > 0 ? (
-              <ul className="grid grid-cols-1 gap-x-6 gap-y-3 min-[420px]:grid-cols-2 lg:grid-cols-3">
-                {listing.amenities.map(amenity => (
-                  <li key={amenity} className="flex items-center gap-3 text-sm text-ink">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-mint text-primary">
-                      <Icon name={amenityIcon(amenity)} size={18} />
-                    </span>
-                    <span className="min-w-0">{amenity}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-gray-ink">No amenities listed for this property.</p>
-            )}
-          </DetailSection>
-
-          <DetailSection title="House rules">
-            {rules.length > 0 ? (
-              <ul className="divide-y divide-border rounded-2xl border border-border/80 bg-surface">
-                {rules.map((rule, index) => (
-                  <li key={rule + index} className="flex gap-3 px-4 py-3.5">
-                    <Icon name="check" size={18} className="mt-0.5 shrink-0 text-primary" />
-                    <p className="text-sm leading-relaxed text-gray-ink">{rule}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-gray-ink">No house rules listed. Ask the landlord before you move in.</p>
-            )}
-          </DetailSection>
+          <RoomDetailAmenitiesRules listing={listing} rules={rules} />
 
           <DetailSection title="Location">
             <p className="mb-4 flex items-start gap-1.5 text-sm text-gray-ink">
@@ -543,7 +296,9 @@ export function RoomDetailView({
                   <p className="tabular mt-0.5 text-sm text-gray-ink">
                     {listing.landlord?.properties ?? 0} propert
                     {(listing.landlord?.properties ?? 0) === 1 ? 'y' : 'ies'} on Haven Space
-                    {listing.landlord?.rating ? ` · ${listing.landlord.rating.toFixed(1)} rating` : ''}
+                    {listing.landlord?.rating
+                      ? ` · ${listing.landlord.rating.toFixed(1)} rating`
+                      : ''}
                   </p>
                 </div>
                 <Link
@@ -558,188 +313,28 @@ export function RoomDetailView({
             </Card>
           </DetailSection>
 
-          <DetailSection title="Reviews">
-            {hasRating ? (
-              <div className="flex flex-wrap items-center gap-5">
-                <p className="tabular font-display text-5xl font-medium leading-none tracking-[-0.03em] text-ink">
-                  {listing.rating.toFixed(1)}
-                </p>
-                <div>
-                  <Stars rating={listing.rating} />
-                  <p className="mt-1 text-sm text-gray-ink">
-                    Based on {listing.reviews} review{listing.reviews === 1 ? '' : 's'}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <p className="text-gray-ink">No reviews yet. Boarders can review a place after their stay.</p>
-            )}
-          </DetailSection>
+          <RoomDetailReviews listing={listing} hasRating={hasRating} />
         </div>
 
         {/* Right column: the booking card (desktop). Phones get the action bar below. */}
-        <aside className="hidden lg:block" aria-label="Book this place">
-          <div className="sticky top-24">
-            <Card padding="p-6">
-              <p className="text-sm text-gray-ink">{activeRoom ? cleanRoomType(activeRoom) + ' room' : 'Rent from'}</p>
-              <p className="mt-1 flex items-baseline gap-1.5">
-                <span className="tabular font-display text-[2.25rem] font-medium leading-none tracking-[-0.025em] text-clay">
-                  {formatPrice(headlinePrice)}
-                </span>
-                <span className="text-gray-ink">/ month</span>
-              </p>
-              <div className="mt-3">
-                <StatusBadge status={canApply ? 'available' : 'full'} label={openLabel} />
-              </div>
-
-              <dl className="mt-5 space-y-2.5 border-t border-border pt-5 text-sm">
-                <SummaryRow label="Move in" value={listing.availability || 'Now'} />
-                <SummaryRow
-                  label="Deposit"
-                  value={activeRoom && activeRoom.deposit > 0 ? formatPrice(activeRoom.deposit) : formatAmount(listing.deposit)}
-                />
-                <SummaryRow label="Advance" value={listing.advance || '1 month'} />
-              </dl>
-
-              {availableRooms.length > 1 ? (
-                <div className="mt-5 border-t border-border pt-5">
-                  <p id="booking-room-label" className="text-sm font-semibold text-ink">
-                    Choose a room
-                  </p>
-                  <div className="mt-2.5 space-y-2" role="radiogroup" aria-labelledby="booking-room-label">
-                    {availableRooms.map(room => {
-                      const selected = room.id === activeRoomId;
-                      return (
-                        <button
-                          key={room.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          onClick={() => setSelectedRoomId(room.id)}
-                          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-[border-color,background-color] duration-150 ${
-                            selected ? 'border-primary bg-mint/50' : 'border-border hover:border-border-strong'
-                          }`}
-                        >
-                          <span className="flex min-w-0 items-center gap-2.5">
-                            <span
-                              aria-hidden="true"
-                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
-                                selected ? 'border-primary' : 'border-border-strong'
-                              }`}
-                            >
-                              {selected ? <span className="h-2 w-2 rounded-full bg-primary" /> : null}
-                            </span>
-                            <span className="min-w-0">
-                              <span className="block truncate text-sm font-medium text-ink">
-                                {cleanRoomType(room)}
-                                {room.roomNumber ? ` · ${room.roomNumber}` : ''}
-                              </span>
-                              <span className="block text-xs text-gray-ink">{freeSlotsLabel(room)}</span>
-                            </span>
-                          </span>
-                          <span className="tabular shrink-0 text-sm font-semibold text-ink">
-                            {formatPrice(room.price)}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="mt-6 flex flex-col gap-2.5">
-                {canApply ? (
-                  <Link
-                    to={applyHref}
-                    search={roomSearch}
-                    className={buttonClasses({ size: 'lg', className: 'w-full' })}
-                  >
-                    {applyLabel}
-                  </Link>
-                ) : (
-                  <p className="rounded-xl bg-subtle px-4 py-3 text-center text-sm text-gray-ink">
-                    No rooms are open right now. You can still request a tour or message the landlord.
-                  </p>
-                )}
-                <Link
-                  to={secondaryHref}
-                  search={roomSearch}
-                  className={buttonClasses({ variant: 'outline', size: 'lg', className: 'w-full' })}
-                >
-                  <Icon name="calendarDays" size={18} />
-                  Request a tour
-                </Link>
-              </div>
-              <p className="mt-4 text-center text-xs leading-relaxed text-gray-ink">
-                Payment details are shared after the landlord accepts your application.
-              </p>
-            </Card>
-          </div>
-        </aside>
+        <RoomDetailBookingCard
+          listing={listing}
+          activeRoom={activeRoom}
+          activeRoomId={activeRoomId}
+          setSelectedRoomId={setSelectedRoomId}
+          availableRooms={availableRooms}
+          headlinePrice={headlinePrice}
+          canApply={canApply}
+          openLabel={openLabel}
+          applyHref={applyHref}
+          applyLabel={applyLabel}
+          secondaryHref={secondaryHref}
+          roomSearch={roomSearch}
+        />
       </div>
 
       {/* Similar properties */}
-      {similar.length > 0 ? (
-        <section className="mt-16 border-t border-border pt-10" aria-labelledby="similar-heading">
-          <h2 id="similar-heading" className="display-md text-ink">
-            Similar places nearby
-          </h2>
-          <ul className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {similar.map(property => (
-              <li
-                key={property.id}
-                className="press-card group relative overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-card"
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-subtle">
-                  <img
-                    src={property.coverImage || PLACEHOLDER_IMAGE}
-                    alt=""
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.03]"
-                    onError={e => {
-                      e.currentTarget.src = PLACEHOLDER_IMAGE;
-                    }}
-                  />
-                </div>
-                <div className="p-4">
-                  <h3 className="font-display text-lg font-medium leading-snug text-ink">
-                    <Link
-                      to="/rooms/$id"
-                      params={{ id: String(property.id) }}
-                      className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-primary"
-                    >
-                      {property.title}
-                    </Link>
-                  </h3>
-                  <p className="mt-1 flex items-center gap-1 text-sm text-gray-ink">
-                    <Icon name="location" size={14} className="shrink-0 text-primary" />
-                    <span className="truncate">
-                      {property.city || property.address || 'Location on request'}
-                    </span>
-                  </p>
-                  <div className="mt-3 flex items-center justify-between text-sm">
-                    <span className="tabular text-gray-ink">
-                      {property.rating > 0 ? (
-                        <>
-                          <span aria-hidden="true" className="text-ink">★</span>{' '}
-                          <span className="font-semibold text-ink">{property.rating.toFixed(1)}</span>
-                          {property.reviewCount > 0 ? ` (${property.reviewCount})` : ''}
-                        </>
-                      ) : (
-                        'No reviews yet'
-                      )}
-                    </span>
-                    <span className="tabular font-semibold text-ink">
-                      {formatPrice(property.price)}
-                      <span className="font-normal text-gray-ink"> / mo</span>
-                    </span>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <RoomDetailSimilar similar={similar} />
 
       {/* Phones and tablets: the booking summary as a pinned action bar. `sticky` rather than
           `fixed`, so it settles at the end of the page instead of covering the footer. */}
@@ -754,7 +349,9 @@ export function RoomDetailView({
             </p>
             <p className="mt-1 truncate text-xs text-gray-ink">
               {activeRoom
-                ? `${cleanRoomType(activeRoom)}${activeRoom.roomNumber ? ` · ${activeRoom.roomNumber}` : ''} · ${freeSlotsLabel(activeRoom)}`
+                ? `${cleanRoomType(activeRoom)}${
+                    activeRoom.roomNumber ? ` · ${activeRoom.roomNumber}` : ''
+                  } · ${freeSlotsLabel(activeRoom)}`
                 : openLabel}
             </p>
           </div>
@@ -775,75 +372,5 @@ export function RoomDetailView({
         </div>
       </div>
     </div>
-  );
-}
-
-function DetailSection({
-  title,
-  id,
-  aside,
-  children,
-}: {
-  title: string;
-  id?: string;
-  aside?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section id={id} aria-label={title} className="scroll-mt-24">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-[1.5rem] font-medium leading-tight tracking-[-0.015em] text-ink">
-          {title}
-        </h2>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Fact({ icon, label, value }: { icon: string; label: string; value: string }) {
-  return (
-    <div className="min-w-0 border-border [&:nth-child(n+3)]:border-t sm:[&:nth-child(n+3)]:border-t-0">
-      <dt className="flex items-center gap-1.5 text-xs text-gray-ink">
-        <Icon name={icon} size={14} className="shrink-0 text-primary" />
-        {label}
-      </dt>
-      <dd className="mt-1 text-sm font-semibold text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function SummaryRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4">
-      <dt className="text-gray-ink">{label}</dt>
-      <dd className="text-right font-medium text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function FilterChip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-[background-color,border-color,color] duration-150 ${
-        active
-          ? 'border-primary/40 bg-mint text-primary-dark'
-          : 'border-border bg-surface text-gray-ink hover:border-border-strong hover:text-ink'
-      }`}
-    >
-      {children}
-    </button>
   );
 }
