@@ -1,3 +1,7 @@
+import { and, count, eq, gte, isNull, sql } from 'drizzle-orm';
+
+import { messageThreads, threadMessages, type Database } from '../../../db';
+
 /**
  * Data access for landlord ↔ boarder messaging (spec `messages-feature-review`).
  *
@@ -23,38 +27,38 @@ export interface MessageThreadRow {
   kind: 'landlord' | 'roommate';
 }
 
-function sideColumn(side: MessageSide, column: string): string {
-  return `${side}_${column}`;
-}
-
 /** The pair's thread, regardless of either side's soft-delete flag (R1/R11). */
 export async function findMessageThreadByPair(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   boarderId: number
 ): Promise<MessageThreadRow | null> {
-  const row = await db
-    .prepare('SELECT * FROM message_threads WHERE landlord_id = ? AND boarder_id = ?')
-    .bind(landlordId, boarderId)
-    .first<MessageThreadRow>();
+  const [row] = await db
+    .select()
+    .from(messageThreads)
+    .where(
+      and(eq(messageThreads.landlord_id, landlordId), eq(messageThreads.boarder_id, boarderId))
+    )
+    .limit(1);
 
-  return row ?? null;
+  return (row as MessageThreadRow | undefined) ?? null;
 }
 
 export async function findMessageThreadById(
-  db: D1Database,
+  db: Database,
   threadId: number
 ): Promise<MessageThreadRow | null> {
-  const row = await db
-    .prepare('SELECT * FROM message_threads WHERE id = ?')
-    .bind(threadId)
-    .first<MessageThreadRow>();
+  const [row] = await db
+    .select()
+    .from(messageThreads)
+    .where(eq(messageThreads.id, threadId))
+    .limit(1);
 
-  return row ?? null;
+  return (row as MessageThreadRow | undefined) ?? null;
 }
 
 export async function insertMessageThread(
-  db: D1Database,
+  db: Database,
   input: {
     landlordId: number;
     boarderId: number;
@@ -63,56 +67,46 @@ export async function insertMessageThread(
     kind?: 'landlord' | 'roommate';
   }
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO message_threads (landlord_id, boarder_id, property_id, created_by, kind)
-        VALUES (?, ?, ?, ?, ?)
-      `
-    )
-    .bind(
-      input.landlordId,
-      input.boarderId,
-      input.propertyId,
-      input.createdBy,
-      input.kind ?? 'landlord'
-    )
-    .run();
+  const [created] = await db
+    .insert(messageThreads)
+    .values({
+      landlord_id: input.landlordId,
+      boarder_id: input.boarderId,
+      property_id: input.propertyId,
+      created_by: input.createdBy,
+      kind: input.kind ?? 'landlord',
+    })
+    .returning({ id: messageThreads.id });
 
-  return Number(result.meta.last_row_id);
+  return Number(created?.id ?? 0);
 }
 
 /** Boarder-initiated threads in the last 24h — the D13 inquiry cap. */
-export async function countRecentBoarderThreads(
-  db: D1Database,
-  boarderId: number
-): Promise<number> {
-  const row = await db
-    .prepare(
-      `
-        SELECT COUNT(*) AS total
-        FROM message_threads
-        WHERE boarder_id = ? AND created_at >= datetime('now', '-1 day')
-      `
-    )
-    .bind(boarderId)
-    .first<{ total: number }>();
+export async function countRecentBoarderThreads(db: Database, boarderId: number): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(messageThreads)
+    .where(
+      and(
+        eq(messageThreads.boarder_id, boarderId),
+        gte(messageThreads.created_at, sql`NOW() - INTERVAL '1 day'`)
+      )
+    );
 
   return Number(row?.total ?? 0);
 }
 
 /** Messages sent in a thread during the last minute — the D23 in-thread rate cap. */
-export async function countRecentThreadMessages(db: D1Database, threadId: number): Promise<number> {
-  const row = await db
-    .prepare(
-      `
-        SELECT COUNT(*) AS total
-        FROM thread_messages
-        WHERE thread_id = ? AND created_at >= datetime('now', '-1 minute')
-      `
-    )
-    .bind(threadId)
-    .first<{ total: number }>();
+export async function countRecentThreadMessages(db: Database, threadId: number): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(threadMessages)
+    .where(
+      and(
+        eq(threadMessages.thread_id, threadId),
+        gte(threadMessages.created_at, sql`NOW() - INTERVAL '1 minute'`)
+      )
+    );
 
   return Number(row?.total ?? 0);
 }
@@ -122,20 +116,17 @@ export async function countRecentThreadMessages(db: D1Database, threadId: number
  * (D21) — a later inquiry about another listing must not rewrite it.
  */
 export async function setThreadOriginProperty(
-  db: D1Database,
+  db: Database,
   threadId: number,
   propertyId: number
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE message_threads
-        SET property_id = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ? AND property_id IS NULL
-      `
-    )
-    .bind(propertyId, threadId)
-    .run();
+    .update(messageThreads)
+    .set({
+      property_id: propertyId,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(and(eq(messageThreads.id, threadId), isNull(messageThreads.property_id)));
 }
 
 /**
@@ -143,54 +134,55 @@ export async function setThreadOriginProperty(
  * revives the recipient's side if they had deleted the conversation (R10/R11).
  */
 export async function touchThreadAfterSend(
-  db: D1Database,
+  db: Database,
   input: { threadId: number; recipientSide: MessageSide }
 ): Promise<void> {
+  const deletedPatch =
+    input.recipientSide === 'landlord'
+      ? { landlord_deleted_at: null }
+      : { boarder_deleted_at: null };
+
   await db
-    .prepare(
-      `
-        UPDATE message_threads
-        SET last_message_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP,
-            ${sideColumn(input.recipientSide, 'deleted_at')} = NULL
-        WHERE id = ?
-      `
-    )
-    .bind(input.threadId)
-    .run();
+    .update(messageThreads)
+    .set({
+      last_message_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+      ...deletedPatch,
+    })
+    .where(eq(messageThreads.id, input.threadId));
 }
 
 export async function softDeleteThreadForSide(
-  db: D1Database,
+  db: Database,
   input: { threadId: number; side: MessageSide }
 ): Promise<void> {
+  const deletedPatch =
+    input.side === 'landlord'
+      ? { landlord_deleted_at: sql`CURRENT_TIMESTAMP` }
+      : { boarder_deleted_at: sql`CURRENT_TIMESTAMP` };
+
   await db
-    .prepare(
-      `
-        UPDATE message_threads
-        SET ${sideColumn(input.side, 'deleted_at')} = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(input.threadId)
-    .run();
+    .update(messageThreads)
+    .set({
+      ...deletedPatch,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(messageThreads.id, input.threadId));
 }
 
 /** Re-opening a deleted conversation (a deep link or a new message) restores it. */
 export async function restoreThreadForSide(
-  db: D1Database,
+  db: Database,
   input: { threadId: number; side: MessageSide }
 ): Promise<void> {
+  const deletedPatch =
+    input.side === 'landlord' ? { landlord_deleted_at: null } : { boarder_deleted_at: null };
+
   await db
-    .prepare(
-      `
-        UPDATE message_threads
-        SET ${sideColumn(input.side, 'deleted_at')} = NULL,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(input.threadId)
-    .run();
+    .update(messageThreads)
+    .set({
+      ...deletedPatch,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(messageThreads.id, input.threadId));
 }

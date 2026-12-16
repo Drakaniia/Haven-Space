@@ -1,51 +1,35 @@
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
+import { and, asc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
+
+import { announcementProperties, announcements, properties, type Database } from '../../../db';
+import { toDateOnly } from '../../payments/repositories/helpers';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 import { manilaMidnight } from './helpers';
 import { LINKS } from './types';
-import { toDateOnly } from '../../payments/repositories/helpers';
-import { manageableAnnouncementClause, listAnnouncementTargets } from '../../announcements/repositories/announcements';
-import { manilaDateOf, toIsoTimestamp } from './helpers';
 import type { CalendarQuery } from './types';
 import type { CalendarEvent } from '@haven-space/contracts/calendar';
 
-interface AnnouncementCalendarRow {
-  id: number;
-  title: string;
-  publish_date: string;
-}
-
-/**
- * True when this landlord owns the property or holds a `property_access` grant on
- * it — the same predicate the ledger and the property queries use.
- *
- * The charge and application queries enforce this in their own `WHERE`; the
- * announcements query needs it up front, because an announcement with no target
- * rows applies to all of the landlord's properties and would otherwise survive a
- * filter for a property they cannot see.
- */
 async function canAccessProperty(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   propertyId: number
 ): Promise<boolean> {
-  const row = await db
-    .prepare(
-      `
-        SELECT pr.id
-        FROM properties pr
-        WHERE pr.id = ?
-          AND pr.deleted_at IS NULL
-          AND ${accessiblePropertyClause('pr')}
-        LIMIT 1
-      `
+  const [row] = await db
+    .select({ id: properties.id })
+    .from(properties)
+    .where(
+      and(
+        eq(properties.id, propertyId),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(propertyId, landlordId, landlordId)
-    .first<{ id: number }>();
+    .limit(1);
 
   return Boolean(row);
 }
 
 export async function listAnnouncementEvents(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   query: CalendarQuery,
   today: string
@@ -54,31 +38,77 @@ export async function listAnnouncementEvents(
     return [];
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT ann.id, ann.title, ann.publish_date
-        FROM announcements ann
-        WHERE ann.deleted_at IS NULL
-          AND ann.publish_date >= ?
-          AND ann.publish_date < ?
-          AND ${manageableAnnouncementClause('ann')}
-        ORDER BY ann.publish_date ASC, ann.id ASC
-      `
+  const manageable = sql`(
+    ${announcements.landlord_id} = ${landlordId}
+    OR EXISTS (
+      SELECT 1
+      FROM announcement_properties ap
+      JOIN properties p ON ap.property_id = p.id
+      WHERE ap.announcement_id = ${announcements.id}
+        AND p.deleted_at IS NULL
+        AND ${accessiblePropertyCondition(landlordId, 'p')}
     )
-    .bind(query.from, query.to, landlordId, landlordId, landlordId, landlordId, landlordId)
-    .all<AnnouncementCalendarRow>();
+    OR (
+      NOT EXISTS (
+        SELECT 1
+        FROM announcement_properties ap_any
+        WHERE ap_any.announcement_id = ${announcements.id}
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM properties p_global
+        WHERE p_global.landlord_id = ${announcements.landlord_id}
+          AND p_global.deleted_at IS NULL
+          AND ${accessiblePropertyCondition(landlordId, 'p_global')}
+      )
+    )
+  )`;
 
-  const rows = result.results ?? [];
+  const rows = await db
+    .select({
+      id: announcements.id,
+      title: announcements.title,
+      publish_date: announcements.publish_date,
+    })
+    .from(announcements)
+    .where(
+      and(
+        isNull(announcements.deleted_at),
+        gte(announcements.publish_date, query.from),
+        lt(announcements.publish_date, query.to),
+        manageable
+      )
+    )
+    .orderBy(asc(announcements.publish_date), asc(announcements.id));
 
   if (rows.length === 0) {
     return [];
   }
 
-  const targets = await listAnnouncementTargets(
-    db,
-    rows.map(row => Number(row.id))
-  );
+  const announcementIds = rows.map(row => Number(row.id));
+  const targetRows = await db
+    .select({
+      announcement_id: announcementProperties.announcement_id,
+      id: properties.id,
+      title: properties.title,
+    })
+    .from(announcementProperties)
+    .innerJoin(properties, eq(announcementProperties.property_id, properties.id))
+    .where(
+      and(
+        inArray(announcementProperties.announcement_id, announcementIds),
+        isNull(properties.deleted_at)
+      )
+    )
+    .orderBy(asc(properties.title), asc(properties.id));
+
+  const targets = new Map<number, Array<{ id: number; title: string }>>();
+  for (const row of targetRows) {
+    const annId = Number(row.announcement_id);
+    const list = targets.get(annId) ?? [];
+    list.push({ id: Number(row.id), title: row.title });
+    targets.set(annId, list);
+  }
 
   const events: CalendarEvent[] = [];
 
@@ -87,7 +117,7 @@ export async function listAnnouncementEvents(
     const rowTargets = targets.get(Number(row.id)) ?? [];
 
     // A property filter keeps announcements aimed at that property, plus the
-    // "all my properties" ones that has no target rows at all.
+    // "all my properties" ones that have no target rows at all.
     if (query.propertyId && rowTargets.length > 0) {
       const matches = rowTargets.some(target => Number(target.id) === query.propertyId);
 

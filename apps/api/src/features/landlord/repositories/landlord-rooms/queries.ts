@@ -1,112 +1,101 @@
-import { accessiblePropertyClause } from '../../../property-access/repositories';
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+
+import { properties, roomPhotos, rooms, type Database } from '../../../../db';
+import { accessiblePropertyCondition } from '../../../property-access/repositories';
 import type {
   LandlordRoomIdentityRow,
   LandlordRoomPhotoRow,
-  LandlordRoomPhotoStatsRow,
   LandlordRoomPropertyRow,
   LandlordRoomRow,
 } from './types';
 
-function placeholders(length: number): string {
-  return Array.from({ length }, () => '?').join(', ');
-}
-
 export async function findLandlordRoomProperty(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   landlordId: number
 ): Promise<LandlordRoomPropertyRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id, title, status
-        FROM properties
-        WHERE id = ?
-          AND deleted_at IS NULL
-          AND ${accessiblePropertyClause()}
-        LIMIT 1
-      `
+  const [row] = await db
+    .select({
+      id: properties.id,
+      title: properties.title,
+      status: properties.status,
+    })
+    .from(properties)
+    .where(
+      and(
+        eq(properties.id, propertyId),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(propertyId, landlordId, landlordId)
-    .first<LandlordRoomPropertyRow>();
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function listLandlordManagedRooms(
-  db: D1Database,
+  db: Database,
   propertyId: number,
-  landlordId: number
+  _landlordId: number
 ): Promise<LandlordRoomRow[]> {
   // Rooms are property-scoped: every landlord with access to the property sees
   // and manages all of its rooms (rooms.landlord_id is only the creator).
-  const result = await db
-    .prepare(
-      `
-        SELECT r.*
-        FROM rooms r
-        WHERE r.property_id = ?
-          AND r.deleted_at IS NULL
-        ORDER BY r.room_number ASC, r.id ASC
-      `
-    )
-    .bind(propertyId)
-    .all<LandlordRoomRow>();
+  const rows = await db
+    .select()
+    .from(rooms)
+    .where(and(eq(rooms.property_id, propertyId), isNull(rooms.deleted_at)))
+    .orderBy(asc(rooms.room_number), asc(rooms.id));
 
-  return result.results ?? [];
+  return rows;
 }
 
 export async function getLandlordManagedRoom(
-  db: D1Database,
+  db: Database,
   roomId: number,
   propertyId: number,
-  landlordId: number
+  _landlordId: number
 ): Promise<LandlordRoomRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT r.*
-        FROM rooms r
-        WHERE r.id = ?
-          AND r.property_id = ?
-          AND r.deleted_at IS NULL
-        LIMIT 1
-      `
-    )
-    .bind(roomId, propertyId)
-    .first<LandlordRoomRow>();
+  const [row] = await db
+    .select()
+    .from(rooms)
+    .where(and(eq(rooms.id, roomId), eq(rooms.property_id, propertyId), isNull(rooms.deleted_at)))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function getLandlordManagedRoomById(
-  db: D1Database,
+  db: Database,
   roomId: number
 ): Promise<LandlordRoomRow | null> {
-  return await db
-    .prepare('SELECT r.* FROM rooms r WHERE r.id = ? LIMIT 1')
-    .bind(roomId)
-    .first<LandlordRoomRow>();
+  const [row] = await db.select().from(rooms).where(eq(rooms.id, roomId)).limit(1);
+
+  return row ?? null;
 }
 
 export async function listLandlordRoomPhotos(
-  db: D1Database,
+  db: Database,
   roomIds: number[]
 ): Promise<Map<number, LandlordRoomPhotoRow[]>> {
   if (roomIds.length === 0) {
     return new Map();
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT id, room_id, photo_url, is_cover, display_order
-        FROM room_photos
-        WHERE room_id IN (${placeholders(roomIds.length)})
-        ORDER BY room_id ASC, is_cover DESC, display_order ASC
-      `
-    )
-    .bind(...roomIds)
-    .all<LandlordRoomPhotoRow>();
+  const rows = await db
+    .select({
+      id: roomPhotos.id,
+      room_id: roomPhotos.room_id,
+      photo_url: roomPhotos.photo_url,
+      is_cover: roomPhotos.is_cover,
+      display_order: roomPhotos.display_order,
+    })
+    .from(roomPhotos)
+    .where(inArray(roomPhotos.room_id, roomIds))
+    .orderBy(asc(roomPhotos.room_id), desc(roomPhotos.is_cover), asc(roomPhotos.display_order));
+
   const groups = new Map<number, LandlordRoomPhotoRow[]>();
 
-  for (const row of result.results ?? []) {
+  for (const row of rows) {
     const roomId = Number(row.room_id);
     groups.set(roomId, [...(groups.get(roomId) ?? []), row]);
   }
@@ -115,19 +104,16 @@ export async function listLandlordRoomPhotos(
 }
 
 export async function getLandlordRoomPhotoStats(
-  db: D1Database,
+  db: Database,
   roomId: number
 ): Promise<{ photoCount: number; maxOrder: number }> {
-  const row = await db
-    .prepare(
-      `
-        SELECT COUNT(*) as photo_count, COALESCE(MAX(display_order), -1) as max_order
-        FROM room_photos
-        WHERE room_id = ?
-      `
-    )
-    .bind(roomId)
-    .first<LandlordRoomPhotoStatsRow>();
+  const [row] = await db
+    .select({
+      photo_count: sql<number>`COUNT(*)::int`,
+      max_order: sql<number>`COALESCE(MAX(${roomPhotos.display_order}), -1)::int`,
+    })
+    .from(roomPhotos)
+    .where(eq(roomPhotos.room_id, roomId));
 
   return {
     photoCount: Number(row?.photo_count ?? 0),
@@ -136,100 +122,88 @@ export async function getLandlordRoomPhotoStats(
 }
 
 export async function findLandlordRoomPhoto(
-  db: D1Database,
+  db: Database,
   roomId: number,
   photoId: number
 ): Promise<LandlordRoomPhotoRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id, room_id, photo_url, is_cover, display_order
-        FROM room_photos
-        WHERE id = ?
-          AND room_id = ?
-        LIMIT 1
-      `
-    )
-    .bind(photoId, roomId)
-    .first<LandlordRoomPhotoRow>();
+  const [row] = await db
+    .select({
+      id: roomPhotos.id,
+      room_id: roomPhotos.room_id,
+      photo_url: roomPhotos.photo_url,
+      is_cover: roomPhotos.is_cover,
+      display_order: roomPhotos.display_order,
+    })
+    .from(roomPhotos)
+    .where(and(eq(roomPhotos.id, photoId), eq(roomPhotos.room_id, roomId)))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function findNextLandlordRoomPhoto(
-  db: D1Database,
+  db: Database,
   roomId: number
 ): Promise<{ id: number } | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id
-        FROM room_photos
-        WHERE room_id = ?
-        ORDER BY display_order ASC, id ASC
-        LIMIT 1
-      `
-    )
-    .bind(roomId)
-    .first<{ id: number }>();
+  const [row] = await db
+    .select({ id: roomPhotos.id })
+    .from(roomPhotos)
+    .where(eq(roomPhotos.room_id, roomId))
+    .orderBy(asc(roomPhotos.display_order), asc(roomPhotos.id))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function findDuplicateLandlordRoomNumber(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   roomNumber: string,
   excludedRoomId?: number
 ): Promise<{ id: number } | null> {
+  const conditions = [
+    eq(rooms.property_id, propertyId),
+    eq(rooms.room_number, roomNumber),
+    isNull(rooms.deleted_at),
+  ];
+
   if (excludedRoomId) {
-    return await db
-      .prepare(
-        `
-          SELECT id
-          FROM rooms
-          WHERE property_id = ?
-            AND room_number = ?
-            AND id != ?
-            AND deleted_at IS NULL
-          LIMIT 1
-        `
-      )
-      .bind(propertyId, roomNumber, excludedRoomId)
-      .first<{ id: number }>();
+    conditions.push(ne(rooms.id, excludedRoomId));
   }
 
-  return await db
-    .prepare(
-      `
-        SELECT id
-        FROM rooms
-        WHERE property_id = ?
-          AND room_number = ?
-          AND deleted_at IS NULL
-        LIMIT 1
-      `
-    )
-    .bind(propertyId, roomNumber)
-    .first<{ id: number }>();
+  const [row] = await db
+    .select({ id: rooms.id })
+    .from(rooms)
+    .where(and(...conditions))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function findLandlordManagedRoomIdentity(
-  db: D1Database,
+  db: Database,
   roomId: number,
   landlordId: number
 ): Promise<LandlordRoomIdentityRow | null> {
   // Room-id-only lookups (update/delete/photo ops) resolve the room's property
   // and require the caller to own it or hold active shared access.
-  return await db
-    .prepare(
-      `
-        SELECT r.id, r.property_id, r.room_number
-        FROM rooms r
-        JOIN properties p ON r.property_id = p.id
-        WHERE r.id = ?
-          AND r.deleted_at IS NULL
-          AND p.deleted_at IS NULL
-          AND ${accessiblePropertyClause('p')}
-        LIMIT 1
-      `
+  const [row] = await db
+    .select({
+      id: rooms.id,
+      property_id: rooms.property_id,
+      room_number: rooms.room_number,
+    })
+    .from(rooms)
+    .innerJoin(properties, eq(rooms.property_id, properties.id))
+    .where(
+      and(
+        eq(rooms.id, roomId),
+        isNull(rooms.deleted_at),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(roomId, landlordId, landlordId)
-    .first<LandlordRoomIdentityRow>();
+    .limit(1);
+
+  return row ?? null;
 }

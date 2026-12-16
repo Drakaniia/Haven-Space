@@ -1,11 +1,14 @@
 import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import { insertAdminAuditLog } from '../repositories/admin-audit-log';
-import { listAdminProperties, updateAdminPropertyModeration } from '../repositories/admin-dashboard';
+import {
+  listAdminProperties,
+  updateAdminPropertyModeration,
+} from '../repositories/admin-dashboard';
 import {
   listLandlordManagedRooms,
   listLandlordRoomPhotos,
@@ -18,7 +21,7 @@ import {
 import { requireAdmin } from './shared';
 
 async function handleAdminProperties(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {
@@ -37,7 +40,7 @@ async function handleAdminProperties(c: Context<{ Bindings: Env }>) {
  * sees exactly what boarders see.
  */
 async function handleAdminPropertyRooms(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {
@@ -78,7 +81,7 @@ async function handleAdminPropertyRooms(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleUpdateAdminProperty(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {
@@ -91,10 +94,10 @@ async function handleUpdateAdminProperty(c: Context<{ Bindings: Env }>) {
     action === 'publish'
       ? 'published'
       : action === 'reject'
-        ? 'rejected'
-        : action === 'flag'
-          ? 'flagged'
-          : '';
+      ? 'rejected'
+      : action === 'flag'
+      ? 'flagged'
+      : '';
 
   if (!action || !newStatus) {
     return errorResponse(400, 'Invalid action. Use publish, reject, or flag');
@@ -152,7 +155,7 @@ async function handleUpdateAdminProperty(c: Context<{ Bindings: Env }>) {
 
 /** Admin publish / unpublish (issue #99): same column and rules as the landlord toggle. */
 async function handleAdminPropertyPublication(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {

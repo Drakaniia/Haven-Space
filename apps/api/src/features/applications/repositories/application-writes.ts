@@ -1,3 +1,7 @@
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+
+import { applications, roommateRoomProposals, rooms, users, type Database } from '../../../db';
+
 export interface CreateApplicationInput {
   boarderId: number;
   landlordId: number;
@@ -13,93 +17,74 @@ export interface CreateApplicationInput {
  * correction on the room edit page is preserved because these statements adjust
  * the stored count instead of recomputing it.
  */
-export async function occupyRoom(db: D1Database, roomId: number): Promise<void> {
+export async function occupyRoom(db: Database, roomId: number): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE rooms
-        SET occupied = occupied + 1,
-            status = CASE
-              WHEN occupied + 1 >= capacity AND status != 'maintenance' THEN 'occupied'
-              ELSE status
-            END,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(roomId)
-    .run();
+    .update(rooms)
+    .set({
+      occupied: sql`${rooms.occupied} + 1`,
+      status: sql`CASE
+        WHEN ${rooms.occupied} + 1 >= ${rooms.capacity} AND ${rooms.status} != 'maintenance' THEN 'occupied'
+        ELSE ${rooms.status}
+      END`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(rooms.id, roomId));
 }
 
-export async function freeRoom(db: D1Database, roomId: number): Promise<void> {
+export async function freeRoom(db: Database, roomId: number): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE rooms
-        SET occupied = MAX(occupied - 1, 0),
-            status = CASE
-              WHEN status = 'occupied' AND occupied - 1 < capacity THEN 'available'
-              ELSE status
-            END,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(roomId)
-    .run();
+    .update(rooms)
+    .set({
+      occupied: sql`GREATEST(${rooms.occupied} - 1, 0)`,
+      status: sql`CASE
+        WHEN ${rooms.status} = 'occupied' AND ${rooms.occupied} - 1 < ${rooms.capacity} THEN 'available'
+        ELSE ${rooms.status}
+      END`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(rooms.id, roomId));
 }
 
-export async function hardDeleteApplication(db: D1Database, applicationId: number): Promise<void> {
-  await db.prepare('DELETE FROM applications WHERE id = ?').bind(applicationId).run();
+export async function hardDeleteApplication(db: Database, applicationId: number): Promise<void> {
+  await db.delete(applications).where(eq(applications.id, applicationId));
 }
 
-export async function softDeleteApplication(db: D1Database, applicationId: number): Promise<void> {
+export async function softDeleteApplication(db: Database, applicationId: number): Promise<void> {
   // Withdrawal ends the application: move it to the terminal `cancelled` status
   // and hide it from all lists. Only pending/accepted applications reach this
   // path (enforced by the routes against the state machine).
   await db
-    .prepare(
-      `
-        UPDATE applications
-        SET status = 'cancelled',
-            deleted_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(applicationId)
-    .run();
+    .update(applications)
+    .set({
+      status: 'cancelled',
+      deleted_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(applications.id, applicationId));
 }
 
 export async function confirmApplicationBooking(
-  db: D1Database,
+  db: Database,
   applicationId: number,
   paymentMethod: string
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE applications
-        SET status = 'confirmed',
-            payment_method = ?,
-            confirmed_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(paymentMethod, applicationId)
-    .run();
+    .update(applications)
+    .set({
+      status: 'confirmed',
+      payment_method: paymentMethod,
+      confirmed_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(applications.id, applicationId));
 }
 
 export async function updateBoarderStatus(
-  db: D1Database,
+  db: Database,
   boarderId: number,
   status: string
 ): Promise<void> {
-  await db
-    .prepare('UPDATE users SET boarder_status = ? WHERE id = ?')
-    .bind(status, boarderId)
-    .run();
+  await db.update(users).set({ boarder_status: status }).where(eq(users.id, boarderId));
 }
 
 /**
@@ -107,38 +92,41 @@ export async function updateBoarderStatus(
  * ids of cancelled joint applications so the caller can withdraw the partners.
  */
 export async function cancelOtherBoarderApplications(
-  db: D1Database,
+  db: Database,
   boarderId: number,
   applicationId: number
 ): Promise<number[]> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE applications
-        SET status = ?,
-            deleted_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE boarder_id = ?
-          AND id != ?
-          AND status IN (?, ?)
-        RETURNING roommate_proposal_id
-      `
+  const rows = await db
+    .update(applications)
+    .set({
+      status: 'cancelled',
+      deleted_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(applications.boarder_id, boarderId),
+        ne(applications.id, applicationId),
+        inArray(applications.status, ['pending', 'accepted'])
+      )
     )
-    .bind('cancelled', boarderId, applicationId, 'pending', 'accepted')
-    .all<{ roommate_proposal_id: number | null }>();
+    .returning({ roommate_proposal_id: applications.roommate_proposal_id });
 
-  return (result.results ?? []).map(row => Number(row.roommate_proposal_id)).filter(id => id > 0);
+  return rows.map(row => Number(row.roommate_proposal_id)).filter(id => id > 0);
 }
 
 export async function updateApplicationStatus(
-  db: D1Database,
+  db: Database,
   applicationId: number,
   status: string
 ): Promise<void> {
   await db
-    .prepare('UPDATE applications SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
-    .bind(status, applicationId)
-    .run();
+    .update(applications)
+    .set({
+      status,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(applications.id, applicationId));
 }
 
 /**
@@ -148,7 +136,7 @@ export async function updateApplicationStatus(
  * False when the proposal was no longer pending.
  */
 export async function createLinkedApplications(
-  db: D1Database,
+  db: Database,
   input: {
     proposalId: number;
     roomId: number;
@@ -157,69 +145,63 @@ export async function createLinkedApplications(
     boarderIds: number[];
   }
 ): Promise<boolean> {
-  const [accepted] = await db.batch([
-    db
-      .prepare(
-        `
-          UPDATE roommate_room_proposals
-          SET status = 'accepted', responded_at = CURRENT_TIMESTAMP
-          WHERE id = ? AND status = 'pending'
-        `
+  return await db.transaction(async tx => {
+    const accepted = await tx
+      .update(roommateRoomProposals)
+      .set({
+        status: 'accepted',
+        responded_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(
+        and(
+          eq(roommateRoomProposals.id, input.proposalId),
+          eq(roommateRoomProposals.status, 'pending')
+        )
       )
-      .bind(input.proposalId),
-    ...input.boarderIds.map(boarderId =>
-      db
-        .prepare(
-          `
-            INSERT INTO applications
-              (boarder_id, landlord_id, room_id, message, status, roommate_proposal_id)
-            SELECT ?, ?, ?, ?, 'pending', ?
-            WHERE EXISTS (
-                SELECT 1 FROM roommate_room_proposals WHERE id = ? AND status = 'accepted'
-              )
-              AND NOT EXISTS (
-                SELECT 1 FROM applications
-                WHERE roommate_proposal_id = ? AND boarder_id = ?
-              )
-          `
-        )
-        .bind(
-          boarderId,
-          input.landlordId,
-          input.roomId,
-          input.message,
-          input.proposalId,
-          input.proposalId,
-          input.proposalId,
-          boarderId
-        )
-    ),
-  ]);
+      .returning({ id: roommateRoomProposals.id });
 
-  return Number(accepted.meta.changes ?? 0) > 0;
+    if (accepted.length === 0) {
+      return false;
+    }
+
+    for (const boarderId of input.boarderIds) {
+      await tx.execute(sql`
+        INSERT INTO applications
+          (boarder_id, landlord_id, room_id, message, status, roommate_proposal_id)
+        SELECT ${boarderId}, ${input.landlordId}, ${input.roomId}, ${input.message}, 'pending', ${input.proposalId}
+        WHERE NOT EXISTS (
+          SELECT 1 FROM applications
+          WHERE roommate_proposal_id = ${input.proposalId} AND boarder_id = ${boarderId}
+        )
+      `);
+    }
+
+    return true;
+  });
 }
 
-export async function verifyBoarderEmail(db: D1Database, boarderId: number): Promise<void> {
+export async function verifyBoarderEmail(db: Database, boarderId: number): Promise<void> {
   await db
-    .prepare('UPDATE users SET email_verified = 1 WHERE id = ? AND email_verified = 0')
-    .bind(boarderId)
-    .run();
+    .update(users)
+    .set({ email_verified: true })
+    .where(and(eq(users.id, boarderId), eq(users.email_verified, false)));
 }
 
 export async function createApplication(
-  db: D1Database,
+  db: Database,
   input: CreateApplicationInput
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO applications (boarder_id, landlord_id, room_id, message, status)
-        VALUES (?, ?, ?, ?, ?)
-      `
-    )
-    .bind(input.boarderId, input.landlordId, input.roomId, input.message, input.status)
-    .run();
-  const applicationId = Number(result.meta.last_row_id);
+  const [row] = await db
+    .insert(applications)
+    .values({
+      boarder_id: input.boarderId,
+      landlord_id: input.landlordId,
+      room_id: input.roomId,
+      message: input.message,
+      status: input.status,
+    })
+    .returning({ id: applications.id });
+  const applicationId = Number(row?.id);
 
   if (!Number.isFinite(applicationId) || applicationId <= 0) {
     throw new Error('Application insert did not return an ID');

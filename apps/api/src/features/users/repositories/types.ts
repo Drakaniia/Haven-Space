@@ -6,8 +6,8 @@ export interface AuthUserRow {
 export interface AuthenticatedUserRow {
   id: number;
   role: 'boarder' | 'landlord' | 'admin';
-  is_verified: number;
-  email_verified: number;
+  is_verified: boolean;
+  email_verified: boolean;
   account_status: string;
 }
 
@@ -29,8 +29,8 @@ export interface CreateUserInput {
   passwordHash: string;
   role: 'boarder' | 'landlord';
   accountStatus: string;
-  isVerified: number;
-  emailVerified: number;
+  isVerified: boolean | number;
+  emailVerified: boolean | number;
   boarderStatus: string | null;
   phoneNumber?: string | null;
 }
@@ -43,8 +43,8 @@ export interface CreateGoogleUserInput {
   googlePicture: string | null;
   role: 'boarder' | 'landlord' | 'admin';
   accountStatus: string;
-  isVerified: number;
-  emailVerified: number;
+  isVerified: boolean | number;
+  emailVerified: boolean | number;
   boarderStatus: string | null;
   phoneNumber: string | null;
 }

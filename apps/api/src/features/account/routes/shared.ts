@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 
 import type { Env } from '../../../env';
 import { authenticateUser, signJwt, type AuthenticatedUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { jsonResponse } from '../../../lib/http';
 import { type JsonRecord } from '../../../lib/validation';
 import { type UserProfileRow } from '../repositories/account';
@@ -129,5 +129,5 @@ export function resetCode(): string {
 }
 
 export async function requireUser(c: Context<{ Bindings: Env }>): Promise<AuthenticatedUser> {
-  return authenticateUser(requireD1(c.env), c.req.raw, c.env.JWT_SECRET);
+  return authenticateUser(requireDb(c.env), c.req.raw, c.env.JWT_SECRET);
 }

@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { Database } from './sqlite';
+import type { PGlite } from '@electric-sql/pglite';
 
-import type { Env } from '../src/env';
 import { signJwt } from '../src/lib/auth';
-import { createEnv, postChat, runMigrations } from './ai.fixtures';
+import { createEnv, createTestDb, postChat } from './ai.fixtures';
 
 const originalFetch = globalThis.fetch;
 let geminiCalls = 0;
@@ -76,8 +75,11 @@ function jwtPayload(token: string): Record<string, unknown> {
   return JSON.parse(atob(padded)) as Record<string, unknown>;
 }
 
-function insertUser(db: Database, user: { role: string; email: string; firstName?: string }): void {
-  db.prepare(
+async function insertUser(
+  pg: PGlite,
+  user: { role: string; email: string; firstName?: string }
+): Promise<void> {
+  await pg.query(
     `
       INSERT INTO users (
         first_name,
@@ -90,9 +92,10 @@ function insertUser(db: Database, user: { role: string; email: string; firstName
         account_status,
         boarder_status
       )
-      VALUES (?, 'User', ?, '$2y$10$hash', ?, 1, 1, 'active', ?)
-    `
-  ).run(user.firstName ?? 'Test', user.email, user.role, user.role === 'boarder' ? 'new' : null);
+      VALUES ($1, 'User', $2, '$2y$10$hash', $3, true, true, 'active', $4)
+    `,
+    [user.firstName ?? 'Test', user.email, user.role, user.role === 'boarder' ? 'new' : null]
+  );
 }
 
 function phDate(): string {
@@ -101,187 +104,208 @@ function phDate(): string {
 
 describe('ai chat response limits', () => {
   it('allows a guest one response and blocks the second with 429', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    const env = createEnv(sqlite);
-    mockGemini();
+    const { db, close } = await createTestDb();
+    try {
+      const env = createEnv(db);
+      mockGemini();
 
-    const first = await postChat(env, { message: 'Find a room' });
+      const first = await postChat(env, { message: 'Find a room' });
 
-    expect(first.status).toBe(200);
-    // Room searches also carry property_count (0 here — no published listings).
-    expect(await first.json()).toMatchObject({ success: true, response: 'Mock answer' });
+      expect(first.status).toBe(200);
+      // Room searches also carry property_count (0 here — no published listings).
+      expect(await first.json()).toMatchObject({ success: true, response: 'Mock answer' });
 
-    const cookie = usageCookieValue(first);
-    expect(typeof cookie).toBe('string');
-    expect(jwtPayload(cookie as string)).toMatchObject({ kind: 'guest', count: 1 });
+      const cookie = usageCookieValue(first);
+      expect(typeof cookie).toBe('string');
+      expect(jwtPayload(cookie as string)).toMatchObject({ kind: 'guest', count: 1 });
 
-    const second = await postChat(env, { message: 'Another question', cookie: cookie as string });
+      const second = await postChat(env, { message: 'Another question', cookie: cookie as string });
 
-    expect(second.status).toBe(429);
-    expect(await second.json()).toEqual({
-      success: false,
-      error: "You've used your one free Haven AI question. Log in or sign up for unlimited chat.",
-      code: 'AI_LIMIT_REACHED',
-      limit: { scope: 'guest', max: 1 },
-    });
-    // The blocked request never reached the AI provider.
-    expect(geminiCalls).toBe(1);
+      expect(second.status).toBe(429);
+      expect(await second.json()).toEqual({
+        success: false,
+        error: "You've used your one free Haven AI question. Log in or sign up for unlimited chat.",
+        code: 'AI_LIMIT_REACHED',
+        limit: { scope: 'guest', max: 1 },
+      });
+      // The blocked request never reached the AI provider.
+      expect(geminiCalls).toBe(1);
+    } finally {
+      await close();
+    }
   });
 
   it('refunds the guest freebie when the provider fails', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    const env = createEnv(sqlite);
-    mockGemini();
+    const { db, close } = await createTestDb();
+    try {
+      const env = createEnv(db);
+      mockGemini();
 
-    geminiFails = true;
-    const failed = await postChat(env, { message: 'Hi' });
+      geminiFails = true;
+      const failed = await postChat(env, { message: 'Hi' });
 
-    expect(failed.status).toBe(502);
-    expect(failed.headers.get('Set-Cookie')).toBeNull();
-    expect(((await failed.json()) as { code: string }).code).toBe('AI_PROVIDER_ERROR');
+      expect(failed.status).toBe(502);
+      expect(failed.headers.get('Set-Cookie')).toBeNull();
+      expect(((await failed.json()) as { code: string }).code).toBe('AI_PROVIDER_ERROR');
 
-    // The freebie is preserved, so a retry succeeds and then writes the cookie.
-    geminiFails = false;
-    const retry = await postChat(env, { message: 'Hi' });
+      // The freebie is preserved, so a retry succeeds and then writes the cookie.
+      geminiFails = false;
+      const retry = await postChat(env, { message: 'Hi' });
 
-    expect(retry.status).toBe(200);
-    expect(await retry.json()).toEqual({
-      success: true,
-      response: 'Mock answer',
-      property_count: 0,
-    });
-    expect(usageCookieValue(retry)).toContain('.');
+      expect(retry.status).toBe(200);
+      expect(await retry.json()).toEqual({
+        success: true,
+        response: 'Mock answer',
+        property_count: 0,
+      });
+      expect(usageCookieValue(retry)).toContain('.');
+    } finally {
+      await close();
+    }
   });
 
   it('enforces the daily cap of 10 for authenticated users', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    const env = createEnv(sqlite);
-    mockGemini();
-    insertUser(sqlite, { role: 'boarder', email: 'boarder@example.com' });
+    const { pg, db, close } = await createTestDb();
+    try {
+      const env = createEnv(db);
+      mockGemini();
+      await insertUser(pg, { role: 'boarder', email: 'boarder@example.com' });
 
-    let cookie: string | null = null;
+      let cookie: string | null = null;
 
-    for (let index = 0; index < 10; index += 1) {
-      const response = await postChat(env, {
-        message: `Question ${index + 1}`,
-        cookie: cookie ?? undefined,
+      for (let index = 0; index < 10; index += 1) {
+        const response = await postChat(env, {
+          message: `Question ${index + 1}`,
+          cookie: cookie ?? undefined,
+          userId: 1,
+        });
+
+        expect(response.status).toBe(200);
+        cookie = usageCookieValue(response);
+        expect(typeof cookie).toBe('string');
+      }
+
+      const payload = jwtPayload(cookie as string);
+      expect(payload).toMatchObject({
+        kind: 'user',
+        user_id: 1,
+        date: phDate(),
+        count: 10,
+      });
+
+      const eleventh = await postChat(env, {
+        message: 'Question 11',
+        cookie: cookie as string,
         userId: 1,
       });
 
-      expect(response.status).toBe(200);
-      cookie = usageCookieValue(response);
-      expect(typeof cookie).toBe('string');
+      expect(eleventh.status).toBe(429);
+      expect(await eleventh.json()).toEqual({
+        success: false,
+        error: "You've reached today's limit of 10 Haven AI questions. Come back tomorrow.",
+        code: 'AI_LIMIT_REACHED',
+        limit: { scope: 'user', max: 10 },
+      });
+      expect(geminiCalls).toBe(10);
+    } finally {
+      await close();
     }
-
-    const payload = jwtPayload(cookie as string);
-    expect(payload).toMatchObject({
-      kind: 'user',
-      user_id: 1,
-      date: phDate(),
-      count: 10,
-    });
-
-    const eleventh = await postChat(env, {
-      message: 'Question 11',
-      cookie: cookie as string,
-      userId: 1,
-    });
-
-    expect(eleventh.status).toBe(429);
-    expect(await eleventh.json()).toEqual({
-      success: false,
-      error: "You've reached today's limit of 10 Haven AI questions. Come back tomorrow.",
-      code: 'AI_LIMIT_REACHED',
-      limit: { scope: 'user', max: 10 },
-    });
-    expect(geminiCalls).toBe(10);
   });
 
   it('resets the daily cap when the cookie date is stale', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    const env = createEnv(sqlite);
-    mockGemini();
-    insertUser(sqlite, { role: 'boarder', email: 'boarder@example.com' });
+    const { pg, db, close } = await createTestDb();
+    try {
+      const env = createEnv(db);
+      mockGemini();
+      await insertUser(pg, { role: 'boarder', email: 'boarder@example.com' });
 
-    const staleCookie = await signJwt(
-      { kind: 'user', user_id: 1, date: '2000-01-01', count: 10 },
-      'test-secret',
-      3600
-    );
+      const staleCookie = await signJwt(
+        { kind: 'user', user_id: 1, date: '2000-01-01', count: 10 },
+        'test-secret',
+        3600
+      );
 
-    const response = await postChat(env, { cookie: staleCookie, userId: 1 });
+      const response = await postChat(env, { cookie: staleCookie, userId: 1 });
 
-    expect(response.status).toBe(200);
-    expect(jwtPayload(usageCookieValue(response) as string)).toMatchObject({
-      kind: 'user',
-      user_id: 1,
-      date: phDate(),
-      count: 1,
-    });
+      expect(response.status).toBe(200);
+      expect(jwtPayload(usageCookieValue(response) as string)).toMatchObject({
+        kind: 'user',
+        user_id: 1,
+        date: phDate(),
+        count: 1,
+      });
+    } finally {
+      await close();
+    }
   });
 
   it('exempts admins from response limits', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    const env = createEnv(sqlite);
-    mockGemini();
-    insertUser(sqlite, { role: 'admin', email: 'admin@example.com' });
+    const { pg, db, close } = await createTestDb();
+    try {
+      const env = createEnv(db);
+      mockGemini();
+      await insertUser(pg, { role: 'admin', email: 'admin@example.com' });
 
-    for (let index = 0; index < 12; index += 1) {
-      const response = await postChat(env, { message: `Admin q${index}`, userId: 1 });
+      for (let index = 0; index < 12; index += 1) {
+        const response = await postChat(env, { message: `Admin q${index}`, userId: 1 });
 
-      expect(response.status).toBe(200);
-      // No usage cookie is written for admins.
-      expect(response.headers.get('Set-Cookie')).toBeNull();
+        expect(response.status).toBe(200);
+        // No usage cookie is written for admins.
+        expect(response.headers.get('Set-Cookie')).toBeNull();
+      }
+
+      expect(geminiCalls).toBe(12);
+    } finally {
+      await close();
     }
-
-    expect(geminiCalls).toBe(12);
   });
 
   it('treats a tampered or malformed cookie as absent', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    const env = createEnv(sqlite);
-    mockGemini();
+    const { db, close } = await createTestDb();
+    try {
+      const env = createEnv(db);
+      mockGemini();
 
-    const tampered = await postChat(env, { cookie: 'not-a-real-jwt' });
+      const tampered = await postChat(env, { cookie: 'not-a-real-jwt' });
 
-    expect(tampered.status).toBe(200);
-    expect(await tampered.json()).toEqual({
-      success: true,
-      response: 'Mock answer',
-      property_count: 0,
-    });
-    // A fresh guest cookie is issued.
-    expect(jwtPayload(usageCookieValue(tampered) as string)).toMatchObject({ kind: 'guest' });
+      expect(tampered.status).toBe(200);
+      expect(await tampered.json()).toEqual({
+        success: true,
+        response: 'Mock answer',
+        property_count: 0,
+      });
+      // A fresh guest cookie is issued.
+      expect(jwtPayload(usageCookieValue(tampered) as string)).toMatchObject({ kind: 'guest' });
+    } finally {
+      await close();
+    }
   });
 
   it('blocks a blocked guest streaming request with a JSON 429', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    const env = createEnv(sqlite);
-    mockGemini();
+    const { db, close } = await createTestDb();
+    try {
+      const env = createEnv(db);
+      mockGemini();
 
-    const first = await postChat(env, { message: 'Stream me', stream: true });
+      const first = await postChat(env, { message: 'Stream me', stream: true });
 
-    expect(first.status).toBe(200);
-    expect(first.headers.get('content-type')).toContain('text/event-stream');
-    const cookie = usageCookieValue(first);
-    expect(typeof cookie).toBe('string');
+      expect(first.status).toBe(200);
+      expect(first.headers.get('content-type')).toContain('text/event-stream');
+      const cookie = usageCookieValue(first);
+      expect(typeof cookie).toBe('string');
 
-    const second = await postChat(env, {
-      message: 'Again',
-      cookie: cookie as string,
-      stream: true,
-    });
+      const second = await postChat(env, {
+        message: 'Again',
+        cookie: cookie as string,
+        stream: true,
+      });
 
-    expect(second.status).toBe(429);
-    expect(second.headers.get('content-type')).toContain('application/json');
-    expect(((await second.json()) as { code: string }).code).toBe('AI_LIMIT_REACHED');
-    expect(geminiCalls).toBe(1);
+      expect(second.status).toBe(429);
+      expect(second.headers.get('content-type')).toContain('application/json');
+      expect(((await second.json()) as { code: string }).code).toBe('AI_LIMIT_REACHED');
+      expect(geminiCalls).toBe(1);
+    } finally {
+      await close();
+    }
   });
 });

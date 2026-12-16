@@ -1,248 +1,287 @@
 import { describe, expect, it } from 'vitest';
 
 import app from '../src/index';
-import {
-  applicationDetail,
-  boarderApplication,
-  boarderUser,
-  createSequenceEnv,
-  landlordUser,
-} from './applications.fixtures';
+import { setupApplicationsFixture } from './applications.fixtures';
 
 describe('application read routes', () => {
-  it('returns boarder applications with the PHP response shape', async () => {
-    const capturedBinds: unknown[][] = [];
-    const response = await app.request(
-      'http://localhost/api/boarder/applications',
-      { headers: { 'X-User-ID': '7' } },
-      createSequenceEnv([{ first: boarderUser }, { all: [boarderApplication] }], capturedBinds)
-    );
+  it('returns boarder applications with the expected response shape', async () => {
+    const { env, close, seedApplication } = await setupApplicationsFixture();
+    try {
+      await seedApplication({ id: 20 });
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ data: [boarderApplication] });
-    expect(capturedBinds).toEqual([[7], [7]]);
+      const response = await app.request(
+        'http://localhost/api/boarder/applications',
+        { headers: { 'X-User-ID': '7' } },
+        env
+      );
+
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { data: Record<string, unknown>[] };
+      expect(body.data).toHaveLength(1);
+      expect(body.data[0]).toMatchObject({
+        id: 20,
+        boarder_id: 7,
+        landlord_id: 3,
+        room_id: 100,
+        message: 'I am interested.',
+        status: 'pending',
+        room_title: 'Single Room',
+        room_price: 5000,
+        property_title: 'Pine House',
+        property_address: '123 Mabini St, Manila, Metro Manila',
+        property_id: 10,
+        first_name: 'Ana',
+        last_name: 'Reyes',
+        landlord_email: 'ana@example.com',
+      });
+    } finally {
+      await close();
+    }
   });
 
-  it('creates a boarder application with the PHP response shape', async () => {
-    const capturedBinds: unknown[][] = [];
-    const createdApplication = { ...applicationDetail, id: 21 };
-    const response = await app.request(
-      'http://localhost/api/boarder/applications',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-User-ID': '7',
+  it('creates a boarder application with the expected response shape', async () => {
+    const { env, close } = await setupApplicationsFixture();
+    try {
+      const response = await app.request(
+        'http://localhost/api/boarder/applications',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-User-ID': '7',
+          },
+          body: JSON.stringify({
+            room_id: 100,
+            landlord_id: 3,
+            message: 'I am interested.',
+          }),
         },
-        body: JSON.stringify({
-          room_id: 100,
-          landlord_id: 3,
-          message: 'I am interested.',
-        }),
-      },
-      createSequenceEnv(
-        [
-          { first: boarderUser },
-          { first: { id: 100, property_id: 10, landlord_id: 3, is_public: 1 } },
-          { first: null },
-          { run: { success: true, meta: { last_row_id: 21, changes: 1 }, results: [] } },
-          { first: createdApplication },
-        ],
-        capturedBinds
-      )
-    );
+        env
+      );
 
-    expect(response.status).toBe(201);
-    expect(await response.json()).toEqual({
-      data: createdApplication,
-      message: 'Application created successfully',
-      success: true,
-    });
-    expect(capturedBinds).toEqual([
-      [7],
-      [100],
-      [7, 100],
-      [7, 3, 100, 'I am interested.', 'pending'],
-      [21],
-    ]);
+      expect(response.status).toBe(201);
+      const body = (await response.json()) as {
+        data: Record<string, unknown>;
+        message: string;
+        success: boolean;
+      };
+      expect(body.success).toBe(true);
+      expect(body.message).toBe('Application created successfully');
+      expect(body.data).toMatchObject({
+        boarder_id: 7,
+        landlord_id: 3,
+        room_id: 100,
+        message: 'I am interested.',
+        status: 'pending',
+        property_title: 'Pine House',
+        room_title: 'Single Room',
+      });
+    } finally {
+      await close();
+    }
   });
 
-  it('returns PHP-compatible create validation errors', async () => {
-    const invalidJsonResponse = await app.request(
-      'http://localhost/api/boarder/applications',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-User-ID': '7',
+  it('returns create validation errors', async () => {
+    const { env, close } = await setupApplicationsFixture();
+    try {
+      const invalidJsonResponse = await app.request(
+        'http://localhost/api/boarder/applications',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-User-ID': '7',
+          },
+          body: JSON.stringify({}),
         },
-        body: JSON.stringify({}),
-      },
-      createSequenceEnv([{ first: boarderUser }])
-    );
-    const missingMessageResponse = await app.request(
-      'http://localhost/api/boarder/applications',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-User-ID': '7',
+        env
+      );
+      const missingMessageResponse = await app.request(
+        'http://localhost/api/boarder/applications',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-User-ID': '7',
+          },
+          body: JSON.stringify({ room_id: 100, landlord_id: 3 }),
         },
-        body: JSON.stringify({ room_id: 100, landlord_id: 3 }),
-      },
-      createSequenceEnv([{ first: boarderUser }])
-    );
+        env
+      );
 
-    expect(invalidJsonResponse.status).toBe(400);
-    expect(await invalidJsonResponse.json()).toEqual({ error: 'Invalid JSON input' });
+      expect(invalidJsonResponse.status).toBe(400);
+      expect(await invalidJsonResponse.json()).toEqual({ error: 'Invalid JSON input' });
 
-    expect(missingMessageResponse.status).toBe(400);
-    expect(await missingMessageResponse.json()).toEqual({
-      error: 'Missing required field: message',
-    });
+      expect(missingMessageResponse.status).toBe(400);
+      expect(await missingMessageResponse.json()).toEqual({
+        error: 'Missing required field: message',
+      });
+    } finally {
+      await close();
+    }
   });
 
   it('rejects application creation for a missing room', async () => {
-    const capturedBinds: unknown[][] = [];
-    const response = await app.request(
-      'http://localhost/api/boarder/applications',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-User-ID': '7',
+    const { env, close } = await setupApplicationsFixture();
+    try {
+      const response = await app.request(
+        'http://localhost/api/boarder/applications',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-User-ID': '7',
+          },
+          body: JSON.stringify({
+            room_id: 404,
+            landlord_id: 3,
+            message: 'I am interested.',
+          }),
         },
-        body: JSON.stringify({
-          room_id: 404,
-          landlord_id: 3,
-          message: 'I am interested.',
-        }),
-      },
-      createSequenceEnv([{ first: boarderUser }, { first: null }], capturedBinds)
-    );
+        env
+      );
 
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: 'Invalid room_id: Room does not exist' });
-    expect(capturedBinds).toEqual([[7], [404]]);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'Invalid room_id: Room does not exist' });
+    } finally {
+      await close();
+    }
   });
 
   it('rejects duplicate active application creation', async () => {
-    const capturedBinds: unknown[][] = [];
-    const response = await app.request(
-      'http://localhost/api/boarder/applications',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-User-ID': '7',
-        },
-        body: JSON.stringify({
-          room_id: 100,
-          landlord_id: 3,
-          message: 'I am interested.',
-        }),
-      },
-      createSequenceEnv(
-        [
-          { first: boarderUser },
-          { first: { id: 100, property_id: 10, landlord_id: 3, is_public: 1 } },
-          { first: { id: 20, status: 'pending', deleted_at: null } },
-        ],
-        capturedBinds
-      )
-    );
+    const { env, close, seedApplication } = await setupApplicationsFixture();
+    try {
+      await seedApplication({ id: 20, status: 'pending' });
 
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({
-      error: 'You have already applied to this room. Status: pending',
-    });
-    expect(capturedBinds).toEqual([[7], [100], [7, 100]]);
+      const response = await app.request(
+        'http://localhost/api/boarder/applications',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-User-ID': '7',
+          },
+          body: JSON.stringify({
+            room_id: 100,
+            landlord_id: 3,
+            message: 'I am interested.',
+          }),
+        },
+        env
+      );
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        error: 'You have already applied to this room. Status: pending',
+      });
+    } finally {
+      await close();
+    }
   });
 
   it('hard deletes a soft-deleted duplicate before creating a new application', async () => {
-    const capturedBinds: unknown[][] = [];
-    const createdApplication = { ...applicationDetail, id: 22, message: 'I am interested again.' };
-    const response = await app.request(
-      'http://localhost/api/boarder/applications',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-User-ID': '7',
-        },
-        body: JSON.stringify({
-          room_id: 100,
-          landlord_id: 3,
-          message: 'I am interested again.',
-        }),
-      },
-      createSequenceEnv(
-        [
-          { first: boarderUser },
-          { first: { id: 100, property_id: 10, landlord_id: 3, is_public: 1 } },
-          { first: { id: 55, status: 'cancelled', deleted_at: '2026-05-01 11:00:00' } },
-          { run: { success: true, meta: { last_row_id: 0, changes: 1 }, results: [] } },
-          { run: { success: true, meta: { last_row_id: 22, changes: 1 }, results: [] } },
-          { first: createdApplication },
-        ],
-        capturedBinds
-      )
-    );
+    const { pg, env, close, seedApplication } = await setupApplicationsFixture();
+    try {
+      await seedApplication({
+        id: 55,
+        status: 'cancelled',
+        deletedAt: '2026-05-01T11:00:00Z',
+      });
 
-    expect(response.status).toBe(201);
-    expect(await response.json()).toEqual({
-      data: createdApplication,
-      message: 'Application created successfully',
-      success: true,
-    });
-    expect(capturedBinds).toEqual([
-      [7],
-      [100],
-      [7, 100],
-      [55],
-      [7, 3, 100, 'I am interested again.', 'pending'],
-      [22],
-    ]);
+      const response = await app.request(
+        'http://localhost/api/boarder/applications',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-User-ID': '7',
+          },
+          body: JSON.stringify({
+            room_id: 100,
+            landlord_id: 3,
+            message: 'I am interested again.',
+          }),
+        },
+        env
+      );
+
+      expect(response.status).toBe(201);
+      const body = (await response.json()) as {
+        data: Record<string, unknown>;
+        message: string;
+        success: boolean;
+      };
+      expect(body.success).toBe(true);
+      expect(body.data.message).toBe('I am interested again.');
+
+      const oldRow = await pg.query('SELECT id FROM applications WHERE id = 55');
+      expect(oldRow.rows).toHaveLength(0);
+    } finally {
+      await close();
+    }
   });
 
   it('returns application detail for the owning boarder or landlord', async () => {
-    const boarderResponse = await app.request(
-      'http://localhost/api/boarder/applications/20',
-      { headers: { 'X-User-ID': '7' } },
-      createSequenceEnv([{ first: boarderUser }, { first: applicationDetail }])
-    );
-    const landlordResponse = await app.request(
-      'http://localhost/api/landlord/applications/20',
-      { headers: { 'X-User-ID': '3' } },
-      createSequenceEnv([{ first: landlordUser }, { first: applicationDetail }])
-    );
+    const { env, close, seedApplication } = await setupApplicationsFixture();
+    try {
+      await seedApplication({ id: 20 });
 
-    expect(boarderResponse.status).toBe(200);
-    expect(await boarderResponse.json()).toEqual({ data: applicationDetail });
+      const boarderResponse = await app.request(
+        'http://localhost/api/boarder/applications/20',
+        { headers: { 'X-User-ID': '7' } },
+        env
+      );
+      const landlordResponse = await app.request(
+        'http://localhost/api/landlord/applications/20',
+        { headers: { 'X-User-ID': '3' } },
+        env
+      );
 
-    expect(landlordResponse.status).toBe(200);
-    expect(await landlordResponse.json()).toEqual({ data: applicationDetail });
+      expect(boarderResponse.status).toBe(200);
+      expect(
+        ((await boarderResponse.json()) as { data: Record<string, unknown> }).data
+      ).toMatchObject({
+        id: 20,
+        boarder_first_name: 'Bo',
+        landlord_first_name: 'Ana',
+      });
+
+      expect(landlordResponse.status).toBe(200);
+      expect(
+        ((await landlordResponse.json()) as { data: Record<string, unknown> }).data
+      ).toMatchObject({
+        id: 20,
+        boarder_first_name: 'Bo',
+        landlord_first_name: 'Ana',
+      });
+    } finally {
+      await close();
+    }
   });
 
-  it('returns PHP-compatible application not-found behavior', async () => {
-    const missingResponse = await app.request(
-      'http://localhost/api/boarder/applications/404',
-      { headers: { 'X-User-ID': '7' } },
-      createSequenceEnv([{ first: boarderUser }, { first: null }])
-    );
-    const unauthorizedOwnerResponse = await app.request(
-      'http://localhost/api/boarder/applications/20',
-      { headers: { 'X-User-ID': '7' } },
-      createSequenceEnv([
-        { first: boarderUser },
-        { first: { ...applicationDetail, boarder_id: 99 } },
-      ])
-    );
+  it('returns application not-found behavior for missing or unauthorized access', async () => {
+    const { env, close, seedApplication } = await setupApplicationsFixture();
+    try {
+      await seedApplication({ id: 20, boarderId: 99 });
 
-    expect(missingResponse.status).toBe(404);
-    expect(await missingResponse.json()).toEqual({ error: 'Application not found' });
+      const missingResponse = await app.request(
+        'http://localhost/api/boarder/applications/404',
+        { headers: { 'X-User-ID': '7' } },
+        env
+      );
+      const unauthorizedOwnerResponse = await app.request(
+        'http://localhost/api/boarder/applications/20',
+        { headers: { 'X-User-ID': '7' } },
+        env
+      );
 
-    expect(unauthorizedOwnerResponse.status).toBe(404);
-    expect(await unauthorizedOwnerResponse.json()).toEqual({ error: 'Application not found' });
+      expect(missingResponse.status).toBe(404);
+      expect(await missingResponse.json()).toEqual({ error: 'Application not found' });
+
+      expect(unauthorizedOwnerResponse.status).toBe(404);
+      expect(await unauthorizedOwnerResponse.json()).toEqual({ error: 'Application not found' });
+    } finally {
+      await close();
+    }
   });
 });

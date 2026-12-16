@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import {
   acceptPropertyInvitation,
@@ -38,7 +38,7 @@ function formatInvitation(invitation: InvitationListItemRow) {
 }
 
 async function handleListLandlordInvitations(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {
@@ -55,7 +55,7 @@ async function handleListLandlordInvitations(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleAcceptLandlordInvitation(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {
@@ -118,7 +118,7 @@ async function handleAcceptLandlordInvitation(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleRejectLandlordInvitation(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {

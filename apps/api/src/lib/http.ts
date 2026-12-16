@@ -16,24 +16,46 @@ export interface ErrorBody {
 export const SCHEMA_STALE_CODE = 'database_schema_stale';
 export const SCHEMA_STALE_MESSAGE =
   'The database is missing the latest migration. Apply it with ' +
-  '`bun run --cwd apps/api migrate:local`, then try again.';
+  '`pnpm --filter @haven-space/api db:migrate`, then try again.';
 
-/*
-  SQLite reports a schema mismatch as a plain `Error`, not a typed exception, so
-  the detection has to be message-based. Kept deliberately narrow: these are the
-  three phrasings SQLite/D1 use for "this column or table is not there", and a
-  genuine query bug still falls through to the generic 500 (and its stack is
-  still logged by `app.onError`).
-*/
-const SCHEMA_STALE_PATTERNS = [/no such column/i, /no such table/i, /has no column named/i];
+const SCHEMA_STALE_CODES = new Set(['42P01', '42703']);
+const SCHEMA_STALE_PATTERNS = [
+  /relation .* does not exist/i,
+  /column .* does not exist/i,
+  /no such column/i,
+  /no such table/i,
+  /has no column named/i,
+];
 
-/** True when an error is SQLite telling us the schema predates the query. */
-export function isSchemaStaleError(error: unknown): boolean {
-  if (!(error instanceof Error)) {
+function matchesSchemaStale(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
     return false;
   }
 
-  return SCHEMA_STALE_PATTERNS.some(pattern => pattern.test(error.message));
+  const code = (error as { code?: unknown }).code;
+  if (typeof code === 'string' && SCHEMA_STALE_CODES.has(code)) {
+    return true;
+  }
+
+  const message = (error as { message?: unknown }).message;
+  if (typeof message === 'string' && SCHEMA_STALE_PATTERNS.some(p => p.test(message))) {
+    return true;
+  }
+
+  return false;
+}
+
+/** True when Postgres (or Drizzle wrapping a PG error) reports a missing table or column. */
+export function isSchemaStaleError(error: unknown): boolean {
+  if (matchesSchemaStale(error)) {
+    return true;
+  }
+
+  if (error && typeof error === 'object' && 'cause' in error) {
+    return matchesSchemaStale((error as { cause?: unknown }).cause);
+  }
+
+  return false;
 }
 
 export class HttpError extends Error {

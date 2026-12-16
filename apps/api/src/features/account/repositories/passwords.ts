@@ -1,3 +1,7 @@
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+
+import { passwordResetRequests, users, type Database } from '../../../db';
+
 export interface PasswordUserRow {
   id: number;
   email: string;
@@ -12,206 +16,195 @@ export interface PasswordResetRow {
   reset_code: string;
   expires_at: number;
   attempts: number;
-  is_used: number;
+  is_used: boolean;
 }
 
 export async function findPasswordUserById(
-  db: D1Database,
+  db: Database,
   userId: number
 ): Promise<PasswordUserRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id, email, password_hash, google_id
-        FROM users
-        WHERE id = ?
-          AND deleted_at IS NULL
-        LIMIT 1
-      `
-    )
-    .bind(userId)
-    .first<PasswordUserRow>();
+  const [row] = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      password_hash: users.password_hash,
+      google_id: users.google_id,
+    })
+    .from(users)
+    .where(and(eq(users.id, userId), isNull(users.deleted_at)))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function findPasswordUserByEmail(
-  db: D1Database,
+  db: Database,
   email: string
 ): Promise<PasswordUserRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id, email, password_hash, google_id
-        FROM users
-        WHERE lower(email) = lower(?)
-          AND deleted_at IS NULL
-        LIMIT 1
-      `
-    )
-    .bind(email)
-    .first<PasswordUserRow>();
+  const [row] = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      password_hash: users.password_hash,
+      google_id: users.google_id,
+    })
+    .from(users)
+    .where(and(sql`lower(${users.email}) = lower(${email})`, isNull(users.deleted_at)))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function updatePasswordHash(
-  db: D1Database,
+  db: Database,
   userId: number,
   passwordHash: string
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE users
-        SET password_hash = ?,
-            password_updated_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(passwordHash, userId)
-    .run();
+  const rows = await db
+    .update(users)
+    .set({
+      password_hash: passwordHash,
+      password_updated_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(and(eq(users.id, userId), isNull(users.deleted_at)))
+    .returning({ id: users.id });
 
-  return result.meta.changes ?? 0;
+  return rows.length;
 }
 
 export async function findActivePasswordResetRequest(
-  db: D1Database,
+  db: Database,
   userId: number,
   now: number
 ): Promise<{ id: number } | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id
-        FROM password_reset_requests
-        WHERE user_id = ?
-          AND is_used = 0
-          AND expires_at > ?
-        ORDER BY created_at DESC
-        LIMIT 1
-      `
+  const [row] = await db
+    .select({ id: passwordResetRequests.id })
+    .from(passwordResetRequests)
+    .where(
+      and(
+        eq(passwordResetRequests.user_id, userId),
+        eq(passwordResetRequests.is_used, false),
+        gt(passwordResetRequests.expires_at, now)
+      )
     )
-    .bind(userId, now)
-    .first<{ id: number }>();
+    .orderBy(desc(passwordResetRequests.created_at))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function upsertPasswordResetRequest(
-  db: D1Database,
+  db: Database,
   input: { userId: number; email: string; resetCode: string; expiresAt: number; now: number }
 ): Promise<number> {
   const existing = await findActivePasswordResetRequest(db, input.userId, input.now);
 
   if (existing) {
     await db
-      .prepare(
-        `
-          UPDATE password_reset_requests
-          SET reset_code = ?,
-              expires_at = ?,
-              attempts = 0,
-              updated_at = ?
-          WHERE id = ?
-        `
-      )
-      .bind(input.resetCode, input.expiresAt, input.now, existing.id)
-      .run();
+      .update(passwordResetRequests)
+      .set({
+        reset_code: input.resetCode,
+        expires_at: input.expiresAt,
+        attempts: 0,
+        updated_at: input.now,
+      })
+      .where(eq(passwordResetRequests.id, existing.id));
 
     return Number(existing.id);
   }
 
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO password_reset_requests (
-          user_id,
-          email,
-          reset_code,
-          expires_at,
-          attempts,
-          is_used,
-          created_at
-        )
-        VALUES (?, ?, ?, ?, 0, 0, ?)
-      `
-    )
-    .bind(input.userId, input.email, input.resetCode, input.expiresAt, input.now)
-    .run();
+  const [row] = await db
+    .insert(passwordResetRequests)
+    .values({
+      user_id: input.userId,
+      email: input.email,
+      reset_code: input.resetCode,
+      expires_at: input.expiresAt,
+      attempts: 0,
+      is_used: false,
+      created_at: input.now,
+    })
+    .returning({ id: passwordResetRequests.id });
 
-  return Number(result.meta.last_row_id);
+  return Number(row?.id);
 }
 
+const passwordResetColumns = {
+  id: passwordResetRequests.id,
+  user_id: passwordResetRequests.user_id,
+  email: passwordResetRequests.email,
+  reset_code: passwordResetRequests.reset_code,
+  expires_at: passwordResetRequests.expires_at,
+  attempts: passwordResetRequests.attempts,
+  is_used: passwordResetRequests.is_used,
+};
+
 export async function findPasswordResetByCode(
-  db: D1Database,
+  db: Database,
   email: string,
   code: string
 ): Promise<PasswordResetRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id, user_id, email, reset_code, expires_at, attempts, is_used
-        FROM password_reset_requests
-        WHERE lower(email) = lower(?)
-          AND reset_code = ?
-          AND is_used = 0
-        ORDER BY created_at DESC
-        LIMIT 1
-      `
+  const [row] = await db
+    .select(passwordResetColumns)
+    .from(passwordResetRequests)
+    .where(
+      and(
+        sql`lower(${passwordResetRequests.email}) = lower(${email})`,
+        eq(passwordResetRequests.reset_code, code),
+        eq(passwordResetRequests.is_used, false)
+      )
     )
-    .bind(email, code)
-    .first<PasswordResetRow>();
+    .orderBy(desc(passwordResetRequests.created_at))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function findPasswordResetByIdAndEmail(
-  db: D1Database,
+  db: Database,
   requestId: number,
   email: string
 ): Promise<PasswordResetRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id, user_id, email, reset_code, expires_at, attempts, is_used
-        FROM password_reset_requests
-        WHERE id = ?
-          AND lower(email) = lower(?)
-          AND is_used = 0
-        LIMIT 1
-      `
+  const [row] = await db
+    .select(passwordResetColumns)
+    .from(passwordResetRequests)
+    .where(
+      and(
+        eq(passwordResetRequests.id, requestId),
+        sql`lower(${passwordResetRequests.email}) = lower(${email})`,
+        eq(passwordResetRequests.is_used, false)
+      )
     )
-    .bind(requestId, email)
-    .first<PasswordResetRow>();
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function incrementPasswordResetAttempts(
-  db: D1Database,
+  db: Database,
   requestId: number
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE password_reset_requests
-        SET attempts = attempts + 1,
-            updated_at = ?
-        WHERE id = ?
-      `
-    )
-    .bind(Math.floor(Date.now() / 1000), requestId)
-    .run();
+    .update(passwordResetRequests)
+    .set({
+      attempts: sql`${passwordResetRequests.attempts} + 1`,
+      updated_at: Math.floor(Date.now() / 1000),
+    })
+    .where(eq(passwordResetRequests.id, requestId));
 }
 
 export async function markPasswordResetUsed(
-  db: D1Database,
+  db: Database,
   requestId: number,
   usedAt: number
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE password_reset_requests
-        SET is_used = 1,
-            used_at = ?,
-            updated_at = ?
-        WHERE id = ?
-      `
-    )
-    .bind(usedAt, usedAt, requestId)
-    .run();
+    .update(passwordResetRequests)
+    .set({
+      is_used: true,
+      used_at: usedAt,
+      updated_at: usedAt,
+    })
+    .where(eq(passwordResetRequests.id, requestId));
 }

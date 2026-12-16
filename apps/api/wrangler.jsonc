@@ -3,6 +3,7 @@
   "name": "haven-space-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-05-28",
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "placement": {
     "mode": "smart"
@@ -34,14 +35,20 @@
       },
       "triggers": {
         "crons": ["0 17 * * *"]
-      }
+      },
+      // Replace with your staging Hyperdrive config ID before running `pnpm cf:api:deploy:staging`.
+      "hyperdrive": [
+        {
+          "binding": "HYPERDRIVE",
+          "id": "00000000000000000000000000000000"
+        }
+      ]
     }
   },
-  "d1_databases": [
+  "hyperdrive": [
     {
-      "binding": "DB",
-      "database_name": "haven-space",
-      "database_id": "bc45d25b-7e79-4418-9f8c-b53b206ffc44"
+      "binding": "HYPERDRIVE",
+      "id": "e49150933d044c13a87221201969de01"
     }
   ]
 }

@@ -1,7 +1,8 @@
 import type { Hono } from 'hono';
 
+import { pgErrorCode, type Database } from '../../../db';
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { HttpError, jsonResponse } from '../../../lib/http';
 import { computeMatch } from '../roommate-match';
 import { readJsonObject } from '../../../lib/validation';
@@ -47,12 +48,12 @@ function linkPayload(row: RoommateLinkRow, viewerId: number) {
   };
 }
 
-async function displayName(db: D1Database, userId: number): Promise<string> {
+async function displayName(db: Database, userId: number): Promise<string> {
   return (await findRoommateProfile(db, userId))?.display_name ?? 'A boarder';
 }
 
 function notify(
-  db: D1Database,
+  db: Database,
   userId: number,
   type: string,
   title: string,
@@ -70,7 +71,7 @@ function notify(
 
 /** The live connection the caller belongs to, or 404. */
 export async function requireConnection(
-  db: D1Database,
+  db: Database,
   id: number,
   userId: number
 ): Promise<RoommateRequestRow & { other_id: number }> {
@@ -90,7 +91,7 @@ export async function requireConnection(
 
 export function registerRequestRoutes(routes: Hono<{ Bindings: Env }>) {
   routes.get('/api/roommates/requests', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const rows = await listRoommateRequestsForUser(db, user.user_id);
 
@@ -99,7 +100,7 @@ export function registerRequestRoutes(routes: Hono<{ Bindings: Env }>) {
 
   /** Send a request (issue #101 §6): no self, no inactive target, no blocks, no duplicates. */
   routes.post('/api/roommates/requests', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const body = await readJsonObject(c.req.raw);
     const receiverId = Number(body.receiver_id);
@@ -135,15 +136,19 @@ export function registerRequestRoutes(routes: Hono<{ Bindings: Env }>) {
     }
 
     if (!computeMatch(sender, receiver).eligible) {
-      throw new HttpError(422, "Your preferences or theirs rule this match out", {
+      throw new HttpError(422, 'Your preferences or theirs rule this match out', {
         code: 'not_eligible',
       });
     }
 
     if (await findActivePairLink(db, user.user_id, receiverId)) {
-      throw new HttpError(409, 'You already have a pending request or connection with this boarder', {
-        code: 'duplicate_request',
-      });
+      throw new HttpError(
+        409,
+        'You already have a pending request or connection with this boarder',
+        {
+          code: 'duplicate_request',
+        }
+      );
     }
 
     let id: number;
@@ -152,10 +157,14 @@ export function registerRequestRoutes(routes: Hono<{ Bindings: Env }>) {
       id = await insertRoommateRequest(db, { senderId: user.user_id, receiverId, message });
     } catch (error) {
       // The partial unique index catches a race between two simultaneous sends.
-      if (String(error).includes('UNIQUE')) {
-        throw new HttpError(409, 'You already have a pending request or connection with this boarder', {
-          code: 'duplicate_request',
-        });
+      if (pgErrorCode(error) === '23505') {
+        throw new HttpError(
+          409,
+          'You already have a pending request or connection with this boarder',
+          {
+            code: 'duplicate_request',
+          }
+        );
       }
 
       throw error;
@@ -175,7 +184,7 @@ export function registerRequestRoutes(routes: Hono<{ Bindings: Env }>) {
 
   for (const action of ['accept', 'reject'] as const) {
     routes.post(`/api/roommates/requests/:id/${action}`, async c => {
-      const db = requireD1(c.env);
+      const db = requireDb(c.env);
       const user = await requireBoarder(c);
       const id = requireRouteId(c.req.param('id'));
       const request = await findRoommateRequest(db, id);
@@ -215,7 +224,7 @@ export function registerRequestRoutes(routes: Hono<{ Bindings: Env }>) {
   }
 
   routes.post('/api/roommates/requests/:id/cancel', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const id = requireRouteId(c.req.param('id'));
     const request = await findRoommateRequest(db, id);
@@ -241,7 +250,7 @@ export function registerRequestRoutes(routes: Hono<{ Bindings: Env }>) {
   });
 
   routes.get('/api/roommates/connections', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const rows = await listConnectionsForUser(db, user.user_id);
 
@@ -250,7 +259,7 @@ export function registerRequestRoutes(routes: Hono<{ Bindings: Env }>) {
 
   /** Disconnect (issue #101 §7). The thread stays readable but closes for sending. */
   routes.delete('/api/roommates/connections/:id', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const id = requireRouteId(c.req.param('id'));
     const connection = await requireConnection(db, id, user.user_id);
@@ -276,7 +285,7 @@ export function registerRequestRoutes(routes: Hono<{ Bindings: Env }>) {
    * connection can open one; the lower user id fills the landlord slot.
    */
   routes.post('/api/roommates/connections/:id/thread', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const connection = await requireConnection(db, requireRouteId(c.req.param('id')), user.user_id);
     const existing = await findRoommateThreadId(db, user.user_id, connection.other_id);

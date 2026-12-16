@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import {
@@ -124,7 +124,7 @@ export async function handleGoogleCallback(c: Context<{ Bindings: Env }>): Promi
   }
 
   try {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const googleAccessToken = await googleTokens(c, code);
     const profile = await googleProfile(googleAccessToken);
     let resolution = await resolveGoogleUser(db, profile);
@@ -211,7 +211,7 @@ export async function handleGoogleCallback(c: Context<{ Bindings: Env }>): Promi
 }
 
 export async function handleGoogleComplete(c: Context<{ Bindings: Env }>): Promise<Response> {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const body = await readJsonObject(c.req.raw);
   const pendingToken = stringField(body, 'pendingToken');
 

@@ -1,5 +1,8 @@
+import { and, eq, isNull, sql } from 'drizzle-orm';
+
+import { announcementProperties, announcements, notifications, type Database } from '../../../db';
 import { mutedRecipientIds } from '../../account/repositories/notification-preferences';
-import { manageableAnnouncementClause } from './announcements';
+import { manageableAnnouncementCondition } from './announcements';
 
 export interface AnnouncementInput {
   landlordId: number;
@@ -10,8 +13,8 @@ export interface AnnouncementInput {
   publishDate: string;
 }
 
-function insertedId(result: D1Result, label: string): number {
-  const id = Number(result.meta.last_row_id);
+function requireInsertedId(row: { id: number } | undefined, label: string): number {
+  const id = Number(row?.id);
 
   if (!Number.isFinite(id) || id <= 0) {
     throw new Error(`${label} insert did not return an ID`);
@@ -20,153 +23,129 @@ function insertedId(result: D1Result, label: string): number {
   return id;
 }
 
-export async function createAnnouncement(
-  db: D1Database,
-  input: AnnouncementInput
-): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO announcements (landlord_id, title, description, category, priority, publish_date)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `
-    )
-    .bind(
-      input.landlordId,
-      input.title,
-      input.description,
-      input.category,
-      input.priority,
-      input.publishDate
-    )
-    .run();
+export async function createAnnouncement(db: Database, input: AnnouncementInput): Promise<number> {
+  const [inserted] = await db
+    .insert(announcements)
+    .values({
+      landlord_id: input.landlordId,
+      title: input.title,
+      description: input.description,
+      category: input.category,
+      priority: input.priority,
+      publish_date: input.publishDate,
+    })
+    .returning({ id: announcements.id });
 
-  return insertedId(result, 'Announcement');
+  return requireInsertedId(inserted, 'Announcement');
 }
 
 export async function updateAnnouncement(
-  db: D1Database,
+  db: Database,
   announcementId: number,
   input: AnnouncementInput
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE announcements
-        SET title = ?,
-            description = ?,
-            category = ?,
-            priority = ?,
-            publish_date = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND deleted_at IS NULL
-          AND ${manageableAnnouncementClause('announcements')}
-      `
-    )
-    .bind(
-      input.title,
-      input.description,
-      input.category,
-      input.priority,
-      input.publishDate,
-      announcementId,
-      input.landlordId,
-      input.landlordId,
-      input.landlordId,
-      input.landlordId,
-      input.landlordId
-    )
-    .run();
+    .update(announcements)
+    .set({
+      title: input.title,
+      description: input.description,
+      category: input.category,
+      priority: input.priority,
+      publish_date: input.publishDate,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(announcements.id, announcementId),
+        isNull(announcements.deleted_at),
+        manageableAnnouncementCondition(input.landlordId)
+      )
+    );
 }
 
 export async function replaceAnnouncementTargets(
-  db: D1Database,
+  db: Database,
   announcementId: number,
   propertyIds: number[]
 ): Promise<void> {
   await db
-    .prepare('DELETE FROM announcement_properties WHERE announcement_id = ?')
-    .bind(announcementId)
-    .run();
+    .delete(announcementProperties)
+    .where(eq(announcementProperties.announcement_id, announcementId));
 
-  for (const propertyId of propertyIds) {
-    await db
-      .prepare(
-        `
-          INSERT OR IGNORE INTO announcement_properties (announcement_id, property_id)
-          VALUES (?, ?)
-        `
-      )
-      .bind(announcementId, propertyId)
-      .run();
+  if (propertyIds.length === 0) {
+    return;
   }
+
+  await db
+    .insert(announcementProperties)
+    .values(propertyIds.map(property_id => ({ announcement_id: announcementId, property_id })))
+    .onConflictDoNothing();
 }
 
 export async function softDeleteAnnouncement(
-  db: D1Database,
+  db: Database,
   announcementId: number,
   landlordId: number
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE announcements
-        SET deleted_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND deleted_at IS NULL
-          AND ${manageableAnnouncementClause('announcements')}
-      `
+  const rows = await db
+    .update(announcements)
+    .set({
+      deleted_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(announcements.id, announcementId),
+        isNull(announcements.deleted_at),
+        manageableAnnouncementCondition(landlordId)
+      )
     )
-    .bind(announcementId, landlordId, landlordId, landlordId, landlordId, landlordId)
-    .run();
+    .returning({ id: announcements.id });
 
-  return Number(result.meta.changes ?? 0);
+  return rows.length;
 }
 
 export async function incrementAnnouncementView(
-  db: D1Database,
+  db: Database,
   announcementId: number
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE announcements
-        SET view_count = view_count + 1,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(announcementId)
-    .run();
+    .update(announcements)
+    .set({
+      view_count: sql`${announcements.view_count} + 1`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(announcements.id, announcementId));
 }
 
 export async function createAnnouncementNotifications(
-  db: D1Database,
+  db: Database,
   boarderIds: number[],
   announcementId: number,
   landlordId: number,
   title: string
 ): Promise<void> {
-  const metadata = JSON.stringify({ announcement_id: announcementId, landlord_id: landlordId });
+  if (boarderIds.length === 0) {
+    return;
+  }
+
+  const metadata = { announcement_id: announcementId, landlord_id: landlordId };
   // One query for the whole fan-out: muting is per user and the defaults (row
   // absent) are announcements-on (spec `settings-signin-method` §7.3).
   const muted = await mutedRecipientIds(db, boarderIds, 'announcements');
 
-  for (const boarderId of boarderIds) {
-    if (muted.has(Number(boarderId))) {
-      continue;
-    }
-
-    await db
-      .prepare(
-        `
-          INSERT INTO notifications (user_id, type, title, message, metadata)
-          VALUES (?, 'announcement', 'New Announcement', ?, ?)
-        `
-      )
-      .bind(boarderId, title, metadata)
-      .run();
+  const recipients = boarderIds.filter(boarderId => !muted.has(Number(boarderId)));
+  if (recipients.length === 0) {
+    return;
   }
+
+  await db.insert(notifications).values(
+    recipients.map(boarderId => ({
+      user_id: boarderId,
+      type: 'announcement',
+      title: 'New Announcement',
+      message: title,
+      metadata,
+    }))
+  );
 }

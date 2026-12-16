@@ -1,8 +1,9 @@
 import type { Context } from 'hono';
 
+import type { Database } from '../../../db';
 import type { Env } from '../../../env';
 import { authorizeUser, type AuthenticatedUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { HttpError } from '../../../lib/http';
 import { isJsonRecord } from '../../../lib/validation';
 import {
@@ -35,7 +36,7 @@ export function positiveInt(value: unknown): number | null {
 export async function requireMessagingUser(
   c: Context<{ Bindings: Env }>
 ): Promise<AuthenticatedUser> {
-  return authorizeUser(requireD1(c.env), c.req.raw, ['boarder', 'landlord'], c.env.JWT_SECRET);
+  return authorizeUser(requireDb(c.env), c.req.raw, ['boarder', 'landlord'], c.env.JWT_SECRET);
 }
 
 export function sideForUser(thread: MessageThreadRow, userId: number): MessageSide | null {
@@ -51,7 +52,7 @@ export function counterpartIdFor(thread: MessageThreadRow, side: MessageSide): n
 
 /** 404 for an unknown thread, 403 for a real thread the caller is not part of. */
 export async function requireParticipant(
-  db: D1Database,
+  db: Database,
   threadId: number,
   userId: number
 ): Promise<{ thread: MessageThreadRow; side: MessageSide }> {
@@ -109,7 +110,7 @@ export function parseAttachments(value: unknown): MessageAttachmentInput[] {
   });
 }
 
-export async function messageWithAttachments(db: D1Database, message: MessageRow) {
+export async function messageWithAttachments(db: Database, message: MessageRow) {
   const attachments = await listAttachmentsForMessages(db, [message.id]);
 
   return {
@@ -127,7 +128,7 @@ export async function messageWithAttachments(db: D1Database, message: MessageRow
 }
 
 export async function threadPayload(
-  db: D1Database,
+  db: Database,
   input: { thread: MessageThreadRow; userId: number }
 ) {
   const summary = await findMessageThreadSummary(db, {

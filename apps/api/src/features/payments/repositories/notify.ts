@@ -1,3 +1,5 @@
+import { notifications, type Database } from '../../../db';
+
 /**
  * Payment notification inserts.
  *
@@ -14,22 +16,14 @@ export interface PaymentNotificationInput {
 }
 
 export async function insertNotification(
-  db: D1Database,
+  db: Database,
   input: PaymentNotificationInput
 ): Promise<void> {
-  await db
-    .prepare(
-      `
-        INSERT INTO notifications (user_id, type, title, message, metadata)
-        VALUES (?, ?, ?, ?, ?)
-      `
-    )
-    .bind(
-      input.userId,
-      input.type,
-      input.title,
-      input.message,
-      JSON.stringify(input.metadata ?? {})
-    )
-    .run();
+  await db.insert(notifications).values({
+    user_id: input.userId,
+    type: input.type,
+    title: input.title,
+    message: input.message,
+    metadata: input.metadata ?? {},
+  });
 }

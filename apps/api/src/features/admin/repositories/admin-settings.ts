@@ -1,4 +1,8 @@
+import { sql } from 'drizzle-orm';
+
 import type { AdminSettings } from '@haven-space/contracts/admin';
+
+import { platformSettings, type Database } from '../../../db';
 
 const settingDefaults: AdminSettings = {
   maintenance_message: '',
@@ -10,19 +14,16 @@ const settingDefaults: AdminSettings = {
 
 export const allowedAdminSettingKeys = Object.keys(settingDefaults);
 
-export async function getAdminSettings(db: D1Database): Promise<AdminSettings> {
+export async function getAdminSettings(db: Database): Promise<AdminSettings> {
   const rows = await db
-    .prepare(
-      `
-        SELECT setting_key, setting_value
-        FROM platform_settings
-      `
-    )
-    .bind()
-    .all<{ setting_key: string; setting_value: string }>();
+    .select({
+      setting_key: platformSettings.setting_key,
+      setting_value: platformSettings.setting_value,
+    })
+    .from(platformSettings);
   const settings: AdminSettings = { ...settingDefaults };
 
-  for (const row of rows.results) {
+  for (const row of rows) {
     if (allowedAdminSettingKeys.includes(row.setting_key)) {
       settings[row.setting_key] = row.setting_value;
     }
@@ -31,21 +32,19 @@ export async function getAdminSettings(db: D1Database): Promise<AdminSettings> {
   return settings;
 }
 
-export async function upsertAdminSetting(
-  db: D1Database,
-  key: string,
-  value: string
-): Promise<void> {
+export async function upsertAdminSetting(db: Database, key: string, value: string): Promise<void> {
   await db
-    .prepare(
-      `
-        INSERT INTO platform_settings (setting_key, setting_value, updated_at)
-        VALUES (?, ?, CURRENT_TIMESTAMP)
-        ON CONFLICT(setting_key) DO UPDATE SET
-          setting_value = excluded.setting_value,
-          updated_at = CURRENT_TIMESTAMP
-      `
-    )
-    .bind(key, value)
-    .run();
+    .insert(platformSettings)
+    .values({
+      setting_key: key,
+      setting_value: value,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .onConflictDoUpdate({
+      target: platformSettings.setting_key,
+      set: {
+        setting_value: value,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      },
+    });
 }

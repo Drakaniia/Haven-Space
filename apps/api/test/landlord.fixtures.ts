@@ -1,142 +1,130 @@
+import type { PGlite } from '@electric-sql/pglite';
+
+import type { Database } from '../src/db';
 import type { Env } from '../src/env';
-import type {
-  LandlordAmenityRow,
-  LandlordPhotoRow,
-  LandlordPropertyDetailRow,
-  LandlordPropertyListRow,
-  LandlordPropertyUpdateRow,
-} from '../src/features/landlord/repositories/landlord-properties';
+import { createTestDb, type TestDbContext } from './pg';
 
-interface D1Response {
-  first?: unknown;
-  all?: unknown[];
-  run?: unknown;
-}
-
-function createSequenceDb(responses: D1Response[], capturedBinds: unknown[][] = []): D1Database {
-  const responseQueue = [...responses];
-
-  return {
-    prepare: () =>
-      ({
-        bind: (...values: unknown[]) => {
-          capturedBinds.push(values);
-          const response = responseQueue.shift() ?? {};
-
-          return {
-            first: async () => response.first ?? null,
-            all: async () => ({ results: response.all ?? [] }),
-            run: async () =>
-              response.run ?? {
-                success: true,
-                meta: { last_row_id: 0, changes: 0 },
-                results: [],
-              },
-          };
-        },
-      } as unknown as D1PreparedStatement),
-  } as unknown as D1Database;
-}
-
-export function createSequenceEnv(responses: D1Response[], capturedBinds: unknown[][] = []): Env {
+export function createLandlordEnv(db: Database): Env {
   return {
     APP_ENV: 'test',
     APP_ORIGIN: 'http://localhost',
     JWT_SECRET: 'test-secret',
-    DB: createSequenceDb(responses, capturedBinds),
+    TEST_DB: db,
   };
 }
 
-export const landlordUser = {
-  id: 3,
-  role: 'landlord',
-  is_verified: 1,
-  email_verified: 1,
-  account_status: 'active',
-};
+export async function seedLandlordUsers(pg: PGlite): Promise<void> {
+  await pg.exec(`
+    INSERT INTO users (id, first_name, last_name, email, role, is_verified, email_verified, account_status)
+    VALUES
+      (3, 'Lara', 'Landlord', 'lara@example.com', 'landlord', true, true, 'active'),
+      (7, 'Bea', 'Boarder', 'boarder@example.com', 'boarder', true, true, 'active');
+  `);
+}
 
-export const boarderUser = {
-  id: 7,
-  role: 'boarder',
-  is_verified: 1,
-  email_verified: 1,
-  account_status: 'active',
-};
+export async function createLandlordTestDb(): Promise<TestDbContext & { env: Env }> {
+  const ctx = await createTestDb();
+  await seedLandlordUsers(ctx.pg);
+  return { ...ctx, env: createLandlordEnv(ctx.db) };
+}
 
-export const propertyRow: LandlordPropertyListRow = {
-  id: 10,
-  title: 'Pine House',
-  description: 'Near campus',
-  address: '123 Mabini St',
-  city: 'Manila',
-  province: 'Metro Manila',
-  latitude: 14.5995,
-  longitude: 120.9842,
-  price: 4500,
-  status: 'available',
-  listing_moderation_status: 'published',
-  role: 'owner',
-  created_at: '2026-05-01 10:00:00',
-  rooms_count: 2,
-  occupied_rooms: 1,
-  monthly_revenue: 5000,
-  property_type: 'Apartment',
-  pending_applications: 3,
-  shared_landlord_count: 0,
-};
+export async function seedPineHouse(
+  pg: PGlite,
+  options: {
+    moderationStatus?: string;
+    withAddress?: boolean;
+    withLandlordProfile?: boolean;
+    roomsCount?: number;
+    withOccupiedRoom?: boolean;
+    withPendingApplications?: number;
+    withAmenities?: boolean;
+    withPhotos?: boolean;
+  } = {}
+): Promise<void> {
+  const {
+    moderationStatus = 'published',
+    withAddress = true,
+    withLandlordProfile = false,
+    roomsCount = 2,
+    withOccupiedRoom = false,
+    withPendingApplications = 0,
+    withAmenities = true,
+    withPhotos = true,
+  } = options;
 
-export const detailRow: LandlordPropertyDetailRow = {
-  id: 10,
-  title: 'Pine House',
-  description: 'Near campus',
-  property_type: 'boarding-house',
-  gender_preference: 'any',
-  address: '123 Mabini St',
-  latitude: 14.5995,
-  longitude: 120.9842,
-  city: 'Manila',
-  province: 'Metro Manila',
-  price: 4500,
-  deposit: 1000,
-  advance: '1 month',
-  min_stay: '6 months',
-  property_rules: 'No smoking',
-  status: 'available',
-  listing_moderation_status: 'published',
-  role: 'owner',
-  landlord_id: 3,
-  owner_first_name: 'Lara',
-  owner_last_name: 'Landlord',
-  owner_email: 'lara@example.com',
-  created_at: '2026-05-01 10:00:00',
-  rooms_count: 2,
-  occupied_rooms: 1,
-};
+  if (withLandlordProfile) {
+    await pg.exec(`
+      INSERT INTO landlord_profiles (user_id, property_type)
+      VALUES (3, 'Apartment');
+    `);
+  }
 
-export const updateRow: LandlordPropertyUpdateRow = {
-  id: 10,
-  address_id: 100,
-  title: 'Pine House',
-  description: 'Near campus',
-  price: 4500,
-  deposit: 1000,
-  advance: '1 month',
-  min_stay: '6 months',
-  property_rules: 'No smoking',
-  property_type: 'boarding-house',
-  gender_preference: 'any',
-  listing_moderation_status: 'published',
-};
+  if (withAddress) {
+    await pg.exec(`
+      INSERT INTO addresses (id, address_line_1, city, province, latitude, longitude)
+      VALUES (100, '123 Mabini St', 'Manila', 'Metro Manila', 14.5995, 120.9842);
+    `);
+  }
 
-export const amenities: LandlordAmenityRow[] = [
-  { property_id: 10, amenity_name: 'WiFi' },
-  { property_id: 10, amenity_name: 'Laundry' },
-];
+  await pg.query(
+    `
+      INSERT INTO properties (
+        id, landlord_id, address_id, title, description, property_type,
+        gender_preference, price, deposit, advance, min_stay, property_rules,
+        status, listing_moderation_status, created_at
+      )
+      VALUES (
+        10, 3, $1, 'Pine House', 'Near campus', 'boarding-house',
+        'any', 4500, 1000, '1 month', '6 months', 'No smoking',
+        'available', $2, '2026-05-01 10:00:00+00'
+      )
+    `,
+    [withAddress ? 100 : null, moderationStatus]
+  );
 
-export const photos: LandlordPhotoRow[] = [
-  { property_id: 10, photo_url: 'cover.jpg', is_cover: 1 },
-  { property_id: 10, photo_url: '/uploads/side.jpg', is_cover: 0 },
-];
+  for (let i = 1; i <= roomsCount; i += 1) {
+    const isOccupied = withOccupiedRoom && i === 1;
+    await pg.query(
+      `
+        INSERT INTO rooms (id, property_id, landlord_id, room_number, title, room_type, price, deposit, capacity, status)
+        VALUES ($1, 10, 3, $2, $3, 'private', $4, 1000, 1, $5)
+      `,
+      [
+        30 + i,
+        `Room ${i}`,
+        `Room ${i}`,
+        isOccupied ? 5000 : 4500,
+        isOccupied ? 'occupied' : 'available',
+      ]
+    );
+  }
+
+  for (let i = 0; i < withPendingApplications; i += 1) {
+    await pg.query(
+      `
+        INSERT INTO applications (boarder_id, landlord_id, room_id, message, status)
+        VALUES (7, 3, 31, $1, 'pending')
+      `,
+      [`App ${i + 1}`]
+    );
+  }
+
+  if (withAmenities) {
+    await pg.exec(`
+      INSERT INTO amenities (property_id, amenity_name)
+      VALUES (10, 'Laundry'), (10, 'WiFi');
+    `);
+  }
+
+  if (withPhotos) {
+    await pg.exec(`
+      INSERT INTO property_photos (property_id, photo_url, is_cover, display_order)
+      VALUES
+        (10, 'cover.jpg', true, 0),
+        (10, '/uploads/side.jpg', false, 1);
+    `);
+  }
+}
 
 export const createListingPayload = {
   propertyName: 'Pine House',

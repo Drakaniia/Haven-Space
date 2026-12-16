@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { HttpError, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import { insertAdminAuditLog } from '../../admin/repositories/admin-audit-log';
@@ -19,7 +19,7 @@ import {
 export function registerThreadActionRoutes(routes: Hono<{ Bindings: Env }>) {
   /** `POST /api/messages/threads/:id/read` — the only writer of read state (R8). */
   routes.post('/api/messages/threads/:id/read', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireMessagingUser(c);
     const threadId = positiveInt(c.req.param('id'));
 
@@ -35,7 +35,7 @@ export function registerThreadActionRoutes(routes: Hono<{ Bindings: Env }>) {
 
   /** `DELETE /api/messages/threads/:id` — per-side soft delete (R11). */
   routes.delete('/api/messages/threads/:id', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireMessagingUser(c);
     const threadId = positiveInt(c.req.param('id'));
 
@@ -51,7 +51,7 @@ export function registerThreadActionRoutes(routes: Hono<{ Bindings: Env }>) {
 
   /** `POST /api/messages/threads/:id/block` — reversible, messaging-only (D18/R6). */
   routes.post('/api/messages/threads/:id/block', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireMessagingUser(c);
     const threadId = positiveInt(c.req.param('id'));
 
@@ -78,7 +78,7 @@ export function registerThreadActionRoutes(routes: Hono<{ Bindings: Env }>) {
    * triage stays possible without admins reading content.
    */
   routes.post('/api/messages/threads/:id/report', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireMessagingUser(c);
     const threadId = positiveInt(c.req.param('id'));
 

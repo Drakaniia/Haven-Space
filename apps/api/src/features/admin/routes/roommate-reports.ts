@@ -1,7 +1,7 @@
 import type { Context, Hono } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import { insertAdminAuditLog } from '../repositories/admin-audit-log';
@@ -14,7 +14,7 @@ import {
 import { parsePositiveInt, requireAdmin } from './shared';
 
 async function handleList(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
 
   if (!(await requireAdmin(c))) {
     return errorResponse(403, 'Access denied. Admins only.');
@@ -26,7 +26,7 @@ async function handleList(c: Context<{ Bindings: Env }>) {
 
 /** `{ action: 'dismiss' | 'hide' }` on an open report; both land in the audit log. */
 async function handleResolve(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const admin = await requireAdmin(c);
 
   if (!admin) {
@@ -74,7 +74,7 @@ async function handleResolve(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleUnhide(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const admin = await requireAdmin(c);
 
   if (!admin) {
@@ -87,7 +87,13 @@ async function handleUnhide(c: Context<{ Bindings: Env }>) {
     return errorResponse(404, 'No hidden roommate profile for this user');
   }
 
-  await insertAdminAuditLog(db, admin.user_id, 'roommate_report', [userId], 'roommate_profile_unhidden');
+  await insertAdminAuditLog(
+    db,
+    admin.user_id,
+    'roommate_report',
+    [userId],
+    'roommate_profile_unhidden'
+  );
 
   return jsonResponse({ data: { user_id: userId, hidden: false } });
 }

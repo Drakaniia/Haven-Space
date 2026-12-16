@@ -1,3 +1,12 @@
+import { and, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
+
+import {
+  messageThreads,
+  roommateRequests,
+  roommateRoomProposals,
+  type Database,
+} from '../../../db';
+
 /**
  * Roommate requests and connections (issue #101). An accepted request *is* the
  * connection; ending it stamps `ended_at`. Every state change is a conditional
@@ -29,152 +38,198 @@ export interface RoommateLinkRow extends RoommateRequestRow {
   thread_id: number | null;
 }
 
-const activeLinkClause = `(status = 'pending' OR (status = 'accepted' AND ended_at IS NULL))`;
+function pairCondition(a: number, b: number) {
+  return or(
+    and(eq(roommateRequests.sender_id, a), eq(roommateRequests.receiver_id, b)),
+    and(eq(roommateRequests.sender_id, b), eq(roommateRequests.receiver_id, a))
+  );
+}
 
-const pairClause = `((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?))`;
+function activeLinkCondition() {
+  return or(
+    eq(roommateRequests.status, 'pending'),
+    and(eq(roommateRequests.status, 'accepted'), isNull(roommateRequests.ended_at))
+  );
+}
 
 export async function findRoommateRequest(
-  db: D1Database,
+  db: Database,
   id: number
 ): Promise<RoommateRequestRow | null> {
-  return await db
-    .prepare('SELECT * FROM roommate_requests WHERE id = ?')
-    .bind(id)
-    .first<RoommateRequestRow>();
+  const [row] = await db
+    .select()
+    .from(roommateRequests)
+    .where(eq(roommateRequests.id, id))
+    .limit(1);
+
+  return (row as RoommateRequestRow | undefined) ?? null;
 }
 
 /** The pending request or live connection between two users, if any. */
 export async function findActivePairLink(
-  db: D1Database,
+  db: Database,
   a: number,
   b: number
 ): Promise<RoommateRequestRow | null> {
-  return await db
-    .prepare(`SELECT * FROM roommate_requests WHERE ${pairClause} AND ${activeLinkClause}`)
-    .bind(a, b, b, a)
-    .first<RoommateRequestRow>();
+  const [row] = await db
+    .select()
+    .from(roommateRequests)
+    .where(and(pairCondition(a, b), activeLinkCondition()))
+    .limit(1);
+
+  return (row as RoommateRequestRow | undefined) ?? null;
 }
 
 export async function findActiveConnectionBetween(
-  db: D1Database,
+  db: Database,
   a: number,
   b: number
 ): Promise<RoommateRequestRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT * FROM roommate_requests
-        WHERE ${pairClause} AND status = 'accepted' AND ended_at IS NULL
-      `
+  const [row] = await db
+    .select()
+    .from(roommateRequests)
+    .where(
+      and(
+        pairCondition(a, b),
+        eq(roommateRequests.status, 'accepted'),
+        isNull(roommateRequests.ended_at)
+      )
     )
-    .bind(a, b, b, a)
-    .first<RoommateRequestRow>();
+    .limit(1);
+
+  return (row as RoommateRequestRow | undefined) ?? null;
 }
 
 export async function insertRoommateRequest(
-  db: D1Database,
+  db: Database,
   input: { senderId: number; receiverId: number; message: string }
 ): Promise<number> {
-  const result = await db
-    .prepare('INSERT INTO roommate_requests (sender_id, receiver_id, message) VALUES (?, ?, ?)')
-    .bind(input.senderId, input.receiverId, input.message)
-    .run();
+  const [created] = await db
+    .insert(roommateRequests)
+    .values({
+      sender_id: input.senderId,
+      receiver_id: input.receiverId,
+      message: input.message,
+    })
+    .returning({ id: roommateRequests.id });
 
-  return Number(result.meta.last_row_id);
+  return Number(created?.id ?? 0);
 }
 
 /** Receiver accepts or rejects a pending request. False when it was not pending. */
 export async function respondToRoommateRequest(
-  db: D1Database,
+  db: Database,
   input: { id: number; receiverId: number; status: 'accepted' | 'rejected' }
 ): Promise<boolean> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE roommate_requests
-        SET status = ?, responded_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ? AND receiver_id = ? AND status = 'pending'
-      `
+  const updated = await db
+    .update(roommateRequests)
+    .set({
+      status: input.status,
+      responded_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(roommateRequests.id, input.id),
+        eq(roommateRequests.receiver_id, input.receiverId),
+        eq(roommateRequests.status, 'pending')
+      )
     )
-    .bind(input.status, input.id, input.receiverId)
-    .run();
+    .returning({ id: roommateRequests.id });
 
-  return Number(result.meta.changes ?? 0) > 0;
+  return updated.length > 0;
 }
 
 export async function cancelRoommateRequest(
-  db: D1Database,
+  db: Database,
   input: { id: number; senderId: number }
 ): Promise<boolean> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE roommate_requests
-        SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-        WHERE id = ? AND sender_id = ? AND status = 'pending'
-      `
+  const updated = await db
+    .update(roommateRequests)
+    .set({
+      status: 'cancelled',
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(roommateRequests.id, input.id),
+        eq(roommateRequests.sender_id, input.senderId),
+        eq(roommateRequests.status, 'pending')
+      )
     )
-    .bind(input.id, input.senderId)
-    .run();
+    .returning({ id: roommateRequests.id });
 
-  return Number(result.meta.changes ?? 0) > 0;
+  return updated.length > 0;
 }
 
 /** Either member ends a live connection; pending room proposals die with it. */
 export async function endRoommateConnection(
-  db: D1Database,
+  db: Database,
   input: { id: number; userId: number }
 ): Promise<boolean> {
-  const [ended] = await db.batch([
-    db
-      .prepare(
-        `
-          UPDATE roommate_requests
-          SET ended_at = CURRENT_TIMESTAMP, ended_by = ?, updated_at = CURRENT_TIMESTAMP
-          WHERE id = ? AND status = 'accepted' AND ended_at IS NULL
-            AND (sender_id = ? OR receiver_id = ?)
-        `
+  return await db.transaction(async tx => {
+    const ended = await tx
+      .update(roommateRequests)
+      .set({
+        ended_at: sql`CURRENT_TIMESTAMP`,
+        ended_by: input.userId,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(
+        and(
+          eq(roommateRequests.id, input.id),
+          eq(roommateRequests.status, 'accepted'),
+          isNull(roommateRequests.ended_at),
+          or(
+            eq(roommateRequests.sender_id, input.userId),
+            eq(roommateRequests.receiver_id, input.userId)
+          )
+        )
       )
-      .bind(input.userId, input.id, input.userId, input.userId),
-    db
-      .prepare(
-        `
-          UPDATE roommate_room_proposals
-          SET status = 'cancelled', responded_at = CURRENT_TIMESTAMP
-          WHERE connection_id = ? AND status = 'pending'
-            AND EXISTS (SELECT 1 FROM roommate_requests WHERE id = ? AND ended_at IS NOT NULL)
-        `
-      )
-      .bind(input.id, input.id),
-  ]);
+      .returning({ id: roommateRequests.id });
 
-  return Number(ended.meta.changes ?? 0) > 0;
+    if (ended.length === 0) {
+      return false;
+    }
+
+    await tx
+      .update(roommateRoomProposals)
+      .set({
+        status: 'cancelled',
+        responded_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(
+        and(
+          eq(roommateRoomProposals.connection_id, input.id),
+          eq(roommateRoomProposals.status, 'pending')
+        )
+      );
+
+    return true;
+  });
 }
 
 /** Withdraws any pending request between two users, in either direction (on block). */
 export async function cancelPendingRequestsBetween(
-  db: D1Database,
+  db: Database,
   a: number,
   b: number
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE roommate_requests
-        SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-        WHERE ${pairClause} AND status = 'pending'
-      `
-    )
-    .bind(a, b, b, a)
-    .run();
+    .update(roommateRequests)
+    .set({
+      status: 'cancelled',
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(and(pairCondition(a, b), eq(roommateRequests.status, 'pending')));
 }
 
-function linkSelect(where: string): string {
-  return `
+function linkSelect(userId: number, where: SQL): SQL {
+  return sql`
     SELECT rr.*,
            cp.user_id AS counterpart_id,
            cp.display_name AS counterpart_name,
-           CASE WHEN cp.show_photo = 1 THEN COALESCE(NULLIF(cu.avatar_url, ''), cu.google_picture) END
+           CASE WHEN cp.show_photo = true THEN COALESCE(NULLIF(cu.avatar_url, ''), cu.google_picture) END
              AS counterpart_photo,
            cp.preferred_city AS counterpart_city,
            cp.occupation_type AS counterpart_occupation,
@@ -182,80 +237,79 @@ function linkSelect(where: string): string {
            (
              SELECT t.id FROM message_threads t
              WHERE t.kind = 'roommate'
-               AND t.landlord_id = min(rr.sender_id, rr.receiver_id)
-               AND t.boarder_id = max(rr.sender_id, rr.receiver_id)
+               AND t.landlord_id = LEAST(rr.sender_id, rr.receiver_id)
+               AND t.boarder_id = GREATEST(rr.sender_id, rr.receiver_id)
+             LIMIT 1
            ) AS thread_id
     FROM roommate_requests rr
-    JOIN users cu ON cu.id = CASE WHEN rr.sender_id = ? THEN rr.receiver_id ELSE rr.sender_id END
+    JOIN users cu ON cu.id = CASE WHEN rr.sender_id = ${userId} THEN rr.receiver_id ELSE rr.sender_id END
     LEFT JOIN roommate_profiles cp ON cp.user_id = cu.id
-    WHERE (rr.sender_id = ? OR rr.receiver_id = ?) AND ${where}
+    WHERE (rr.sender_id = ${userId} OR rr.receiver_id = ${userId}) AND ${where}
     ORDER BY rr.updated_at DESC, rr.id DESC
   `;
 }
 
 /** Incoming and outgoing requests, newest first (pending plus the last 50 decided). */
 export async function listRoommateRequestsForUser(
-  db: D1Database,
+  db: Database,
   userId: number
 ): Promise<RoommateLinkRow[]> {
-  const result = await db
-    .prepare(`${linkSelect("rr.status <> 'accepted'")} LIMIT 100`)
-    .bind(userId, userId, userId)
-    .all<RoommateLinkRow>();
+  const result = await db.execute(sql`
+    ${linkSelect(userId, sql`rr.status <> 'accepted'`)}
+    LIMIT 100
+  `);
 
-  return result.results ?? [];
+  return (result.rows as unknown as RoommateLinkRow[]) ?? [];
 }
 
 export async function listConnectionsForUser(
-  db: D1Database,
+  db: Database,
   userId: number
 ): Promise<RoommateLinkRow[]> {
-  const result = await db
-    .prepare(linkSelect("rr.status = 'accepted' AND rr.ended_at IS NULL"))
-    .bind(userId, userId, userId)
-    .all<RoommateLinkRow>();
+  const result = await db.execute(
+    linkSelect(userId, sql`rr.status = 'accepted' AND rr.ended_at IS NULL`)
+  );
 
-  return result.results ?? [];
+  return (result.rows as unknown as RoommateLinkRow[]) ?? [];
 }
 
 /** Every pending request or live connection the viewer has, keyed by the other user. */
 export async function listActiveLinksForUser(
-  db: D1Database,
+  db: Database,
   userId: number
 ): Promise<Map<number, RoommateRequestRow>> {
-  const result = await db
-    .prepare(
-      `
-        SELECT * FROM roommate_requests
-        WHERE (sender_id = ? OR receiver_id = ?) AND ${activeLinkClause}
-      `
-    )
-    .bind(userId, userId)
-    .all<RoommateRequestRow>();
+  const rows = (await db
+    .select()
+    .from(roommateRequests)
+    .where(
+      and(
+        or(eq(roommateRequests.sender_id, userId), eq(roommateRequests.receiver_id, userId)),
+        activeLinkCondition()
+      )
+    )) as RoommateRequestRow[];
 
   return new Map(
-    (result.results ?? []).map(row => [
-      row.sender_id === userId ? row.receiver_id : row.sender_id,
-      row,
-    ])
+    rows.map(row => [row.sender_id === userId ? row.receiver_id : row.sender_id, row])
   );
 }
 
 /** The roommate thread for a pair, if one was ever opened. */
 export async function findRoommateThreadId(
-  db: D1Database,
+  db: Database,
   a: number,
   b: number
 ): Promise<number | null> {
-  const row = await db
-    .prepare(
-      `
-        SELECT id FROM message_threads
-        WHERE kind = 'roommate' AND landlord_id = ? AND boarder_id = ?
-      `
+  const [row] = await db
+    .select({ id: messageThreads.id })
+    .from(messageThreads)
+    .where(
+      and(
+        eq(messageThreads.kind, 'roommate'),
+        eq(messageThreads.landlord_id, Math.min(a, b)),
+        eq(messageThreads.boarder_id, Math.max(a, b))
+      )
     )
-    .bind(Math.min(a, b), Math.max(a, b))
-    .first<{ id: number }>();
+    .limit(1);
 
   return row ? Number(row.id) : null;
 }

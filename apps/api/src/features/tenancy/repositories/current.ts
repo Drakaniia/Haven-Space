@@ -1,3 +1,6 @@
+import { and, eq, isNull, sql } from 'drizzle-orm';
+
+import { users, type Database } from '../../../db';
 import {
   NO_OUTSTANDING_BALANCE,
   dateFromSql,
@@ -58,78 +61,73 @@ export function formatTenancy(
 }
 
 export async function findCurrentTenancy(
-  db: D1Database,
+  db: Database,
   boarderId: number
 ): Promise<TenancyRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT
-          app.id as application_id,
-          app.created_at as tenancy_start_date,
-          p.id as property_id,
-          p.title as property_name,
-          addr.address_line_1 as address,
-          addr.city,
-          addr.province,
-          r.id as room_id,
-          r.title as room_title,
-          r.room_number,
-          r.price as monthly_rent,
-          r.deposit,
-          p.house_rules,
-          app.leave_request_status,
-          app.leave_request_date,
-          app.leave_request_reason,
-          app.intended_leave_date,
-          p.landlord_id,
-          u.first_name as landlord_first_name,
-          u.last_name as landlord_last_name,
-          u.email as landlord_email,
-          u.phone_number as landlord_phone,
-          u.is_verified as landlord_is_verified,
-          p.electricity_cost as property_electricity_cost,
-          p.water_cost as property_water_cost,
-          p.internet_cost as property_internet_cost
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties p ON r.property_id = p.id
-        JOIN addresses addr ON p.address_id = addr.id
-        JOIN users u ON p.landlord_id = u.id
-        WHERE app.boarder_id = ?
-          AND app.status IN ('accepted', 'confirmed')
-          AND app.deleted_at IS NULL
-        ORDER BY app.created_at DESC
-        LIMIT 1
-      `
-    )
-    .bind(boarderId)
-    .first<TenancyRow>();
+  const result = await db.execute(sql`
+    SELECT
+      app.id as application_id,
+      app.created_at as tenancy_start_date,
+      p.id as property_id,
+      p.title as property_name,
+      addr.address_line_1 as address,
+      addr.city,
+      addr.province,
+      r.id as room_id,
+      r.title as room_title,
+      r.room_number,
+      r.price as monthly_rent,
+      r.deposit,
+      p.house_rules,
+      app.leave_request_status,
+      app.leave_request_date,
+      app.leave_request_reason,
+      app.intended_leave_date,
+      p.landlord_id,
+      u.first_name as landlord_first_name,
+      u.last_name as landlord_last_name,
+      u.email as landlord_email,
+      u.phone_number as landlord_phone,
+      u.is_verified as landlord_is_verified,
+      p.electricity_cost as property_electricity_cost,
+      p.water_cost as property_water_cost,
+      p.internet_cost as property_internet_cost
+    FROM applications app
+    JOIN rooms r ON app.room_id = r.id
+    JOIN properties p ON r.property_id = p.id
+    JOIN addresses addr ON p.address_id = addr.id
+    JOIN users u ON p.landlord_id = u.id
+    WHERE app.boarder_id = ${boarderId}
+      AND app.status IN ('accepted', 'confirmed')
+      AND app.deleted_at IS NULL
+    ORDER BY app.created_at DESC
+    LIMIT 1
+  `);
+
+  return (result.rows[0] as unknown as TenancyRow | undefined) ?? null;
 }
 
 export async function findBoarderName(
-  db: D1Database,
+  db: Database,
   boarderId: number
 ): Promise<BoarderNameRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT first_name, last_name
-        FROM users
-        WHERE id = ?
-          AND deleted_at IS NULL
-        LIMIT 1
-      `
-    )
-    .bind(boarderId)
-    .first<BoarderNameRow>();
+  const [row] = await db
+    .select({
+      first_name: users.first_name,
+      last_name: users.last_name,
+    })
+    .from(users)
+    .where(and(eq(users.id, boarderId), isNull(users.deleted_at)))
+    .limit(1);
+
+  return row ?? null;
 }
 
 /**
  * Any user's display name — the boarder on a leave request, the landlord who
  * approves it (spec `approve-leave-request` §4.1).
  */
-export async function findUserName(db: D1Database, userId: number): Promise<BoarderNameRow | null> {
+export async function findUserName(db: Database, userId: number): Promise<BoarderNameRow | null> {
   return await findBoarderName(db, userId);
 }
 
@@ -140,29 +138,30 @@ export async function findUserName(db: D1Database, userId: number): Promise<Boar
  * `throughDate` overrides the cutoff (leave-now uses today).
  */
 export async function outstandingBalanceForApplication(
-  db: D1Database,
+  db: Database,
   applicationId: number,
   throughDate?: string
 ): Promise<OutstandingBalance> {
   const today = manilaToday();
-  const row = await db
-    .prepare(
-      `
-        SELECT
-          COALESCE(SUM(pay.amount + COALESCE(pay.late_fee, 0)), 0) AS outstanding_balance,
-          COUNT(*) AS open_charge_count
-        FROM payments pay
-        JOIN applications app ON app.id = pay.application_id
-        WHERE pay.application_id = ?
-          AND pay.status IN ('pending', 'awaiting_verification', 'overdue')
-          AND pay.due_date <= COALESCE(?, MAX(COALESCE(app.intended_leave_date, ?), ?))
-      `
-    )
-    .bind(applicationId, throughDate ?? null, today, today)
-    .first<{
-      outstanding_balance: number | string | null;
-      open_charge_count: number | string | null;
-    }>();
+  const dueCondition = throughDate
+    ? sql`pay.due_date <= ${throughDate}`
+    : sql`pay.due_date <= GREATEST(COALESCE(app.intended_leave_date, ${today}), ${today})`;
+  const result = await db.execute(sql`
+    SELECT
+      COALESCE(SUM(pay.amount + COALESCE(pay.late_fee, 0)), 0) AS outstanding_balance,
+      COUNT(*) AS open_charge_count
+    FROM payments pay
+    JOIN applications app ON app.id = pay.application_id
+    WHERE pay.application_id = ${applicationId}
+      AND pay.status IN ('pending', 'awaiting_verification', 'overdue')
+      AND ${dueCondition}
+  `);
+  const row = result.rows[0] as
+    | {
+        outstanding_balance: number | string | null;
+        open_charge_count: number | string | null;
+      }
+    | undefined;
 
   return {
     outstanding_balance: Math.round(numeric(row?.outstanding_balance) * 100) / 100,

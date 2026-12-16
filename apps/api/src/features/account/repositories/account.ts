@@ -1,3 +1,7 @@
+import { and, eq, isNull, sql } from 'drizzle-orm';
+
+import { landlordProfiles, users, type Database } from '../../../db';
+
 export interface UserProfileRow {
   id: number;
   first_name: string;
@@ -6,60 +10,56 @@ export interface UserProfileRow {
   phone_number: string | null;
   avatar_url: string | null;
   role: 'boarder' | 'landlord' | 'admin';
-  is_verified: number;
-  email_verified: number;
+  is_verified: boolean;
+  email_verified: boolean;
   account_status: string;
   boarder_status: string | null;
   city: string | null;
   province: string | null;
-  /** 1 when the account has a real password hash (Google signups store ''). */
-  has_password: number;
-  /** 1 when the account is linked to a Google identity. */
-  google_connected: number;
+  /** True when the account has a real password hash (Google signups store ''). */
+  has_password: boolean;
+  /** True when the account is linked to a Google identity. */
+  google_connected: boolean;
   password_updated_at: string | null;
   created_at: string;
   updated_at: string;
 }
 
 export async function findUserProfileById(
-  db: D1Database,
+  db: Database,
   userId: number
 ): Promise<UserProfileRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT
-          u.id,
-          u.first_name,
-          u.last_name,
-          u.email,
-          u.phone_number,
-          u.avatar_url,
-          u.role,
-          u.is_verified,
-          u.email_verified,
-          u.account_status,
-          u.boarder_status,
-          CASE WHEN u.password_hash <> '' THEN 1 ELSE 0 END AS has_password,
-          CASE WHEN u.google_id IS NOT NULL THEN 1 ELSE 0 END AS google_connected,
-          u.password_updated_at,
-          lp.city,
-          lp.province,
-          u.created_at,
-          u.updated_at
-        FROM users u
-        LEFT JOIN landlord_profiles lp ON lp.user_id = u.id
-        WHERE u.id = ?
-          AND u.deleted_at IS NULL
-        LIMIT 1
-      `
-    )
-    .bind(userId)
-    .first<UserProfileRow>();
+  const [row] = await db
+    .select({
+      id: users.id,
+      first_name: users.first_name,
+      last_name: users.last_name,
+      email: users.email,
+      phone_number: users.phone_number,
+      avatar_url: users.avatar_url,
+      role: users.role,
+      is_verified: users.is_verified,
+      email_verified: users.email_verified,
+      account_status: users.account_status,
+      boarder_status: users.boarder_status,
+      has_password: sql<boolean>`${users.password_hash} <> ''`,
+      google_connected: sql<boolean>`${users.google_id} IS NOT NULL`,
+      password_updated_at: users.password_updated_at,
+      city: landlordProfiles.city,
+      province: landlordProfiles.province,
+      created_at: users.created_at,
+      updated_at: users.updated_at,
+    })
+    .from(users)
+    .leftJoin(landlordProfiles, eq(landlordProfiles.user_id, users.id))
+    .where(and(eq(users.id, userId), isNull(users.deleted_at)))
+    .limit(1);
+
+  return (row as UserProfileRow | undefined) ?? null;
 }
 
 export async function updateUserProfile(
-  db: D1Database,
+  db: Database,
   userId: number,
   role: UserProfileRow['role'],
   input: {
@@ -71,53 +71,45 @@ export async function updateUserProfile(
   }
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE users
-        SET first_name = ?,
-            last_name = ?,
-            phone_number = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(input.firstName, input.lastName, input.phoneNumber, userId)
-    .run();
+    .update(users)
+    .set({
+      first_name: input.firstName,
+      last_name: input.lastName,
+      phone_number: input.phoneNumber,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(and(eq(users.id, userId), isNull(users.deleted_at)));
 
   // City/province live on the landlord profile (only relevant for landlords).
   if (role === 'landlord') {
     await db
-      .prepare(
-        `
-          INSERT INTO landlord_profiles (user_id, city, province)
-          VALUES (?, ?, ?)
-          ON CONFLICT(user_id) DO UPDATE SET
-            city = excluded.city,
-            province = excluded.province,
-            updated_at = CURRENT_TIMESTAMP
-        `
-      )
-      .bind(userId, input.city, input.province)
-      .run();
+      .insert(landlordProfiles)
+      .values({
+        user_id: userId,
+        city: input.city,
+        province: input.province,
+      })
+      .onConflictDoUpdate({
+        target: landlordProfiles.user_id,
+        set: {
+          city: input.city,
+          province: input.province,
+          updated_at: sql`CURRENT_TIMESTAMP`,
+        },
+      });
   }
 }
 
 export async function updateUserAvatarUrl(
-  db: D1Database,
+  db: Database,
   userId: number,
   avatarUrl: string
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE users
-        SET avatar_url = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(avatarUrl, userId)
-    .run();
+    .update(users)
+    .set({
+      avatar_url: avatarUrl,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(and(eq(users.id, userId), isNull(users.deleted_at)));
 }

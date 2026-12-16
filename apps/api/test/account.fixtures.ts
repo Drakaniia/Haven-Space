@@ -1,49 +1,10 @@
 import { hash } from 'bcryptjs';
-import { Database } from './sqlite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 
+import type { Database } from '../src/db';
 import type { Env, UploadThingUploadResult } from '../src/env';
 
-export function runMigrations(db: Database): void {
-  const migrationDir = join(import.meta.dirname, '..', 'migrations');
-  const migrationNames = readdirSync(migrationDir)
-    // Skip seed migrations (demo data) — tests build their own fixtures.
-    .filter(name => name.endsWith('.sql') && !name.includes('seed'))
-    .sort();
-
-  for (const name of migrationNames) {
-    db.exec(readFileSync(join(migrationDir, name), 'utf8'));
-  }
-}
-
-function createSqliteD1(db: Database): D1Database {
-  return {
-    prepare: (sql: string) =>
-      ({
-        bind: (...values: unknown[]) => {
-          const statement = db.prepare(sql);
-
-          return {
-            first: async <T>() => (statement.get(...values) ?? null) as T | null,
-            all: async <T>() => ({ results: statement.all(...values) as T[] }),
-            run: async () => {
-              const result = statement.run(...values);
-
-              return {
-                success: true,
-                meta: {
-                  last_row_id: Number(result.lastInsertRowid ?? 0),
-                  changes: Number(result.changes ?? 0),
-                },
-                results: [],
-              };
-            },
-          };
-        },
-      } as unknown as D1PreparedStatement),
-  } as unknown as D1Database;
-}
+export { createTestDb } from './pg';
 
 export function createEnv(
   db: Database,
@@ -53,16 +14,16 @@ export function createEnv(
     APP_ENV: 'test',
     APP_ORIGIN: 'http://localhost:4173',
     JWT_SECRET: 'test-secret',
-    DB: createSqliteD1(db),
+    TEST_DB: db,
     UPLOADTHING_UPLOAD_FILES: uploadFiles,
   };
 }
 
-export async function seedAccountData(db: Database): Promise<void> {
+export async function seedAccountData(pg: PGlite): Promise<void> {
   const boarderHash = await hash('OldPass123', 10);
   const landlordHash = await hash('LandlordPass123', 10);
 
-  db.run(
+  await pg.query(
     `
       INSERT INTO users (
         id,
@@ -80,13 +41,13 @@ export async function seedAccountData(db: Database): Promise<void> {
         created_at
       )
       VALUES
-        (2, 'Benny', 'Boarder', 'boarder@example.com', ?, 'boarder', 1, 1, 'active', 'new', '09171234567', NULL, '2026-05-02 08:00:00'),
-        (3, 'Lara', 'Landlord', 'landlord@example.com', ?, 'landlord', 1, 1, 'active', NULL, NULL, NULL, '2026-05-03 08:00:00')
+        (2, 'Benny', 'Boarder', 'boarder@example.com', $1, 'boarder', true, true, 'active', 'new', '09171234567', NULL, '2026-05-02 08:00:00+00'),
+        (3, 'Lara', 'Landlord', 'landlord@example.com', $2, 'landlord', true, true, 'active', NULL, NULL, NULL, '2026-05-03 08:00:00+00')
     `,
     [boarderHash, landlordHash]
   );
 
-  db.exec(`
+  await pg.exec(`
     INSERT INTO addresses (id, address_line_1, city, province, latitude, longitude)
     VALUES (5, '100 Flow Street', 'Manila', 'Metro Manila', 14.5995, 120.9842);
 

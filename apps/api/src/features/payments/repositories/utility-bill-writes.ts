@@ -1,8 +1,6 @@
-/**
- * Utility bill writes (issue #100): save a draft, publish it (one `payments` row per
- * included tenant, in one batch), correct it after publishing without rewriting paid
- * history, cancel it, and settle a refund owed after a correction.
- */
+import { and, eq, inArray, sql } from 'drizzle-orm';
+
+import { payments, properties, utilityBills, utilityBillTenants, type Database } from '../../../db';
 import { manilaToday } from './helpers';
 import { insertNotification } from './notify';
 import { createSubmission, settleCharge } from './submissions';
@@ -38,74 +36,68 @@ export interface BillFieldsInput {
 
 export const OPEN = ['pending', 'awaiting_verification', 'overdue'];
 
-export function snapshotStatements(db: D1Database, billId: number, rows: BillTenantRow[]) {
-  return [
-    db.prepare('DELETE FROM utility_bill_tenants WHERE bill_id = ?').bind(billId),
-    ...rows.map(row =>
-      db
-        .prepare(
-          `
-            INSERT INTO utility_bill_tenants (
-              bill_id, boarder_id, application_id, room_id, included, exclusion_reason,
-              amount_cents, collected, refunded_cents
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `
-        )
-        .bind(
-          billId,
-          row.boarder_id,
-          row.application_id,
-          row.room_id,
-          row.included,
-          row.exclusion_reason,
-          row.amount_cents,
-          row.collected,
-          row.refunded_cents
-        )
-    ),
-  ];
+export async function replaceSnapshot(
+  db: Database,
+  billId: number,
+  rows: BillTenantRow[]
+): Promise<void> {
+  await db.delete(utilityBillTenants).where(eq(utilityBillTenants.bill_id, billId));
+
+  if (rows.length > 0) {
+    await db.insert(utilityBillTenants).values(
+      rows.map(row => ({
+        bill_id: billId,
+        boarder_id: row.boarder_id,
+        application_id: row.application_id,
+        room_id: row.room_id,
+        included: Boolean(row.included),
+        exclusion_reason: row.exclusion_reason,
+        amount_cents: row.amount_cents,
+        collected: Boolean(row.collected),
+        refunded_cents: row.refunded_cents,
+      }))
+    );
+  }
 }
 
-export function insertShareStatement(
-  db: D1Database,
+export async function insertShareCharge(
+  db: Database,
   bill: UtilityBillRow,
   row: BillTenantRow,
   cents: number,
   description: string,
   actorId: number
-) {
-  return db
-    .prepare(
-      `
-        INSERT INTO payments (
-          boarder_id, landlord_id, room_id, property_id, application_id, charge_type,
-          description, amount, due_date, period_start, period_end, status, created_by,
-          utility_bill_id, created_at, updated_at
-        )
-        SELECT ?, p.landlord_id, ?, p.id, ?, 'utility', ?, ?, ?, ?, ?, 'pending', ?, ?,
-               CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-        FROM properties p WHERE p.id = ?
-      `
-    )
-    .bind(
-      row.boarder_id,
-      row.room_id,
-      row.application_id,
-      description,
-      centsToPesos(cents),
-      bill.due_date,
-      bill.period_start,
-      bill.period_end,
-      actorId,
-      bill.id,
-      bill.property_id
-    );
+): Promise<void> {
+  const [prop] = await db
+    .select({ landlord_id: properties.landlord_id })
+    .from(properties)
+    .where(eq(properties.id, bill.property_id))
+    .limit(1);
+
+  if (!prop) {
+    return;
+  }
+
+  await db.insert(payments).values({
+    boarder_id: row.boarder_id,
+    landlord_id: prop.landlord_id,
+    room_id: row.room_id,
+    property_id: bill.property_id,
+    application_id: row.application_id,
+    charge_type: 'utility',
+    description,
+    amount: centsToPesos(cents),
+    due_date: bill.due_date,
+    period_start: bill.period_start,
+    period_end: bill.period_end,
+    status: 'pending',
+    created_by: actorId,
+    utility_bill_id: bill.id,
+  });
 }
 
-/** Create or overwrite a draft. Drafts may be incomplete; publish validates fully. */
 export async function saveDraft(
-  db: D1Database,
+  db: Database,
   billId: number | null,
   fields: BillFieldsInput,
   choices: BillTenantInput[],
@@ -125,55 +117,56 @@ export async function saveDraft(
     fields.allocation_method,
     false
   );
-  const values = [
-    fields.category,
-    fields.title,
-    fields.description,
-    fields.total_cents,
-    fields.period_start,
-    fields.period_end,
-    fields.due_date,
-    JSON.stringify(fields.room_ids),
-    fields.allocation_method,
-    fields.collection_mode,
-    fields.image_url,
-  ];
   let id = billId;
   if (id === null) {
-    const result = await db
-      .prepare(
-        `
-          INSERT INTO utility_bills (
-            category, title, description, total_cents, period_start, period_end, due_date,
-            room_ids, allocation_method, collection_mode, image_url, property_id, created_by
-          )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `
-      )
-      .bind(...values, fields.property_id, actorId)
-      .run();
-    id = Number(result.meta.last_row_id);
+    const [inserted] = await db
+      .insert(utilityBills)
+      .values({
+        category: fields.category,
+        title: fields.title,
+        description: fields.description,
+        total_cents: fields.total_cents,
+        period_start: fields.period_start,
+        period_end: fields.period_end,
+        due_date: fields.due_date,
+        room_ids: fields.room_ids,
+        allocation_method: fields.allocation_method,
+        collection_mode: fields.collection_mode,
+        image_url: fields.image_url,
+        property_id: fields.property_id,
+        created_by: actorId,
+      })
+      .returning({ id: utilityBills.id });
+    id = Number(inserted.id);
     await logBillEvent(db, id, actorId, 'created');
   } else {
     await db
-      .prepare(
-        `
-          UPDATE utility_bills
-          SET category = ?, title = ?, description = ?, total_cents = ?, period_start = ?,
-              period_end = ?, due_date = ?, room_ids = ?, allocation_method = ?,
-              collection_mode = ?, image_url = ?, updated_at = CURRENT_TIMESTAMP
-          WHERE id = ? AND status = 'draft'
-        `
-      )
-      .bind(...values, id)
-      .run();
+      .update(utilityBills)
+      .set({
+        category: fields.category,
+        title: fields.title,
+        description: fields.description,
+        total_cents: fields.total_cents,
+        period_start: fields.period_start,
+        period_end: fields.period_end,
+        due_date: fields.due_date,
+        room_ids: fields.room_ids,
+        allocation_method: fields.allocation_method,
+        collection_mode: fields.collection_mode,
+        image_url: fields.image_url,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(and(eq(utilityBills.id, id), eq(utilityBills.status, 'draft')));
   }
-  await db.batch(snapshotStatements(db, id, rows));
-  return id;
+  const targetId = id;
+  await db.transaction(async tx => {
+    await replaceSnapshot(tx as unknown as Database, targetId, rows);
+  });
+  return targetId;
 }
 
 export async function rebuildSnapshot(
-  db: D1Database,
+  db: Database,
   bill: UtilityBillRow,
   current: BillTenantRow[],
   choices?: BillTenantInput[]
@@ -202,7 +195,6 @@ export async function rebuildSnapshot(
     true
   );
   const previous = new Map(current.map(row => [row.boarder_id, row]));
-  // Refunds already handed back follow the tenant across corrections.
   return rows.map(row => ({
     ...row,
     refunded_cents: previous.get(row.boarder_id)?.refunded_cents ?? 0,
@@ -210,7 +202,7 @@ export async function rebuildSnapshot(
 }
 
 export async function publishBill(
-  db: D1Database,
+  db: Database,
   bill: UtilityBillRow,
   actorId: number,
   collectedOn: string
@@ -223,21 +215,22 @@ export async function publishBill(
   }
   const rows = await rebuildSnapshot(db, bill, await listBillTenants(db, bill.id));
   const included = rows.filter(row => row.included && row.amount_cents > 0);
-  await db.batch([
-    ...snapshotStatements(db, bill.id, rows),
-    ...included.map(row =>
-      insertShareStatement(db, bill, row, row.amount_cents, bill.title, actorId)
-    ),
-    db
-      .prepare(
-        `
-          UPDATE utility_bills
-          SET status = 'published', published_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-          WHERE id = ? AND status = 'draft'
-        `
-      )
-      .bind(bill.id),
-  ]);
+
+  await db.transaction(async tx => {
+    const txDb = tx as unknown as Database;
+    await replaceSnapshot(txDb, bill.id, rows);
+    for (const row of included) {
+      await insertShareCharge(txDb, bill, row, row.amount_cents, bill.title, actorId);
+    }
+    await tx
+      .update(utilityBills)
+      .set({
+        status: 'published',
+        published_at: sql`CURRENT_TIMESTAMP`,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(and(eq(utilityBills.id, bill.id), eq(utilityBills.status, 'draft')));
+  });
 
   const charges = await listShareCharges(db, bill.id);
   for (const row of included) {
@@ -288,9 +281,8 @@ export async function publishBill(
   });
 }
 
-/** Stop collection: open shares close, paid history and pending claims stay for review. */
 export async function cancelBill(
-  db: D1Database,
+  db: Database,
   bill: UtilityBillRow,
   actorId: number,
   reason: string
@@ -299,26 +291,28 @@ export async function cancelBill(
     throw new UtilityBillError(409, 'This bill is already cancelled', 'cancelled');
   }
   const tenants = await listBillTenants(db, bill.id);
-  await db.batch([
-    db
-      .prepare(
-        `
-          UPDATE utility_bills
-          SET status = 'cancelled', cancel_reason = ?, cancelled_at = CURRENT_TIMESTAMP,
-              updated_at = CURRENT_TIMESTAMP
-          WHERE id = ?
-        `
-      )
-      .bind(reason, bill.id),
-    db
-      .prepare(
-        `
-          UPDATE payments SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-          WHERE utility_bill_id = ? AND status IN ('pending', 'overdue')
-        `
-      )
-      .bind(bill.id),
-  ]);
+  await db.transaction(async tx => {
+    await tx
+      .update(utilityBills)
+      .set({
+        status: 'cancelled',
+        cancel_reason: reason,
+        cancelled_at: sql`CURRENT_TIMESTAMP`,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(utilityBills.id, bill.id));
+
+    await tx
+      .update(payments)
+      .set({
+        status: 'cancelled',
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(
+        and(eq(payments.utility_bill_id, bill.id), inArray(payments.status, ['pending', 'overdue']))
+      );
+  });
+
   if (bill.status === 'published') {
     for (const tenant of tenants.filter(row => row.included)) {
       await insertNotification(db, {
@@ -336,7 +330,7 @@ export async function cancelBill(
 }
 
 export async function markRefunded(
-  db: D1Database,
+  db: Database,
   bill: UtilityBillRow,
   boarderId: number,
   actorId: number
@@ -353,11 +347,13 @@ export async function markRefunded(
     throw new UtilityBillError(409, 'No refund is due to this tenant', 'no_refund_due');
   }
   await db
-    .prepare(
-      'UPDATE utility_bill_tenants SET refunded_cents = refunded_cents + ? WHERE bill_id = ? AND boarder_id = ?'
-    )
-    .bind(due, bill.id, boarderId)
-    .run();
+    .update(utilityBillTenants)
+    .set({
+      refunded_cents: sql`${utilityBillTenants.refunded_cents} + ${due}`,
+    })
+    .where(
+      and(eq(utilityBillTenants.bill_id, bill.id), eq(utilityBillTenants.boarder_id, boarderId))
+    );
   await insertNotification(db, {
     userId: boarderId,
     type: 'utility_bill',

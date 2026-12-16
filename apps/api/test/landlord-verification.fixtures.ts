@@ -1,52 +1,10 @@
-import { Database } from './sqlite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 
+import type { Database } from '../src/db';
 import type { Env, UploadThingDeleteFiles, UploadThingUploadFiles } from '../src/env';
 import app from '../src/index';
 
-export function runMigrations(db: Database): void {
-  const migrationDir = join(import.meta.dirname, '..', 'migrations');
-  const migrationNames = readdirSync(migrationDir)
-    // Skip seed migrations (demo data) — tests build their own fixtures.
-    .filter(name => name.endsWith('.sql') && !name.includes('seed'))
-    .sort();
-
-  for (const name of migrationNames) {
-    db.exec(readFileSync(join(migrationDir, name), 'utf8'));
-  }
-}
-
-function createSqliteD1(db: Database): D1Database {
-  return {
-    prepare: (sql: string) =>
-      ({
-        bind: (...values: unknown[]) => {
-          const statement = db.prepare(sql);
-
-          return {
-            first: async <T>() => (statement.get(...values) ?? null) as T | null,
-            all: async <T>() => ({ results: statement.all(...values) as T[] }),
-            run: async () => {
-              const result = statement.run(...values);
-
-              return {
-                success: true,
-                meta: {
-                  last_row_id: Number(result.lastInsertRowid ?? 0),
-                  changes: Number(result.changes ?? 0),
-                },
-                results: [],
-              };
-            },
-          };
-        },
-      } as unknown as D1PreparedStatement),
-  } as unknown as D1Database;
-}
-
 const uploadedBatches: { names: string[]; metadata?: Record<string, unknown> }[] = [];
-const deletedKeys: string[][] = [];
 
 export function createEnv(db: Database, deleted: string[][] = []): Env {
   const uploadFiles: UploadThingUploadFiles = async (files, metadata) => {
@@ -70,36 +28,37 @@ export function createEnv(db: Database, deleted: string[][] = []): Env {
     APP_ENV: 'test',
     APP_ORIGIN: 'http://localhost:4173',
     JWT_SECRET: 'test-secret',
-    DB: createSqliteD1(db),
+    TEST_DB: db,
     UPLOADTHING_TOKEN: 'test-token',
     UPLOADTHING_UPLOAD_FILES: uploadFiles,
     UPLOADTHING_DELETE_FILES: deleteFiles,
   };
 }
 
-export function seedUsers(db: Database): void {
-  db.exec(`
+export async function seedUsers(pg: PGlite): Promise<void> {
+  await pg.exec(`
     INSERT INTO users (id, first_name, last_name, email, role, is_verified, email_verified, account_status)
     VALUES
-      (1, 'Ada', 'Admin', 'admin@example.com', 'admin', 1, 1, 'active'),
-      (2, 'Benny', 'Boarder', 'boarder@example.com', 'boarder', 1, 1, 'active'),
-      (3, 'Lara', 'Landlord', 'landlord@example.com', 'landlord', 0, 1, 'pending_verification');
+      (1, 'Ada', 'Admin', 'admin@example.com', 'admin', true, true, 'active'),
+      (2, 'Benny', 'Boarder', 'boarder@example.com', 'boarder', true, true, 'active'),
+      (3, 'Lara', 'Landlord', 'landlord@example.com', 'landlord', false, true, 'pending_verification');
   `);
 }
 
-export function seedDocuments(db: Database, userId = 3): void {
+export async function seedDocuments(pg: PGlite, userId = 3): Promise<void> {
   for (const documentType of [
     'government_id',
     'proof_of_ownership',
     'business_permit',
     'selfie_with_id',
   ]) {
-    db.prepare(
+    await pg.query(
       `
         INSERT INTO landlord_verification_documents (user_id, document_type, file_url, file_name)
-        VALUES (?, ?, ?, ?)
-      `
-    ).run(userId, documentType, `https://utfs.io/f/${documentType}-key`, `${documentType}.jpg`);
+        VALUES ($1, $2, $3, $4)
+      `,
+      [userId, documentType, `https://utfs.io/f/${documentType}-key`, `${documentType}.jpg`]
+    );
   }
 }
 

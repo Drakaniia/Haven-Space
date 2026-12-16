@@ -1,8 +1,9 @@
 import { Hono, type Context } from 'hono';
 
+import type { Database } from '../../../db';
 import type { Env } from '../../../env';
 import { authenticateUser, authorizeUser, type AuthenticatedUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { isJsonRecord, type JsonRecord } from '../../../lib/validation';
 import {
@@ -78,7 +79,7 @@ function parseTargetProperties(body: JsonRecord | null): number[] | null {
 async function requireLandlord(
   c: Context<{ Bindings: Env }>
 ): Promise<AuthenticatedUser | Response> {
-  const user = await authenticateUser(requireD1(c.env), c.req.raw, c.env.JWT_SECRET);
+  const user = await authenticateUser(requireDb(c.env), c.req.raw, c.env.JWT_SECRET);
 
   if (user.role !== 'landlord') {
     return errorResponse(403, 'Forbidden: You do not have permission to access this resource');
@@ -87,7 +88,7 @@ async function requireLandlord(
   return user;
 }
 
-async function announcementInput(db: D1Database, landlordId: number, body: JsonRecord | null) {
+async function announcementInput(db: Database, landlordId: number, body: JsonRecord | null) {
   const title = stringField(body, 'title');
   const description = stringField(body, 'description');
 
@@ -130,7 +131,7 @@ async function announcementInput(db: D1Database, landlordId: number, body: JsonR
 }
 
 announcementRoutes.get('/api/landlord/announcements', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {
@@ -156,7 +157,7 @@ announcementRoutes.get('/api/landlord/announcements', async c => {
 });
 
 announcementRoutes.post('/api/landlord/announcements', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {
@@ -195,7 +196,7 @@ announcementRoutes.post('/api/landlord/announcements', async c => {
 });
 
 announcementRoutes.put('/api/landlord/announcements/:id', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {
@@ -236,7 +237,7 @@ announcementRoutes.put('/api/landlord/announcements/:id', async c => {
 });
 
 announcementRoutes.delete('/api/landlord/announcements/:id', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {
@@ -264,7 +265,7 @@ announcementRoutes.delete('/api/landlord/announcements/:id', async c => {
 });
 
 announcementRoutes.get('/api/boarder/announcements', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
   const announcements = await listBoarderAnnouncements(db, user.user_id);
 
@@ -278,7 +279,7 @@ announcementRoutes.get('/api/boarder/announcements', async c => {
 });
 
 announcementRoutes.post('/api/boarder/announcements/:id/view', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
   const announcementId = routeId(c.req.param('id'));
 

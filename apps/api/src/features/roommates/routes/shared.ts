@@ -1,7 +1,9 @@
 import type { Context } from 'hono';
 
+import type { Database } from '../../../db';
 import type { Env } from '../../../env';
 import { authorizeUser, type AuthenticatedUser } from '../../../lib/auth';
+import { requireDb } from '../../../lib/db';
 import { HttpError } from '../../../lib/http';
 import type { MatchResult } from '../roommate-match';
 import type { JsonRecord } from '../../../lib/validation';
@@ -11,20 +13,16 @@ import {
   type RoommateProfileRow,
   type RoommateRequestRow,
 } from '../repositories';
-import { requireD1 } from '../../../lib/d1';
 
 export type RoommateContext = Context<{ Bindings: Env }>;
 
 /** Roommate Finder is boarder-only (issue #101 §2); landlords and admins get 403. */
 export async function requireBoarder(c: RoommateContext): Promise<AuthenticatedUser> {
-  return await authorizeUser(requireD1(c.env), c.req.raw, ['boarder'], c.env.JWT_SECRET);
+  return await authorizeUser(requireDb(c.env), c.req.raw, ['boarder'], c.env.JWT_SECRET);
 }
 
 /** The caller's own active, unhidden profile, needed to match or send anything. */
-export async function requireOwnProfile(
-  db: D1Database,
-  userId: number
-): Promise<RoommateProfileRow> {
+export async function requireOwnProfile(db: Database, userId: number): Promise<RoommateProfileRow> {
   const profile = await findRoommateProfile(db, userId);
 
   if (!profile) {
@@ -93,14 +91,17 @@ function wholeNumber(body: JsonRecord, field: string, min: number, max: number):
   const value = Number(body[field]);
 
   if (!Number.isInteger(value) || value < min || value > max) {
-    throw badField(field, `${field.replace(/_/g, ' ')} must be a whole number from ${min} to ${max}`);
+    throw badField(
+      field,
+      `${field.replace(/_/g, ' ')} must be a whole number from ${min} to ${max}`
+    );
   }
 
   return value;
 }
 
-function flag(body: JsonRecord, field: string, fallback: boolean): number {
-  return (typeof body[field] === 'boolean' ? body[field] : fallback) ? 1 : 0;
+function flag(body: JsonRecord, field: string, fallback: boolean): boolean {
+  return typeof body[field] === 'boolean' ? body[field] : fallback;
 }
 
 function isIsoDate(value: string): boolean {
@@ -112,7 +113,10 @@ export function ageFrom(birthDate: string, now: Date = new Date()): number {
   const [year, month, day] = birthDate.split('-').map(Number);
   let age = now.getUTCFullYear() - year;
 
-  if (now.getUTCMonth() + 1 < month || (now.getUTCMonth() + 1 === month && now.getUTCDate() < day)) {
+  if (
+    now.getUTCMonth() + 1 < month ||
+    (now.getUTCMonth() + 1 === month && now.getUTCDate() < day)
+  ) {
     age -= 1;
   }
 
@@ -193,7 +197,10 @@ export interface RoommateLink {
   direction: 'outgoing' | 'incoming';
 }
 
-export function linkFor(row: RoommateRequestRow | undefined, viewerId: number): RoommateLink | null {
+export function linkFor(
+  row: RoommateRequestRow | undefined,
+  viewerId: number
+): RoommateLink | null {
   if (!row) {
     return null;
   }

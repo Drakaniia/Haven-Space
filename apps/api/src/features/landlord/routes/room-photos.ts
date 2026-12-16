@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { deleteUploadThingFileByUrl, uploadFilesToUploadThing } from '../../../lib/uploadthing';
 import { readJsonObject } from '../../../lib/validation';
@@ -27,7 +27,7 @@ import {
 const allowedRoomPhotoExtensions = new Set(['jpg', 'jpeg', 'png', 'webp']);
 
 async function handleUploadRoomPhotos(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {
@@ -146,7 +146,7 @@ async function handleUploadRoomPhotos(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleSetRoomPhotoCover(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {
@@ -188,7 +188,7 @@ async function handleSetRoomPhotoCover(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleDeleteRoomPhoto(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {

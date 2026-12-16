@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { Database } from './sqlite';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { createEnv, postChat, runMigrations } from './ai.fixtures';
+import { createEnv, createTestDb, postChat } from './ai.fixtures';
 
 describe('gemini model validity (regression for AI_PROVIDER_ERROR)', () => {
   it('routes non-stream chat to gemini-3.6-flash (not retired 2.0/1.5)', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    const env = createEnv(sqlite);
+    const { db, close } = await createTestDb();
+    const env = createEnv(db);
 
     let requestedUrl = '';
     const savedFetch = globalThis.fetch;
@@ -42,13 +40,13 @@ describe('gemini model validity (regression for AI_PROVIDER_ERROR)', () => {
       expect(requestedUrl).toContain(':generateContent');
     } finally {
       globalThis.fetch = savedFetch;
+      await close();
     }
   });
 
   it('routes streaming chat to gemini-3.6-flash (not retired 2.0/1.5)', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    const env = createEnv(sqlite);
+    const { db, close } = await createTestDb();
+    const env = createEnv(db);
 
     let requestedUrl = '';
     const savedFetch = globalThis.fetch;
@@ -89,6 +87,7 @@ describe('gemini model validity (regression for AI_PROVIDER_ERROR)', () => {
       expect(requestedUrl).toContain(':streamGenerateContent');
     } finally {
       globalThis.fetch = savedFetch;
+      await close();
     }
   });
 
@@ -105,9 +104,8 @@ describe('gemini model validity (regression for AI_PROVIDER_ERROR)', () => {
   });
 
   it('retries with fallback model when primary returns model_not_found (non-stream)', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    const env = createEnv(sqlite);
+    const { db, close } = await createTestDb();
+    const env = createEnv(db);
 
     const calls: string[] = [];
     const savedFetch = globalThis.fetch;
@@ -154,13 +152,13 @@ describe('gemini model validity (regression for AI_PROVIDER_ERROR)', () => {
       expect(calls.some(u => u.includes('gemini-3.5-flash'))).toBe(true);
     } finally {
       globalThis.fetch = savedFetch;
+      await close();
     }
   });
 
   it('retries with fallback model when primary returns model_not_found (stream)', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    const env = createEnv(sqlite);
+    const { db, close } = await createTestDb();
+    const env = createEnv(db);
 
     const calls: string[] = [];
     const savedFetch = globalThis.fetch;
@@ -205,6 +203,7 @@ describe('gemini model validity (regression for AI_PROVIDER_ERROR)', () => {
       expect(calls.some(u => u.includes('gemini-3.5-flash'))).toBe(true);
     } finally {
       globalThis.fetch = savedFetch;
+      await close();
     }
   });
 });

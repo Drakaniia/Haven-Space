@@ -1,7 +1,8 @@
 import type { Hono } from 'hono';
 
+import { pgErrorCode, type Database } from '../../../db';
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { HttpError, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import {
@@ -28,7 +29,7 @@ import { requireBoarder, requireRouteId } from './shared';
 const ROOMMATE_ROUTE = '/boarder/roommates';
 
 async function pairProfiles(
-  db: D1Database,
+  db: Database,
   userId: number,
   otherId: number
 ): Promise<[RoommateProfileRow, RoommateProfileRow]> {
@@ -38,14 +39,16 @@ async function pairProfiles(
   ]);
 
   if (!mine || !theirs) {
-    throw new HttpError(409, 'Both roommates need a roommate profile', { code: 'profile_required' });
+    throw new HttpError(409, 'Both roommates need a roommate profile', {
+      code: 'profile_required',
+    });
   }
 
   return [mine, theirs];
 }
 
 /** A pending proposal the caller can act on, with its live connection. */
-async function requireProposal(db: D1Database, id: number, userId: number) {
+async function requireProposal(db: Database, id: number, userId: number) {
   const proposal = await findRoomProposal(db, id);
 
   if (!proposal) {
@@ -68,7 +71,7 @@ async function requireProposal(db: D1Database, id: number, userId: number) {
  */
 export function registerTogetherRoutes(routes: Hono<{ Bindings: Env }>) {
   routes.get('/api/roommates/connections/:id/rooms', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const connection = await requireConnection(db, requireRouteId(c.req.param('id')), user.user_id);
     const [mine, theirs] = await pairProfiles(db, user.user_id, connection.other_id);
@@ -90,7 +93,7 @@ export function registerTogetherRoutes(routes: Hono<{ Bindings: Env }>) {
   });
 
   routes.get('/api/roommates/connections/:id/proposals', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const id = requireRouteId(c.req.param('id'));
     await requireConnection(db, id, user.user_id);
@@ -105,7 +108,7 @@ export function registerTogetherRoutes(routes: Hono<{ Bindings: Env }>) {
   });
 
   routes.post('/api/roommates/connections/:id/proposals', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const connectionId = requireRouteId(c.req.param('id'));
     const connection = await requireConnection(db, connectionId, user.user_id);
@@ -136,9 +139,14 @@ export function registerTogetherRoutes(routes: Hono<{ Bindings: Env }>) {
     let id: number;
 
     try {
-      id = await insertRoomProposal(db, { connectionId, roomId, proposedBy: user.user_id, message });
+      id = await insertRoomProposal(db, {
+        connectionId,
+        roomId,
+        proposedBy: user.user_id,
+        message,
+      });
     } catch (error) {
-      if (String(error).includes('UNIQUE')) {
+      if (pgErrorCode(error) === '23505') {
         throw new HttpError(409, 'This room is already proposed', { code: 'duplicate_proposal' });
       }
 
@@ -161,7 +169,7 @@ export function registerTogetherRoutes(routes: Hono<{ Bindings: Env }>) {
    * per roommate is created, linked by the proposal id. Never automatic.
    */
   routes.post('/api/roommates/proposals/:id/accept', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const id = requireRouteId(c.req.param('id'));
     const { proposal, connection } = await requireProposal(db, id, user.user_id);
@@ -241,7 +249,7 @@ export function registerTogetherRoutes(routes: Hono<{ Bindings: Env }>) {
 
   for (const action of ['decline', 'cancel'] as const) {
     routes.post(`/api/roommates/proposals/:id/${action}`, async c => {
-      const db = requireD1(c.env);
+      const db = requireDb(c.env);
       const user = await requireBoarder(c);
       const id = requireRouteId(c.req.param('id'));
       const { proposal, connection } = await requireProposal(db, id, user.user_id);
@@ -259,7 +267,9 @@ export function registerTogetherRoutes(routes: Hono<{ Bindings: Env }>) {
       const status = action === 'cancel' ? 'cancelled' : 'declined';
 
       if (!(await closeRoomProposal(db, id, status))) {
-        throw new HttpError(409, 'This room proposal is no longer pending', { code: 'not_pending' });
+        throw new HttpError(409, 'This room proposal is no longer pending', {
+          code: 'not_pending',
+        });
       }
 
       if (action === 'decline') {

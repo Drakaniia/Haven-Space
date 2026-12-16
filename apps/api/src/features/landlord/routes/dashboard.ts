@@ -1,13 +1,13 @@
 import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { jsonResponse } from '../../../lib/http';
 import { getLandlordDashboardStats } from '../repositories/landlord-dashboard';
 import { finalizeDueLeaveRequests } from '../../tenancy/repositories';
 import { requireLandlord } from './shared';
 async function handleLandlordDashboardStats(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {

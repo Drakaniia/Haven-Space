@@ -1,10 +1,17 @@
-/**
- * Utility bills (issue #100) — reads and the draft snapshot. A bill belongs to one
- * property; billing responsibility belongs to individual tenants, each recorded in
- * `utility_bill_tenants` (included or excluded, with a reason). Published shares are
- * `payments` rows tagged with `utility_bill_id`; writes live in `utility-bill-writes.ts`.
- */
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
+import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+
+import {
+  applications,
+  payments,
+  properties,
+  rooms,
+  users,
+  utilityBillEvents,
+  utilityBills,
+  utilityBillTenants,
+  type Database,
+} from '../../../db';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 import { DEFAULT_GRACE_DAYS, effectiveStatus, manilaToday, toDateOnly } from './helpers';
 import { centsToPesos, pesosToCents, splitEqually } from './utility-bill-math';
 
@@ -21,7 +28,7 @@ export interface UtilityBillRow {
   period_start: string;
   period_end: string;
   due_date: string;
-  room_ids: string;
+  room_ids: number[] | string;
   allocation_method: 'equal' | 'manual';
   collection_mode: 'app' | 'manual';
   image_url: string | null;
@@ -42,7 +49,6 @@ export interface EligibleTenant {
   room_number: string;
   move_in: string;
   move_out: string | null;
-  /** Moved in after the period started or leaves before it ends. */
   mid_period: boolean;
 }
 
@@ -50,7 +56,6 @@ export interface BillTenantInput {
   boarder_id: number;
   included: boolean;
   exclusion_reason: string | null;
-  /** Manual allocation only, in pesos. */
   amount?: number;
   collected?: boolean;
 }
@@ -84,54 +89,54 @@ export class UtilityBillError extends Error {
 
 export function billRoomIds(bill: Pick<UtilityBillRow, 'room_ids'>): number[] {
   try {
-    const parsed = JSON.parse(bill.room_ids);
+    const parsed = typeof bill.room_ids === 'string' ? JSON.parse(bill.room_ids) : bill.room_ids;
     return Array.isArray(parsed) ? parsed.map(Number).filter(id => id > 0) : [];
   } catch {
     return [];
   }
 }
 
-/**
- * Tenants whose stay overlaps the coverage period, in the selected rooms (empty =
- * whole property). Uses tenancy start (confirmed) and end (approved leave date or the
- * day the tenancy ended) so someone who left before the period is never offered.
- */
 export async function listEligibleTenants(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   roomIds: number[],
   periodStart: string,
   periodEnd: string
 ): Promise<EligibleTenant[]> {
-  const roomFilter = roomIds.length > 0 ? `AND r.id IN (${roomIds.map(() => '?').join(', ')})` : '';
-  const result = await db
-    .prepare(
-      `
-        SELECT app.id AS application_id, app.boarder_id, app.room_id,
-               COALESCE(r.room_number, r.title, '') AS room_number,
-               TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS boarder_name,
-               DATE(COALESCE(app.confirmed_at, app.created_at)) AS move_in,
-               CASE
-                 WHEN app.status = 'ended' THEN DATE(COALESCE(app.deleted_at, app.updated_at))
-                 WHEN app.leave_request_status = 'approved' THEN app.intended_leave_date
-               END AS move_out
-        FROM applications app
-        JOIN rooms r ON r.id = app.room_id
-        JOIN users u ON u.id = app.boarder_id
-        WHERE r.property_id = ?
-          AND ((app.status = 'confirmed' AND app.deleted_at IS NULL) OR app.status = 'ended')
-          AND DATE(COALESCE(app.confirmed_at, app.created_at)) <= ?
-          ${roomFilter}
-        ORDER BY app.id DESC
-      `
-    )
-    .bind(propertyId, periodEnd, ...roomIds)
-    .all<Omit<EligibleTenant, 'mid_period'>>();
+  const moveInExpr = sql<string>`to_char(COALESCE(${applications.confirmed_at}, ${applications.created_at}) AT TIME ZONE 'UTC', 'YYYY-MM-DD')`;
+  const conditions: SQL[] = [
+    eq(rooms.property_id, propertyId),
+    sql`((${applications.status} = 'confirmed' AND ${applications.deleted_at} IS NULL) OR ${applications.status} = 'ended')`,
+    sql`${moveInExpr} <= ${periodEnd}`,
+  ];
+
+  if (roomIds.length > 0) {
+    conditions.push(inArray(rooms.id, roomIds));
+  }
+
+  const rows = await db
+    .select({
+      application_id: applications.id,
+      boarder_id: applications.boarder_id,
+      room_id: applications.room_id,
+      room_number: sql<string>`COALESCE(${rooms.room_number}, ${rooms.title}, '')`,
+      boarder_name: sql<string>`TRIM(COALESCE(${users.first_name}, '') || ' ' || COALESCE(${users.last_name}, ''))`,
+      move_in: moveInExpr,
+      move_out: sql<string | null>`CASE
+        WHEN ${applications.status} = 'ended' THEN to_char(COALESCE(${applications.deleted_at}, ${applications.updated_at}) AT TIME ZONE 'UTC', 'YYYY-MM-DD')
+        WHEN ${applications.leave_request_status} = 'approved' THEN ${applications.intended_leave_date}
+      END`,
+    })
+    .from(applications)
+    .innerJoin(rooms, eq(rooms.id, applications.room_id))
+    .innerJoin(users, eq(users.id, applications.boarder_id))
+    .where(and(...conditions))
+    .orderBy(desc(applications.id));
+
   const seen = new Set<number>();
   const tenants: EligibleTenant[] = [];
-  for (const row of result.results ?? []) {
+  for (const row of rows) {
     const moveOut = row.move_out ? toDateOnly(row.move_out) : null;
-    // Latest tenancy wins when a boarder had two in the property.
     if ((moveOut && moveOut < periodStart) || seen.has(Number(row.boarder_id))) {
       continue;
     }
@@ -148,10 +153,6 @@ export async function listEligibleTenants(
   return tenants.sort((a, b) => a.boarder_id - b.boarder_id);
 }
 
-/**
- * Validate the landlord's tenant choices against the eligible list (a client can't
- * bill someone outside the scope) and compute each included tenant's share in cents.
- */
 export function buildTenantSnapshot(
   eligible: EligibleTenant[],
   choices: BillTenantInput[],
@@ -165,7 +166,6 @@ export function buildTenantSnapshot(
       throw new UtilityBillError(422, `Tenant ${boarderId} is not in this bill's scope`);
     }
   }
-  // Tenants the client didn't mention default to included (mid-period ones too, flagged in the UI).
   const rows = eligible.map(tenant => {
     const choice = byBoarder.get(tenant.boarder_id);
     const included = choice ? Boolean(choice.included) : true;
@@ -217,56 +217,77 @@ export function buildTenantSnapshot(
 }
 
 export async function findBillForLandlord(
-  db: D1Database,
+  db: Database,
   billId: number,
   landlordId: number
 ): Promise<UtilityBillRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT b.*, p.title AS property_title
-        FROM utility_bills b
-        JOIN properties p ON p.id = b.property_id
-        WHERE b.id = ? AND p.deleted_at IS NULL AND ${accessiblePropertyClause('p')}
-      `
+  const [row] = await db
+    .select({
+      ...getTableColumns(utilityBills),
+      property_title: properties.title,
+    })
+    .from(utilityBills)
+    .innerJoin(properties, eq(properties.id, utilityBills.property_id))
+    .where(
+      and(
+        eq(utilityBills.id, billId),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(billId, landlordId, landlordId)
-    .first<UtilityBillRow>();
+    .limit(1);
+
+  return (row as unknown as UtilityBillRow) ?? null;
 }
 
-export async function listBillTenants(db: D1Database, billId: number): Promise<BillTenantRow[]> {
-  const result = await db
-    .prepare('SELECT * FROM utility_bill_tenants WHERE bill_id = ? ORDER BY boarder_id')
-    .bind(billId)
-    .all<BillTenantRow>();
-  return result.results ?? [];
+export async function listBillTenants(db: Database, billId: number): Promise<BillTenantRow[]> {
+  const rows = await db
+    .select()
+    .from(utilityBillTenants)
+    .where(eq(utilityBillTenants.bill_id, billId))
+    .orderBy(asc(utilityBillTenants.boarder_id));
+
+  return rows.map(row => ({
+    boarder_id: Number(row.boarder_id),
+    application_id: Number(row.application_id),
+    room_id: Number(row.room_id),
+    included: row.included ? 1 : 0,
+    exclusion_reason: row.exclusion_reason ?? null,
+    amount_cents: Number(row.amount_cents),
+    collected: row.collected ? 1 : 0,
+    refunded_cents: Number(row.refunded_cents),
+  }));
 }
 
-export async function listShareCharges(db: D1Database, billId: number): Promise<ShareChargeRow[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT pay.id, pay.boarder_id, pay.amount, pay.status, pay.due_date, pay.paid_date,
-               pay.payment_method,
-               COALESCE(p.late_fee_grace_days, ?) AS grace_days
-        FROM payments pay
-        JOIN properties p ON p.id = pay.property_id
-        WHERE pay.utility_bill_id = ?
-        ORDER BY pay.id
-      `
-    )
-    .bind(DEFAULT_GRACE_DAYS, billId)
-    .all<ShareChargeRow & { grace_days: number }>();
+export async function listShareCharges(db: Database, billId: number): Promise<ShareChargeRow[]> {
+  const rows = await db
+    .select({
+      id: payments.id,
+      boarder_id: payments.boarder_id,
+      amount: payments.amount,
+      status: payments.status,
+      due_date: payments.due_date,
+      paid_date: payments.paid_date,
+      payment_method: payments.payment_method,
+      grace_days: sql<number>`COALESCE(${properties.late_fee_grace_days}, ${DEFAULT_GRACE_DAYS})`,
+    })
+    .from(payments)
+    .innerJoin(properties, eq(properties.id, payments.property_id))
+    .where(eq(payments.utility_bill_id, billId))
+    .orderBy(asc(payments.id));
+
   const today = manilaToday();
-  return (result.results ?? []).map(({ grace_days, ...row }) => ({
+  return rows.map(({ grace_days, ...row }) => ({
     ...row,
+    id: Number(row.id),
+    boarder_id: Number(row.boarder_id),
+    amount: Number(row.amount),
     status: effectiveStatus(row.status, toDateOnly(row.due_date), Number(grace_days), today),
   }));
 }
 
 export type ShareStatus = 'paid' | 'pending_verification' | 'overdue' | 'unpaid' | 'cancelled';
 
-/** One tenant's standing on the bill, from their share charges. */
 export function summarizeShare(charges: ShareChargeRow[], tenant: BillTenantRow) {
   const paidCents = charges
     .filter(charge => charge.status === 'paid')
@@ -295,16 +316,16 @@ export function summarizeShare(charges: ShareChargeRow[], tenant: BillTenantRow)
 }
 
 export async function logBillEvent(
-  db: D1Database,
+  db: Database,
   billId: number,
   actorId: number,
   action: string,
   details: unknown = {}
 ): Promise<void> {
-  await db
-    .prepare(
-      'INSERT INTO utility_bill_events (bill_id, actor_id, action, details) VALUES (?, ?, ?, ?)'
-    )
-    .bind(billId, actorId, action, JSON.stringify(details))
-    .run();
+  await db.insert(utilityBillEvents).values({
+    bill_id: billId,
+    actor_id: actorId,
+    action,
+    details: details ?? {},
+  });
 }

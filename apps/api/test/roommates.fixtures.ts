@@ -1,60 +1,34 @@
+import type { PGlite } from '@electric-sql/pglite';
 import { expect } from 'vitest';
-import { Database } from './sqlite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import type { Env } from '../src/env';
 import app from '../src/index';
+import { createTestDb } from './pg';
 
-function runMigrations(db: Database): void {
-  const dir = join(import.meta.dirname, '..', 'migrations');
-  for (const name of readdirSync(dir)
-    .filter(n => n.endsWith('.sql') && !n.includes('seed'))
-    .sort()) {
-    db.exec(readFileSync(join(dir, name), 'utf8'));
+let activeClose: (() => Promise<void>) | null = null;
+
+export async function teardown(): Promise<void> {
+  if (activeClose) {
+    const close = activeClose;
+    activeClose = null;
+    await close();
   }
 }
 
-function createSqliteD1(db: Database): D1Database {
-  const bound = (sql: string, values: unknown[]) => {
-    const statement = db.prepare(sql);
-    const run = () => {
-      const result = statement.run(...(values as never[]));
-      return {
-        success: true,
-        meta: {
-          last_row_id: Number(result.lastInsertRowid ?? 0),
-          changes: Number(result.changes ?? 0),
-        },
-        results: [],
-      };
-    };
-    return {
-      first: async <T>() => (statement.get(...(values as never[])) ?? null) as T | null,
-      all: async <T>() => ({ results: statement.all(...(values as never[])) as T[] }),
-      run: async () => run(),
-      runSync: run,
-    };
-  };
-  return {
-    prepare: (sql: string) => ({ bind: (...values: unknown[]) => bound(sql, values) }),
-    batch: async (statements: Array<{ runSync: () => unknown }>) =>
-      db.transaction(() => statements.map(statement => statement.runSync()))(),
-  } as unknown as D1Database;
-}
+export async function setup(): Promise<{ pg: PGlite; env: Env; close: () => Promise<void> }> {
+  await teardown();
+  const { pg, db, close } = await createTestDb();
+  activeClose = close;
 
-export function setup(): { sqlite: Database; env: Env } {
-  const sqlite = new Database(':memory:');
-  runMigrations(sqlite);
-  sqlite.exec(`
+  await pg.exec(`
     INSERT INTO users (id, first_name, last_name, email, password_hash, role, is_verified, email_verified, account_status)
     VALUES
-      (1, 'Ada', 'Admin', 'admin@example.com', 'h', 'admin', 1, 1, 'active'),
-      (2, 'Ana', 'One', 'a@example.com', 'h', 'boarder', 1, 1, 'active'),
-      (3, 'Lara', 'Landlord', 'l@example.com', 'h', 'landlord', 1, 1, 'active'),
-      (4, 'Bea', 'Two', 'b@example.com', 'h', 'boarder', 1, 1, 'active'),
-      (5, 'Carl', 'Three', 'c@example.com', 'h', 'boarder', 1, 1, 'active'),
-      (6, 'Dina', 'Four', 'd@example.com', 'h', 'boarder', 1, 1, 'active');
+      (1, 'Ada', 'Admin', 'admin@example.com', 'h', 'admin', true, true, 'active'),
+      (2, 'Ana', 'One', 'a@example.com', 'h', 'boarder', true, true, 'active'),
+      (3, 'Lara', 'Landlord', 'l@example.com', 'h', 'landlord', true, true, 'active'),
+      (4, 'Bea', 'Two', 'b@example.com', 'h', 'boarder', true, true, 'active'),
+      (5, 'Carl', 'Three', 'c@example.com', 'h', 'boarder', true, true, 'active'),
+      (6, 'Dina', 'Four', 'd@example.com', 'h', 'boarder', true, true, 'active');
     INSERT INTO addresses (id, address_line_1, city, province) VALUES (5, '1 St', 'Manila', 'NCR');
     INSERT INTO properties (id, landlord_id, address_id, title, price, deposit, listing_moderation_status, status, gender_preference)
     VALUES (10, 3, 5, 'Flow House', 6500, 1500, 'published', 'available', 'female'),
@@ -63,14 +37,21 @@ export function setup(): { sqlite: Database; env: Env } {
     VALUES (100, 10, 3, 'A1', 'A1', 5000, 1500, 2, 0, 'available'),
            (101, 10, 3, 'A2', 'A2', 5000, 1500, 2, 1, 'available'),
            (110, 11, 3, 'B1', 'B1', 4000, 1000, 4, 0, 'available');
+
+    SELECT setval(pg_get_serial_sequence('users', 'id'), 20);
+    SELECT setval(pg_get_serial_sequence('addresses', 'id'), 20);
+    SELECT setval(pg_get_serial_sequence('properties', 'id'), 20);
+    SELECT setval(pg_get_serial_sequence('rooms', 'id'), 200);
   `);
+
   return {
-    sqlite,
+    pg,
+    close,
     env: {
       APP_ENV: 'test',
       APP_ORIGIN: 'http://localhost',
       JWT_SECRET: 's',
-      DB: createSqliteD1(sqlite),
+      TEST_DB: db,
     } as unknown as Env,
   };
 }

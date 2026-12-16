@@ -1,3 +1,6 @@
+import { eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+
+import { amenityUsageLogs, paidAmenities, type Database } from '../../../db';
 import {
   findCatalogItem,
   findConfirmedTenancyByApplication,
@@ -6,12 +9,12 @@ import {
   insertAmenityCharge,
   listUsageLogs,
 } from './amenity-queries';
-import { AmenityRuleError, type AmenityUsageLogDto, type UsageLogRow } from './amenity-types';
+import { AmenityRuleError, type AmenityUsageLogDto } from './amenity-types';
 import { addDays, manilaToday, roundMoney } from './helpers';
 import { insertNotification } from './notify';
 
 export async function logAmenityUsage(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   amenityId: number,
   landlordId: number,
@@ -86,36 +89,28 @@ export async function logAmenityUsage(
       throw new AmenityRuleError(404, 'tenancy_not_found', 'Active confirmed tenancy not found');
     }
 
-    const logInsert = await db
-      .prepare(
-        `
-          INSERT INTO amenity_usage_logs (
-            paid_amenity_id, application_id, property_id, boarder_id,
-            status, quantity, unit_price_snapshot, previous_reading, current_reading,
-            total_amount, usage_date, notes, logged_by, reviewed_by, reviewed_at,
-            created_at, updated_at
-          )
-          VALUES (?, ?, ?, ?, 'posted', ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        `
-      )
-      .bind(
-        amenityId,
-        applicationId,
-        propertyId,
-        tenancy.boarder_id,
+    const [inserted] = await db
+      .insert(amenityUsageLogs)
+      .values({
+        paid_amenity_id: amenityId,
+        application_id: applicationId,
+        property_id: propertyId,
+        boarder_id: tenancy.boarder_id,
+        status: 'posted',
         quantity,
-        unitPrice,
-        hasReadings ? roundMoney(Number(input.previous_reading)) : null,
-        hasReadings ? roundMoney(Number(input.current_reading)) : null,
-        totalAmount,
-        usageDate,
-        input.notes ?? null,
-        landlordId,
-        landlordId
-      )
-      .run();
+        unit_price_snapshot: unitPrice,
+        previous_reading: hasReadings ? roundMoney(Number(input.previous_reading)) : null,
+        current_reading: hasReadings ? roundMoney(Number(input.current_reading)) : null,
+        total_amount: totalAmount,
+        usage_date: usageDate,
+        notes: input.notes ?? null,
+        logged_by: landlordId,
+        reviewed_by: landlordId,
+        reviewed_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .returning({ id: amenityUsageLogs.id });
 
-    const logId = Number(logInsert.meta.last_row_id);
+    const logId = Number(inserted.id);
 
     if (totalAmount > 0) {
       const paymentId = await insertAmenityCharge(db, {
@@ -133,9 +128,9 @@ export async function logAmenityUsage(
       });
 
       await db
-        .prepare('UPDATE amenity_usage_logs SET payment_id = ? WHERE id = ?')
-        .bind(paymentId, logId)
-        .run();
+        .update(amenityUsageLogs)
+        .set({ payment_id: paymentId })
+        .where(eq(amenityUsageLogs.id, logId));
 
       await insertNotification(db, {
         userId: Number(tenancy.boarder_id),
@@ -149,32 +144,26 @@ export async function logAmenityUsage(
     createdIds.push(logId);
   }
 
-  return await listUsageLogs(
-    db,
-    `ul.id IN (${createdIds.map(() => '?').join(', ')})`,
-    createdIds,
-    today
-  );
+  return await listUsageLogs(db, inArray(amenityUsageLogs.id, createdIds), today);
 }
 
 export async function reviewAmenityUsage(
-  db: D1Database,
+  db: Database,
   logId: number,
   landlordId: number,
   decision: 'approve' | 'reject',
   opts: { due_date?: string | null; reason?: string | null }
 ): Promise<AmenityUsageLogDto> {
-  const row = await db
-    .prepare(
-      `
-        SELECT ul.*, pa.name AS amenity_name, pa.unit_label AS unit_label
-        FROM amenity_usage_logs ul
-        JOIN paid_amenities pa ON ul.paid_amenity_id = pa.id
-        WHERE ul.id = ?
-      `
-    )
-    .bind(logId)
-    .first<UsageLogRow & { application_id: number; boarder_id: number; property_id: number }>();
+  const [row] = await db
+    .select({
+      ...getTableColumns(amenityUsageLogs),
+      amenity_name: paidAmenities.name,
+      unit_label: paidAmenities.unit_label,
+    })
+    .from(amenityUsageLogs)
+    .innerJoin(paidAmenities, eq(amenityUsageLogs.paid_amenity_id, paidAmenities.id))
+    .where(eq(amenityUsageLogs.id, logId))
+    .limit(1);
 
   if (!row || !(await findLandlordOwnedProperty(db, Number(row.property_id), landlordId))) {
     throw new AmenityRuleError(404, 'not_found', 'Usage request not found');
@@ -188,19 +177,15 @@ export async function reviewAmenityUsage(
 
   if (decision === 'reject') {
     await db
-      .prepare(
-        `
-          UPDATE amenity_usage_logs
-          SET status = 'rejected',
-              rejection_reason = ?,
-              reviewed_by = ?,
-              reviewed_at = CURRENT_TIMESTAMP,
-              updated_at = CURRENT_TIMESTAMP
-          WHERE id = ?
-        `
-      )
-      .bind(opts.reason || null, landlordId, logId)
-      .run();
+      .update(amenityUsageLogs)
+      .set({
+        status: 'rejected',
+        rejection_reason: opts.reason || null,
+        reviewed_by: landlordId,
+        reviewed_at: sql`CURRENT_TIMESTAMP`,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(amenityUsageLogs.id, logId));
 
     await insertNotification(db, {
       userId: Number(row.boarder_id),
@@ -248,28 +233,24 @@ export async function reviewAmenityUsage(
     }
 
     await db
-      .prepare(
-        `
-          UPDATE amenity_usage_logs
-          SET status = 'posted',
-              payment_id = ?,
-              reviewed_by = ?,
-              reviewed_at = CURRENT_TIMESTAMP,
-              updated_at = CURRENT_TIMESTAMP
-          WHERE id = ?
-        `
-      )
-      .bind(paymentId, landlordId, logId)
-      .run();
+      .update(amenityUsageLogs)
+      .set({
+        status: 'posted',
+        payment_id: paymentId,
+        reviewed_by: landlordId,
+        reviewed_at: sql`CURRENT_TIMESTAMP`,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(amenityUsageLogs.id, logId));
   }
 
-  const rows = await listUsageLogs(db, 'ul.id = ?', [logId], today);
+  const rows = await listUsageLogs(db, eq(amenityUsageLogs.id, logId), today);
 
   return rows[0];
 }
 
 export async function requestBoarderAmenityUsage(
-  db: D1Database,
+  db: Database,
   amenityId: number,
   boarderId: number,
   input: { quantity: number; usage_date?: string | null; notes?: string | null }
@@ -285,12 +266,12 @@ export async function requestBoarderAmenityUsage(
   if (
     !catalog ||
     Number(catalog.property_id) !== Number(tenancy.property_id) ||
-    Number(catalog.is_active) !== 1
+    !Boolean(catalog.is_active)
   ) {
     throw new AmenityRuleError(404, 'not_found', 'Amenity not available');
   }
 
-  if (Number(catalog.allow_boarder_request) !== 1 || catalog.billing_model !== 'per_use') {
+  if (!Boolean(catalog.allow_boarder_request) || catalog.billing_model !== 'per_use') {
     throw new AmenityRuleError(
       400,
       'invalid_request',
@@ -307,32 +288,24 @@ export async function requestBoarderAmenityUsage(
   const today = manilaToday();
   const unitPrice = roundMoney(Number(catalog.price ?? 0));
   const total = roundMoney(quantity * unitPrice);
-  const insert = await db
-    .prepare(
-      `
-        INSERT INTO amenity_usage_logs (
-          paid_amenity_id, application_id, property_id, boarder_id,
-          status, quantity, unit_price_snapshot, total_amount, usage_date,
-          notes, logged_by, created_at, updated_at
-        )
-        VALUES (?, ?, ?, ?, 'pending_approval', ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-      `
-    )
-    .bind(
-      amenityId,
-      tenancy.application_id,
-      tenancy.property_id,
-      boarderId,
+  const [inserted] = await db
+    .insert(amenityUsageLogs)
+    .values({
+      paid_amenity_id: amenityId,
+      application_id: tenancy.application_id,
+      property_id: tenancy.property_id,
+      boarder_id: boarderId,
+      status: 'pending_approval',
       quantity,
-      unitPrice,
-      total,
-      input.usage_date ?? today,
-      input.notes ?? null,
-      boarderId
-    )
-    .run();
+      unit_price_snapshot: unitPrice,
+      total_amount: total,
+      usage_date: input.usage_date ?? today,
+      notes: input.notes ?? null,
+      logged_by: boarderId,
+    })
+    .returning({ id: amenityUsageLogs.id });
 
-  const logId = Number(insert.meta.last_row_id);
+  const logId = Number(inserted.id);
 
   await insertNotification(db, {
     userId: Number(tenancy.landlord_id),
@@ -344,7 +317,7 @@ export async function requestBoarderAmenityUsage(
     metadata: { amenity_usage_log_id: logId, property_id: Number(tenancy.property_id) },
   });
 
-  const rows = await listUsageLogs(db, 'ul.id = ?', [logId], today);
+  const rows = await listUsageLogs(db, eq(amenityUsageLogs.id, logId), today);
 
   return rows[0];
 }

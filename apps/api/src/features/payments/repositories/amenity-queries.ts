@@ -1,4 +1,17 @@
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
+import { and, asc, desc, eq, getTableColumns, isNull, sql, type SQL } from 'drizzle-orm';
+
+import {
+  amenityUsageLogs,
+  applications,
+  paidAmenities,
+  payments,
+  properties,
+  rooms,
+  tenancyAmenities,
+  users,
+  type Database,
+} from '../../../db';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 import {
   formatCatalog,
   formatSubscription,
@@ -21,8 +34,6 @@ import {
   toDateOnly,
 } from './helpers';
 
-const PROPERTY_ACCESS = `(${accessiblePropertyClause()})`;
-
 export function anchorDayForTenancy(
   tenancy: Pick<ActiveTenancyRow, 'next_due_date' | 'created_at'>
 ): number {
@@ -32,7 +43,6 @@ export function anchorDayForTenancy(
   return Number.isFinite(day) && day >= 1 && day <= 31 ? day : 1;
 }
 
-/** First rent-aligned billing date strictly > today + 14 days so mid-cycle activation is not double-billed. */
 export function nextClampedMonthlyBillDate(anchorDay: number, today: string): string {
   const threshold = addDays(today, 14);
   const [year, month] = today.split('-').map(Number);
@@ -48,24 +58,24 @@ export function nextClampedMonthlyBillDate(anchorDay: number, today: string): st
   return addMonthsClamped(today, 1, anchorDay);
 }
 
-async function activeSlotsUsed(db: D1Database, paidAmenityId: number): Promise<number> {
-  const row = await db
-    .prepare(
-      `
-        SELECT COALESCE(SUM(quantity), 0) AS used
-        FROM tenancy_amenities
-        WHERE paid_amenity_id = ?
-          AND status = 'active'
-      `
-    )
-    .bind(paidAmenityId)
-    .first<{ used: number | string }>();
+async function activeSlotsUsed(db: Database, paidAmenityId: number): Promise<number> {
+  const [row] = await db
+    .select({
+      used: sql<number>`COALESCE(SUM(${tenancyAmenities.quantity}), 0)`,
+    })
+    .from(tenancyAmenities)
+    .where(
+      and(
+        eq(tenancyAmenities.paid_amenity_id, paidAmenityId),
+        eq(tenancyAmenities.status, 'active')
+      )
+    );
 
   return Number(row?.used ?? 0);
 }
 
 export async function assertSlotCapacity(
-  db: D1Database,
+  db: Database,
   paidAmenityId: number,
   maxSlots: number | null,
   requestedQuantity: number
@@ -86,7 +96,7 @@ export async function assertSlotCapacity(
 }
 
 export async function insertAmenityCharge(
-  db: D1Database,
+  db: Database,
   input: {
     boarderId: number;
     landlordId: number;
@@ -103,239 +113,224 @@ export async function insertAmenityCharge(
     amenityUsageLogId?: number | null;
   }
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO payments (
-          boarder_id, landlord_id, room_id, property_id, application_id,
-          charge_type, description, amount, due_date, status, generation_key,
-          created_by, paid_amenity_id, tenancy_amenity_id, amenity_usage_log_id,
-          created_at, updated_at
-        )
-        VALUES (?, ?, ?, ?, ?, 'amenity', ?, ?, ?, 'pending', ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-      `
-    )
-    .bind(
-      input.boarderId,
-      input.landlordId,
-      input.roomId,
-      input.propertyId,
-      input.applicationId,
-      input.description,
-      roundMoney(input.amount),
-      toDateOnly(input.dueDate),
-      input.generationKey ?? null,
-      input.createdBy,
-      input.paidAmenityId,
-      input.tenancyAmenityId ?? null,
-      input.amenityUsageLogId ?? null
-    )
-    .run();
+  const [row] = await db
+    .insert(payments)
+    .values({
+      boarder_id: input.boarderId,
+      landlord_id: input.landlordId,
+      room_id: input.roomId,
+      property_id: input.propertyId,
+      application_id: input.applicationId,
+      charge_type: 'amenity',
+      description: input.description,
+      amount: roundMoney(input.amount),
+      due_date: toDateOnly(input.dueDate),
+      status: 'pending',
+      generation_key: input.generationKey ?? null,
+      created_by: input.createdBy,
+      paid_amenity_id: input.paidAmenityId,
+      tenancy_amenity_id: input.tenancyAmenityId ?? null,
+      amenity_usage_log_id: input.amenityUsageLogId ?? null,
+    })
+    .returning({ id: payments.id });
 
-  return Number(result.meta.last_row_id);
+  return Number(row?.id ?? 0);
 }
 
-export async function findCatalogItem(
-  db: D1Database,
-  amenityId: number
-): Promise<CatalogRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT
-          pa.*,
-          COALESCE((
-            SELECT SUM(ta.quantity)
-            FROM tenancy_amenities ta
-            WHERE ta.paid_amenity_id = pa.id AND ta.status = 'active'
-          ), 0) AS active_slots
-        FROM paid_amenities pa
-        WHERE pa.id = ?
-      `
-    )
-    .bind(amenityId)
-    .first<CatalogRow>();
+export async function findCatalogItem(db: Database, amenityId: number): Promise<CatalogRow | null> {
+  const [row] = await db
+    .select({
+      ...getTableColumns(paidAmenities),
+      active_slots: sql<number>`COALESCE((
+        SELECT SUM(ta.quantity)
+        FROM tenancy_amenities ta
+        WHERE ta.paid_amenity_id = ${paidAmenities.id} AND ta.status = 'active'
+      ), 0)`,
+    })
+    .from(paidAmenities)
+    .where(eq(paidAmenities.id, amenityId))
+    .limit(1);
+
+  return (row as unknown as CatalogRow) ?? null;
 }
 
 export async function findLandlordOwnedProperty(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   landlordId: number
 ): Promise<{ id: number; owner_id: number; title: string } | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id, landlord_id AS owner_id, title
-        FROM properties
-        WHERE id = ?
-          AND deleted_at IS NULL
-          AND ${PROPERTY_ACCESS}
-      `
+  const [row] = await db
+    .select({
+      id: properties.id,
+      owner_id: properties.landlord_id,
+      title: properties.title,
+    })
+    .from(properties)
+    .where(
+      and(
+        eq(properties.id, propertyId),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(propertyId, landlordId, landlordId)
-    .first<{ id: number; owner_id: number; title: string }>();
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function findConfirmedTenancyByApplication(
-  db: D1Database,
+  db: Database,
   applicationId: number,
   propertyId?: number
 ): Promise<ActiveTenancyRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT
-          app.id AS application_id,
-          app.boarder_id,
-          p.landlord_id,
-          p.id AS property_id,
-          p.title AS property_title,
-          app.room_id,
-          COALESCE(r.room_number, r.title, 'Room') AS room_title,
-          TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS boarder_name,
-          app.next_due_date,
-          app.created_at
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties p ON r.property_id = p.id
-        JOIN users u ON app.boarder_id = u.id
-        WHERE app.id = ?
-          AND app.status = 'confirmed'
-          AND app.deleted_at IS NULL
-          AND r.deleted_at IS NULL
-          AND p.deleted_at IS NULL
-          ${propertyId ? 'AND p.id = ?' : ''}
-        LIMIT 1
-      `
-    )
-    .bind(...(propertyId ? [applicationId, propertyId] : [applicationId]))
-    .first<ActiveTenancyRow>();
+  const conditions: SQL[] = [
+    eq(applications.id, applicationId),
+    eq(applications.status, 'confirmed'),
+    isNull(applications.deleted_at),
+    isNull(rooms.deleted_at),
+    isNull(properties.deleted_at),
+  ];
+
+  if (propertyId) {
+    conditions.push(eq(properties.id, propertyId));
+  }
+
+  const [row] = await db
+    .select({
+      application_id: applications.id,
+      boarder_id: applications.boarder_id,
+      landlord_id: properties.landlord_id,
+      property_id: properties.id,
+      property_title: properties.title,
+      room_id: applications.room_id,
+      room_title: sql<string>`COALESCE(${rooms.room_number}, ${rooms.title}, 'Room')`,
+      boarder_name: sql<string>`TRIM(COALESCE(${users.first_name}, '') || ' ' || COALESCE(${users.last_name}, ''))`,
+      next_due_date: applications.next_due_date,
+      created_at: applications.created_at,
+    })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .innerJoin(properties, eq(rooms.property_id, properties.id))
+    .innerJoin(users, eq(applications.boarder_id, users.id))
+    .where(and(...conditions))
+    .limit(1);
+
+  return (row as unknown as ActiveTenancyRow) ?? null;
 }
 
 export async function findConfirmedTenancyForBoarder(
-  db: D1Database,
+  db: Database,
   boarderId: number
 ): Promise<ActiveTenancyRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT
-          app.id AS application_id,
-          app.boarder_id,
-          p.landlord_id,
-          p.id AS property_id,
-          p.title AS property_title,
-          app.room_id,
-          COALESCE(r.room_number, r.title, 'Room') AS room_title,
-          TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS boarder_name,
-          app.next_due_date,
-          app.created_at
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties p ON r.property_id = p.id
-        JOIN users u ON app.boarder_id = u.id
-        WHERE app.boarder_id = ?
-          AND app.status = 'confirmed'
-          AND app.deleted_at IS NULL
-          AND r.deleted_at IS NULL
-          AND p.deleted_at IS NULL
-        ORDER BY app.created_at DESC
-        LIMIT 1
-      `
+  const [row] = await db
+    .select({
+      application_id: applications.id,
+      boarder_id: applications.boarder_id,
+      landlord_id: properties.landlord_id,
+      property_id: properties.id,
+      property_title: properties.title,
+      room_id: applications.room_id,
+      room_title: sql<string>`COALESCE(${rooms.room_number}, ${rooms.title}, 'Room')`,
+      boarder_name: sql<string>`TRIM(COALESCE(${users.first_name}, '') || ' ' || COALESCE(${users.last_name}, ''))`,
+      next_due_date: applications.next_due_date,
+      created_at: applications.created_at,
+    })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .innerJoin(properties, eq(rooms.property_id, properties.id))
+    .innerJoin(users, eq(applications.boarder_id, users.id))
+    .where(
+      and(
+        eq(applications.boarder_id, boarderId),
+        eq(applications.status, 'confirmed'),
+        isNull(applications.deleted_at),
+        isNull(rooms.deleted_at),
+        isNull(properties.deleted_at)
+      )
     )
-    .bind(boarderId)
-    .first<ActiveTenancyRow>();
+    .orderBy(desc(applications.created_at))
+    .limit(1);
+
+  return (row as unknown as ActiveTenancyRow) ?? null;
 }
 
 export async function listCatalogForProperty(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   activeOnly = false
 ): Promise<PaidAmenityDto[]> {
-  const rows = await db
-    .prepare(
-      `
-        SELECT
-          pa.*,
-          COALESCE((
-            SELECT SUM(ta.quantity)
-            FROM tenancy_amenities ta
-            WHERE ta.paid_amenity_id = pa.id AND ta.status = 'active'
-          ), 0) AS active_slots
-        FROM paid_amenities pa
-        WHERE pa.property_id = ?
-          ${activeOnly ? 'AND pa.is_active = 1' : ''}
-        ORDER BY pa.is_active DESC, pa.name ASC
-      `
-    )
-    .bind(propertyId)
-    .all<CatalogRow>();
+  const conditions: SQL[] = [eq(paidAmenities.property_id, propertyId)];
 
-  return (rows.results ?? []).map(formatCatalog);
+  if (activeOnly) {
+    conditions.push(eq(paidAmenities.is_active, true));
+  }
+
+  const rows = await db
+    .select({
+      ...getTableColumns(paidAmenities),
+      active_slots: sql<number>`COALESCE((
+        SELECT SUM(ta.quantity)
+        FROM tenancy_amenities ta
+        WHERE ta.paid_amenity_id = ${paidAmenities.id} AND ta.status = 'active'
+      ), 0)`,
+    })
+    .from(paidAmenities)
+    .where(and(...conditions))
+    .orderBy(desc(paidAmenities.is_active), asc(paidAmenities.name));
+
+  return (rows as unknown as CatalogRow[]).map(formatCatalog);
 }
 
 export async function listSubscriptions(
-  db: D1Database,
-  whereClause: string,
-  binds: unknown[]
+  db: Database,
+  whereCondition: SQL
 ): Promise<TenancyAmenityDto[]> {
   const rows = await db
-    .prepare(
-      `
-        SELECT
-          ta.*,
-          pa.name AS amenity_name,
-          pa.icon AS amenity_icon,
-          pa.unit_label AS unit_label,
-          TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS boarder_name,
-          COALESCE(r.room_number, r.title, 'Room') AS room_title
-        FROM tenancy_amenities ta
-        JOIN paid_amenities pa ON ta.paid_amenity_id = pa.id
-        JOIN users u ON ta.boarder_id = u.id
-        JOIN rooms r ON ta.room_id = r.id
-        WHERE ${whereClause}
-        ORDER BY ta.created_at DESC, ta.id DESC
-      `
-    )
-    .bind(...binds)
-    .all<TenancyAmenityRow>();
+    .select({
+      ...getTableColumns(tenancyAmenities),
+      amenity_name: paidAmenities.name,
+      amenity_icon: paidAmenities.icon,
+      unit_label: paidAmenities.unit_label,
+      boarder_name: sql<string>`TRIM(COALESCE(${users.first_name}, '') || ' ' || COALESCE(${users.last_name}, ''))`,
+      room_title: sql<string>`COALESCE(${rooms.room_number}, ${rooms.title}, 'Room')`,
+    })
+    .from(tenancyAmenities)
+    .innerJoin(paidAmenities, eq(tenancyAmenities.paid_amenity_id, paidAmenities.id))
+    .innerJoin(users, eq(tenancyAmenities.boarder_id, users.id))
+    .innerJoin(rooms, eq(tenancyAmenities.room_id, rooms.id))
+    .where(whereCondition)
+    .orderBy(desc(tenancyAmenities.created_at), desc(tenancyAmenities.id));
 
-  return (rows.results ?? []).map(formatSubscription);
+  return (rows as unknown as TenancyAmenityRow[]).map(formatSubscription);
 }
 
 export async function listUsageLogs(
-  db: D1Database,
-  whereClause: string,
-  binds: unknown[],
+  db: Database,
+  whereCondition: SQL,
   today: string
 ): Promise<AmenityUsageLogDto[]> {
   const rows = await db
-    .prepare(
-      `
-        SELECT
-          ul.*,
-          pa.name AS amenity_name,
-          pa.unit_label AS unit_label,
-          pa.is_metered AS is_metered,
-          TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS boarder_name,
-          COALESCE(r.room_number, r.title, 'Room') AS room_title,
-          pay.status AS payment_stored_status,
-          pay.due_date AS payment_due_date,
-          pr.late_fee_grace_days AS grace_days
-        FROM amenity_usage_logs ul
-        JOIN paid_amenities pa ON ul.paid_amenity_id = pa.id
-        JOIN applications app ON ul.application_id = app.id
-        JOIN rooms r ON app.room_id = r.id
-        JOIN users u ON ul.boarder_id = u.id
-        LEFT JOIN payments pay ON ul.payment_id = pay.id
-        LEFT JOIN properties pr ON ul.property_id = pr.id
-        WHERE ${whereClause}
-        ORDER BY ul.created_at DESC, ul.id DESC
-        LIMIT 100
-      `
-    )
-    .bind(...binds)
-    .all<UsageLogRow>();
+    .select({
+      ...getTableColumns(amenityUsageLogs),
+      amenity_name: paidAmenities.name,
+      unit_label: paidAmenities.unit_label,
+      is_metered: paidAmenities.is_metered,
+      boarder_name: sql<string>`TRIM(COALESCE(${users.first_name}, '') || ' ' || COALESCE(${users.last_name}, ''))`,
+      room_title: sql<string>`COALESCE(${rooms.room_number}, ${rooms.title}, 'Room')`,
+      payment_stored_status: payments.status,
+      payment_due_date: payments.due_date,
+      grace_days: properties.late_fee_grace_days,
+    })
+    .from(amenityUsageLogs)
+    .innerJoin(paidAmenities, eq(amenityUsageLogs.paid_amenity_id, paidAmenities.id))
+    .innerJoin(applications, eq(amenityUsageLogs.application_id, applications.id))
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .innerJoin(users, eq(amenityUsageLogs.boarder_id, users.id))
+    .leftJoin(payments, eq(amenityUsageLogs.payment_id, payments.id))
+    .leftJoin(properties, eq(amenityUsageLogs.property_id, properties.id))
+    .where(whereCondition)
+    .orderBy(desc(amenityUsageLogs.created_at), desc(amenityUsageLogs.id))
+    .limit(100);
 
-  return (rows.results ?? []).map(row => formatUsageLog(row, today));
+  return (rows as unknown as UsageLogRow[]).map(row => formatUsageLog(row, today));
 }

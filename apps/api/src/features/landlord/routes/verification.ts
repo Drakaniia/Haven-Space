@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { deleteUploadThingFileByUrl, uploadFilesToUploadThing } from '../../../lib/uploadthing';
 import {
@@ -28,7 +28,7 @@ const allowedDocumentTypes = new Set([...allowedImageTypes, 'application/pdf']);
  * the slot list and its copy live in one place.
  */
 async function handleGetVerification(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {
@@ -54,7 +54,7 @@ async function handleGetVerification(c: Context<{ Bindings: Env }>) {
  * unverified landlords — uploading documents is how a landlord gets verified.
  */
 async function handleUploadVerificationDocument(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {
@@ -148,7 +148,7 @@ async function handleUploadVerificationDocument(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleDeleteVerificationDocument(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {
@@ -190,7 +190,7 @@ async function handleDeleteVerificationDocument(c: Context<{ Bindings: Env }>) {
 
 /** Flips the bundle to `submitted` once every slot holds a file. */
 async function handleSubmitVerification(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {

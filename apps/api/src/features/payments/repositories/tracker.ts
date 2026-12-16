@@ -1,4 +1,7 @@
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
+import { and, asc, eq, getTableColumns, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+
+import { applications, payments, properties, rooms, users, type Database } from '../../../db';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 import {
   DEFAULT_GRACE_DAYS,
   TRACKER_STATUS_ORDER,
@@ -9,10 +12,9 @@ import {
   trackerStatus,
   trackerStatusLabel,
 } from './helpers';
-import type { TrackerStatus } from '@haven-space/contracts/payments';
+import type { TrackerRow, TrackerStatus, TrackerSummary } from '@haven-space/contracts/payments';
 import { listSubmissionsForCharges } from './ledger';
 import { formatCharge, type ChargeDto, type ChargeRow } from './types';
-import type { TrackerRow, TrackerSummary } from '@haven-space/contracts/payments';
 import {
   boarderName,
   cycleForMonth,
@@ -25,19 +27,9 @@ import {
   type TenancyRow,
 } from './tracker-derive';
 
-/**
- * The monthly boarder tracker (spec `payments-tracker-redesign` §3/§5.1).
- *
- * One row per confirmed tenancy, not per charge: the row's cycle is the tenancy's
- * open **rent** charge (D6) and its state is derived, so a stale billing job can
- * never leave a wrong badge. Deposit, advance, utility and late-fee charges stay
- * in that tenancy's history (D16).
- */
-
 export interface TrackerFilters {
   propertyId?: number;
   roomId?: number;
-  /** `YYYY-MM`; narrows rows to tenancies with a rent cycle due or paid that month (D1). */
   month?: string;
   status?: string;
   dueFrom?: string;
@@ -53,10 +45,6 @@ export interface TrackerResponse {
   counts: { rows: number; needs_review: number };
 }
 
-interface TrackerChargeRow extends ChargeRow {
-  pending_claims?: number | string | null;
-}
-
 interface TrackerEntry {
   row: TrackerRow;
   rents: ChargeDto[];
@@ -64,100 +52,82 @@ interface TrackerEntry {
 }
 
 export async function listTrackerRows(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   filters: TrackerFilters = {},
   today: string = manilaToday()
 ): Promise<TrackerResponse> {
-  // Ended tenancies are read too: a tenant who moved out can still owe money or
-  // have a claim waiting, and hiding them hid their payments from the landlord.
-  const clauses = [
-    "((app.status = 'confirmed' AND app.deleted_at IS NULL) OR app.status = 'ended')",
-    'pr.deleted_at IS NULL',
-    accessiblePropertyClause('pr'),
+  const conditions: SQL[] = [
+    sql`((${applications.status} = 'confirmed' AND ${applications.deleted_at} IS NULL) OR ${applications.status} = 'ended')`,
+    isNull(properties.deleted_at),
+    accessiblePropertyCondition(landlordId),
   ];
-  const binds: unknown[] = [landlordId, landlordId];
 
   if (filters.propertyId) {
-    clauses.push('r.property_id = ?');
-    binds.push(filters.propertyId);
+    conditions.push(eq(rooms.property_id, filters.propertyId));
   }
 
   if (filters.roomId) {
-    clauses.push('app.room_id = ?');
-    binds.push(filters.roomId);
+    conditions.push(eq(applications.room_id, filters.roomId));
   }
 
   const search = (filters.search ?? '').trim().toLowerCase();
 
   if (search) {
-    clauses.push(
-      `(LOWER(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, ''))) LIKE ?
-        OR LOWER(COALESCE(r.room_number, r.title, '')) LIKE ?)`
+    const pattern = `%${search}%`;
+    conditions.push(
+      sql`(LOWER(TRIM(COALESCE(${users.first_name}, '') || ' ' || COALESCE(${users.last_name}, ''))) LIKE ${pattern}
+        OR LOWER(COALESCE(${rooms.room_number}, ${rooms.title}, '')) LIKE ${pattern})`
     );
-    binds.push(`%${search}%`, `%${search}%`);
   }
 
-  const tenancies = await db
-    .prepare(
-      `
-        SELECT
-          app.id AS application_id,
-          app.status AS tenancy_status,
-          app.boarder_id,
-          app.room_id,
-          r.property_id AS property_id,
-          COALESCE(app.confirmed_at, app.created_at) AS move_in_date,
-          app.next_due_date,
-          COALESCE(r.room_number, r.title) AS room_number,
-          r.occupied AS room_occupied,
-          r.capacity AS room_capacity,
-          r.price AS room_price,
-          pr.title AS property_title,
-          COALESCE(pr.late_fee_grace_days, ${DEFAULT_GRACE_DAYS}) AS grace_days,
-          u.first_name AS boarder_first_name,
-          u.last_name AS boarder_last_name
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties pr ON r.property_id = pr.id
-        JOIN users u ON app.boarder_id = u.id
-        WHERE ${clauses.join(' AND ')}
-        ORDER BY app.id ASC
-      `
-    )
-    .bind(...binds)
-    .all<TenancyRow>();
+  const tenancyRows = (await db
+    .select({
+      application_id: applications.id,
+      tenancy_status: applications.status,
+      boarder_id: applications.boarder_id,
+      room_id: applications.room_id,
+      property_id: rooms.property_id,
+      move_in_date: sql<string>`COALESCE(${applications.confirmed_at}, ${applications.created_at})`,
+      next_due_date: applications.next_due_date,
+      room_number: sql<string | null>`COALESCE(${rooms.room_number}, ${rooms.title})`,
+      room_occupied: rooms.occupied,
+      room_capacity: rooms.capacity,
+      room_price: rooms.price,
+      property_title: properties.title,
+      grace_days: sql<number>`COALESCE(${properties.late_fee_grace_days}, ${DEFAULT_GRACE_DAYS})`,
+      boarder_first_name: users.first_name,
+      boarder_last_name: users.last_name,
+    })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .innerJoin(properties, eq(rooms.property_id, properties.id))
+    .innerJoin(users, eq(applications.boarder_id, users.id))
+    .where(and(...conditions))
+    .orderBy(asc(applications.id))) as unknown as TenancyRow[];
 
-  const tenancyRows = tenancies.results ?? [];
   const applicationIds = tenancyRows.map(row => Number(row.application_id));
   const chargesByApplication = new Map<number, ChargeDto[]>();
 
   if (applicationIds.length > 0) {
-    const placeholders = applicationIds.map(() => '?').join(', ');
-    const chargeRows = await db
-      .prepare(
-        `
-          SELECT
-            pay.*,
-            pr.title AS property_title,
-            COALESCE(pr.late_fee_grace_days, ${DEFAULT_GRACE_DAYS}) AS grace_days,
-            COALESCE(pr.late_fee_amount, 0) AS late_fee_amount,
-            COALESCE(r.room_number, r.title) AS room_title,
-            (
-              SELECT COUNT(*) FROM payment_submissions ps
-              WHERE ps.payment_id = pay.id AND ps.status = 'pending'
-            ) AS pending_claims
-          FROM payments pay
-          JOIN properties pr ON pay.property_id = pr.id
-          LEFT JOIN rooms r ON pay.room_id = r.id
-          WHERE pay.application_id IN (${placeholders})
-          ORDER BY pay.due_date ASC, pay.id ASC
-        `
-      )
-      .bind(...applicationIds)
-      .all<TrackerChargeRow>();
+    const raw = (await db
+      .select({
+        ...getTableColumns(payments),
+        property_title: properties.title,
+        grace_days: sql<number>`COALESCE(${properties.late_fee_grace_days}, ${DEFAULT_GRACE_DAYS})`,
+        late_fee_amount: sql<number>`COALESCE(${properties.late_fee_amount}, 0)`,
+        room_title: sql<string | null>`COALESCE(${rooms.room_number}, ${rooms.title})`,
+        pending_claims: sql<number>`(
+          SELECT COUNT(*) FROM payment_submissions ps
+          WHERE ps.payment_id = ${payments.id} AND ps.status = 'pending'
+        )`,
+      })
+      .from(payments)
+      .innerJoin(properties, eq(payments.property_id, properties.id))
+      .leftJoin(rooms, eq(payments.room_id, rooms.id))
+      .where(inArray(payments.application_id, applicationIds))
+      .orderBy(asc(payments.due_date), asc(payments.id))) as unknown as ChargeRow[];
 
-    const raw = chargeRows.results ?? [];
     const submissions = await listSubmissionsForCharges(
       db,
       raw.map(charge => Number(charge.id))
@@ -198,15 +168,11 @@ export async function listTrackerRows(
           (charge.stored_status === 'paid' && monthOf(charge.paid_date) === month)
       );
 
-    // A claim waiting on the landlord is never hidden by the month or by a move-out:
-    // the bell already told them about it.
     if (!hasPendingClaim) {
       if (ended && !hasOpenCharge && !(filters.month && touchesMonth(filters.month))) {
         continue;
       }
 
-      // Every tenant living there that month is listed, even before their first
-      // rent cycle (new tenants used to vanish until their first rent was due).
       const movedIn = monthOf(tenancy.move_in_date);
 
       if (filters.month && movedIn && movedIn > filters.month) {
@@ -229,15 +195,10 @@ export async function listTrackerRows(
     });
     const remaining = openRent && dueDate ? daysBetween(today, dueDate) : null;
 
-    // The claim's own charge id — the review drawer opens the charge that has
-    // something to review, which is not always the rent cycle (D40).
     const pendingClaimCharge = charges.find(charge =>
       charge.submissions.some(item => item.status === 'pending')
     );
 
-    // "Rejected" is about the open **rent** charge (a rejected utility claim must
-    // never repaint a rent row) and only until something newer arrives: a pending
-    // proof outranks it, which is exactly the promise the label makes (D3).
     const openRentSubmissions = openRent?.submissions ?? [];
     const latestOnOpenRent =
       openRentSubmissions.length > 0 ? openRentSubmissions[openRentSubmissions.length - 1] : null;
@@ -332,7 +293,6 @@ export async function listTrackerRows(
   for (const entry of entries) {
     const cycle = cycleForMonth(entry.rents, filters.month);
 
-    // A month with no rent cycle for this tenant expects nothing from them.
     summary.expected += cycle ? cycle.amount : filters.month ? 0 : entry.row.monthly_rent;
     summary.paid +=
       cycle && cycle.stored_status === 'paid'

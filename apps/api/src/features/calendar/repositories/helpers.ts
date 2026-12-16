@@ -52,7 +52,14 @@ export function toIsoTimestamp(
   }
 
   if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(trimmed)) {
-    return `${trimmed.replace(' ', 'T')}Z`;
+    const iso = trimmed.replace(' ', 'T');
+    if (/(?:Z|[+-]\d{2}:\d{2})$/i.test(iso)) {
+      return iso;
+    }
+    if (/[+-]\d{2}$/.test(iso)) {
+      return `${iso}:00`;
+    }
+    return `${iso}Z`;
   }
 
   return trimmed;

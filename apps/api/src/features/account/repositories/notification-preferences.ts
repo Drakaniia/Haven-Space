@@ -10,6 +10,9 @@
  * `null` from `notificationCategory()`.
  */
 import type { NotificationPreferences } from '@haven-space/contracts/auth';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+
+import { notificationPreferences, type Database } from '../../../db';
 
 export type NotificationPreferenceKey = 'application_updates' | 'messages' | 'announcements';
 
@@ -19,11 +22,11 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   announcements: false,
 };
 
-const PREFERENCE_COLUMNS: Record<NotificationPreferenceKey, string> = {
-  application_updates: 'application_updates',
-  messages: 'messages',
-  announcements: 'announcements',
-};
+const PREFERENCE_COLUMNS = {
+  application_updates: notificationPreferences.application_updates,
+  messages: notificationPreferences.messages,
+  announcements: notificationPreferences.announcements,
+} as const;
 
 const APPLICATION_UPDATE_TYPES = new Set([
   'new_application',
@@ -53,27 +56,19 @@ export function notificationCategory(type: string): NotificationPreferenceKey | 
   return null;
 }
 
-interface NotificationPreferenceRow {
-  application_updates: number;
-  messages: number;
-  announcements: number;
-}
-
 export async function findNotificationPreferences(
-  db: D1Database,
+  db: Database,
   userId: number
 ): Promise<NotificationPreferences> {
-  const row = await db
-    .prepare(
-      `
-        SELECT application_updates, messages, announcements
-        FROM notification_preferences
-        WHERE user_id = ?
-        LIMIT 1
-      `
-    )
-    .bind(userId)
-    .first<NotificationPreferenceRow>();
+  const [row] = await db
+    .select({
+      application_updates: notificationPreferences.application_updates,
+      messages: notificationPreferences.messages,
+      announcements: notificationPreferences.announcements,
+    })
+    .from(notificationPreferences)
+    .where(eq(notificationPreferences.user_id, userId))
+    .limit(1);
 
   if (!row) {
     return { ...DEFAULT_NOTIFICATION_PREFERENCES };
@@ -87,41 +82,34 @@ export async function findNotificationPreferences(
 }
 
 export async function saveNotificationPreferences(
-  db: D1Database,
+  db: Database,
   userId: number,
   preferences: NotificationPreferences
 ): Promise<NotificationPreferences> {
   await db
-    .prepare(
-      `
-        INSERT INTO notification_preferences (
-          user_id,
-          application_updates,
-          messages,
-          announcements
-        )
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(user_id) DO UPDATE SET
-          application_updates = excluded.application_updates,
-          messages = excluded.messages,
-          announcements = excluded.announcements,
-          updated_at = CURRENT_TIMESTAMP
-      `
-    )
-    .bind(
-      userId,
-      preferences.application_updates ? 1 : 0,
-      preferences.messages ? 1 : 0,
-      preferences.announcements ? 1 : 0
-    )
-    .run();
+    .insert(notificationPreferences)
+    .values({
+      user_id: userId,
+      application_updates: preferences.application_updates,
+      messages: preferences.messages,
+      announcements: preferences.announcements,
+    })
+    .onConflictDoUpdate({
+      target: notificationPreferences.user_id,
+      set: {
+        application_updates: preferences.application_updates,
+        messages: preferences.messages,
+        announcements: preferences.announcements,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      },
+    });
 
   return await findNotificationPreferences(db, userId);
 }
 
 /** True when the recipient has muted the toggle that owns `type`. */
 export async function isNotificationMuted(
-  db: D1Database,
+  db: Database,
   userId: number,
   type: string
 ): Promise<boolean> {
@@ -142,10 +130,10 @@ export async function isNotificationMuted(
  * Announcements fan out per boarder; asking per recipient would double the
  * round-trips of the send. A user with no saved row gets the default for that
  * toggle — which is ON for messages/application updates and OFF for
- * announcements — so this cannot just look for explicit `0` rows.
+ * announcements — so this cannot just look for explicit `false` rows.
  */
 export async function mutedRecipientIds(
-  db: D1Database,
+  db: Database,
   userIds: number[],
   key: NotificationPreferenceKey
 ): Promise<Set<number>> {
@@ -154,20 +142,16 @@ export async function mutedRecipientIds(
   }
 
   const defaultMuted = DEFAULT_NOTIFICATION_PREFERENCES[key] === false;
-  const column = PREFERENCE_COLUMNS[key];
-  const placeholders = userIds.map(() => '?').join(', ');
-  const result = await db
-    .prepare(
-      `
-        SELECT user_id
-        FROM notification_preferences
-        WHERE ${column} = ?
-          AND user_id IN (${placeholders})
-      `
-    )
-    .bind(defaultMuted ? 1 : 0, ...userIds)
-    .all<{ user_id: number }>();
-  const flagged = new Set((result.results ?? []).map(row => Number(row.user_id)));
+  const rows = await db
+    .select({ user_id: notificationPreferences.user_id })
+    .from(notificationPreferences)
+    .where(
+      and(
+        eq(PREFERENCE_COLUMNS[key], defaultMuted),
+        inArray(notificationPreferences.user_id, userIds)
+      )
+    );
+  const flagged = new Set(rows.map(row => Number(row.user_id)));
 
   if (!defaultMuted) {
     return flagged;

@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 
 import type { Env } from '../../../env';
 import { authorizeUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import {
@@ -62,7 +62,7 @@ function requiredPositiveInt(value: unknown): number | null {
 }
 
 boarderRoutes.get('/api/boarder/saved-listings', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
   const propertyId = c.req.query('property_id');
 
@@ -93,7 +93,7 @@ boarderRoutes.get('/api/boarder/saved-listings', async c => {
 });
 
 boarderRoutes.post('/api/boarder/saved-listings', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
   const body = await readJsonObject(c.req.raw);
   const propertyId = requiredPositiveInt(body.property_id);
@@ -149,7 +149,7 @@ boarderRoutes.post('/api/boarder/saved-listings', async c => {
 });
 
 boarderRoutes.delete('/api/boarder/saved-listings', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
   const body = await readJsonObject(c.req.raw);
   const propertyId = requiredPositiveInt(body.property_id);

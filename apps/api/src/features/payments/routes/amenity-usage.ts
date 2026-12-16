@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import { logAmenityUsage, reviewAmenityUsage } from '../repositories/amenity-usage';
@@ -11,7 +11,7 @@ import { landlordUser, routeId, trimmed } from './shared';
 
 export function registerAmenityUsageRoutes(router: Hono<{ Bindings: Env }>) {
   router.post('/api/landlord/properties/:propertyId/amenities/:amenityId/usage', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -73,7 +73,7 @@ export function registerAmenityUsageRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.post('/api/landlord/payments/amenities/usage/:logId/approve', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -105,7 +105,7 @@ export function registerAmenityUsageRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.post('/api/landlord/payments/amenities/usage/:logId/reject', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {

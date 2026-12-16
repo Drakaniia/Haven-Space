@@ -1,8 +1,16 @@
-import type { D1Database, D1Result } from '@cloudflare/workers-types';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+
 import {
-  accessiblePropertyClause,
+  addresses,
+  landlordProfiles,
+  properties,
+  rooms,
+  users,
+  type Database,
+} from '../../../../db';
+import {
+  accessiblePropertyCondition,
   listAuthorizedLandlords,
-  type AuthorizedLandlordRow,
 } from '../../../property-access/repositories/index.js';
 import type {
   LandlordPropertyListRow,
@@ -13,278 +21,260 @@ import type {
   LandlordAddressRow,
   LandlordPropertiesResult,
   LandlordPropertyDetailResult,
-  CreateLandlordPropertyInput,
-  CreateLandlordPropertyAliasInput,
-  UpdateLandlordAddressInput,
-  UpdateLandlordPropertyInput,
 } from './properties-types.js';
-import {
-  groupRows,
-  placeholders,
-  insertedId,
-  normalizePropertyPhoto,
-} from './properties-helpers.js';
 import { listLandlordAmenities, listLandlordPhotos } from './properties-photos.js';
 
 export async function listLandlordProperties(
-  db: D1Database,
+  db: Database,
   landlordId: number
 ): Promise<LandlordPropertiesResult> {
-  const result = await db
-    .prepare(
-      `
-        SELECT
-          p.id,
-          p.title,
-          p.description,
-          a.address_line_1 as address,
-          a.city,
-          a.province,
-          a.latitude,
-          a.longitude,
-          p.price,
-          p.status,
-          p.listing_moderation_status,
-          CASE WHEN p.landlord_id = ? THEN 'owner' ELSE 'shared' END as role,
-          p.created_at,
-          COUNT(DISTINCT r.id) as rooms_count,
-          COALESCE(SUM(CASE WHEN r.status = 'occupied' THEN 1 ELSE 0 END), 0) as occupied_rooms,
-          COALESCE(SUM(CASE WHEN r.status = 'occupied' THEN r.price ELSE 0 END), 0) as monthly_revenue,
-          lp.property_type as property_type,
-          (
-            SELECT COUNT(*)
-            FROM applications app
-            JOIN rooms rm ON app.room_id = rm.id
-            WHERE rm.property_id = p.id
-              AND app.status = 'pending'
-              AND app.deleted_at IS NULL
-              AND rm.deleted_at IS NULL
-          ) as pending_applications,
-          (
-            SELECT COUNT(*)
-            FROM property_access pa2
-            WHERE pa2.property_id = p.id
-              AND pa2.removed_at IS NULL
-          ) as shared_landlord_count
-        FROM properties p
-        LEFT JOIN addresses a ON p.address_id = a.id
-        LEFT JOIN rooms r ON p.id = r.property_id
-          AND r.deleted_at IS NULL
-        LEFT JOIN landlord_profiles lp ON lp.user_id = p.landlord_id
-        WHERE (
-            p.landlord_id = ?
-            OR p.id IN (
-              SELECT pa.property_id
-              FROM property_access pa
-              WHERE pa.landlord_id = ?
-                AND pa.removed_at IS NULL
-            )
-          )
-          AND p.deleted_at IS NULL
-        GROUP BY
-          p.id,
-          p.title,
-          p.description,
-          a.address_line_1,
-          a.city,
-          a.province,
-          a.latitude,
-          a.longitude,
-          p.price,
-          p.status,
-          p.listing_moderation_status,
-          p.created_at,
-          lp.property_type
-        ORDER BY p.created_at DESC
-      `
+  const rows = await db
+    .select({
+      id: properties.id,
+      title: properties.title,
+      description: properties.description,
+      address: addresses.address_line_1,
+      city: addresses.city,
+      province: addresses.province,
+      latitude: addresses.latitude,
+      longitude: addresses.longitude,
+      price: properties.price,
+      status: properties.status,
+      listing_moderation_status: properties.listing_moderation_status,
+      role: sql<
+        'owner' | 'shared'
+      >`CASE WHEN ${properties.landlord_id} = ${landlordId} THEN 'owner' ELSE 'shared' END`,
+      created_at: properties.created_at,
+      rooms_count: sql<number>`COUNT(DISTINCT ${rooms.id})::int`,
+      occupied_rooms: sql<number>`COALESCE(SUM(CASE WHEN ${rooms.status} = 'occupied' THEN 1 ELSE 0 END), 0)::int`,
+      monthly_revenue: sql<number>`COALESCE(SUM(CASE WHEN ${rooms.status} = 'occupied' THEN ${rooms.price} ELSE 0 END), 0)`,
+      property_type: landlordProfiles.property_type,
+      pending_applications: sql<number>`(
+        SELECT COUNT(*)::int
+        FROM applications app
+        JOIN rooms rm ON app.room_id = rm.id
+        WHERE rm.property_id = ${properties.id}
+          AND app.status = 'pending'
+          AND app.deleted_at IS NULL
+          AND rm.deleted_at IS NULL
+      )`,
+      shared_landlord_count: sql<number>`(
+        SELECT COUNT(*)::int
+        FROM property_access pa2
+        WHERE pa2.property_id = ${properties.id}
+          AND pa2.removed_at IS NULL
+      )`,
+    })
+    .from(properties)
+    .leftJoin(addresses, eq(properties.address_id, addresses.id))
+    .leftJoin(rooms, and(eq(properties.id, rooms.property_id), isNull(rooms.deleted_at)))
+    .leftJoin(landlordProfiles, eq(landlordProfiles.user_id, properties.landlord_id))
+    .where(and(accessiblePropertyCondition(landlordId), isNull(properties.deleted_at)))
+    .groupBy(
+      properties.id,
+      properties.title,
+      properties.description,
+      addresses.address_line_1,
+      addresses.city,
+      addresses.province,
+      addresses.latitude,
+      addresses.longitude,
+      properties.price,
+      properties.status,
+      properties.listing_moderation_status,
+      properties.landlord_id,
+      properties.created_at,
+      landlordProfiles.property_type
     )
-    .bind(landlordId, landlordId, landlordId)
-    .all<LandlordPropertyListRow>();
-  const properties = result.results ?? [];
-  const propertyIds = properties.map(property => Number(property.id));
+    .orderBy(desc(properties.created_at));
+
+  const propertyRows: LandlordPropertyListRow[] = rows;
+  const propertyIds = propertyRows.map(property => Number(property.id));
   const [amenities, photos] = await Promise.all([
     listLandlordAmenities(db, propertyIds),
     listLandlordPhotos(db, propertyIds),
   ]);
 
   return {
-    properties,
+    properties: propertyRows,
     amenities,
     photos,
   };
 }
 
 export async function findLandlordPropertyForUpdate(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   landlordId: number
 ): Promise<LandlordPropertyUpdateRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT
-          id,
-          address_id,
-          title,
-          description,
-          price,
-          deposit,
-          advance,
-          min_stay,
-          property_rules,
-          property_type,
-          gender_preference,
-          listing_moderation_status
-        FROM properties
-        WHERE id = ?
-          AND deleted_at IS NULL
-          AND ${accessiblePropertyClause()}
-        LIMIT 1
-      `
+  const [row] = await db
+    .select({
+      id: properties.id,
+      address_id: properties.address_id,
+      title: properties.title,
+      description: properties.description,
+      price: properties.price,
+      deposit: properties.deposit,
+      advance: properties.advance,
+      min_stay: properties.min_stay,
+      property_rules: properties.property_rules,
+      property_type: properties.property_type,
+      gender_preference: properties.gender_preference,
+      listing_moderation_status: properties.listing_moderation_status,
+    })
+    .from(properties)
+    .where(
+      and(
+        eq(properties.id, propertyId),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(propertyId, landlordId, landlordId)
-    .first<LandlordPropertyUpdateRow>();
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function getLandlordAddress(
-  db: D1Database,
+  db: Database,
   addressId: number
 ): Promise<LandlordAddressRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT address_line_1, city, province, latitude, longitude
-        FROM addresses
-        WHERE id = ?
-        LIMIT 1
-      `
-    )
-    .bind(addressId)
-    .first<LandlordAddressRow>();
+  const [row] = await db
+    .select({
+      address_line_1: addresses.address_line_1,
+      city: addresses.city,
+      province: addresses.province,
+      latitude: addresses.latitude,
+      longitude: addresses.longitude,
+    })
+    .from(addresses)
+    .where(eq(addresses.id, addressId))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function findLandlordPropertyAccessIdentity(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   landlordId: number
 ): Promise<LandlordPropertyAccessIdentityRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT
-          id,
-          title,
-          CASE WHEN landlord_id = ? THEN 'owner' ELSE 'shared' END AS role
-        FROM properties
-        WHERE id = ?
-          AND deleted_at IS NULL
-          AND ${accessiblePropertyClause()}
-        LIMIT 1
-      `
+  const [row] = await db
+    .select({
+      id: properties.id,
+      title: properties.title,
+      role: sql<
+        'owner' | 'shared'
+      >`CASE WHEN ${properties.landlord_id} = ${landlordId} THEN 'owner' ELSE 'shared' END`,
+    })
+    .from(properties)
+    .where(
+      and(
+        eq(properties.id, propertyId),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(landlordId, propertyId, landlordId, landlordId)
-    .first<LandlordPropertyAccessIdentityRow>();
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function findAccessibleLandlordPropertyIdentity(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   landlordId: number
 ): Promise<LandlordPropertyIdentityRow | null> {
   // Access-aware: used for property edits/photos that shared landlords may do.
-  return await db
-    .prepare(
-      `
-        SELECT id, title
-        FROM properties
-        WHERE id = ?
-          AND deleted_at IS NULL
-          AND ${accessiblePropertyClause()}
-        LIMIT 1
-      `
+  const [row] = await db
+    .select({
+      id: properties.id,
+      title: properties.title,
+    })
+    .from(properties)
+    .where(
+      and(
+        eq(properties.id, propertyId),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(propertyId, landlordId, landlordId)
-    .first<LandlordPropertyIdentityRow>();
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function getLandlordPropertyDetail(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   landlordId: number
 ): Promise<LandlordPropertyDetailResult | null> {
-  const property = await db
-    .prepare(
-      `
-        SELECT
-          p.id,
-          p.title,
-          p.description,
-          p.property_type,
-          p.gender_preference,
-          a.address_line_1 as address,
-          a.latitude,
-          a.longitude,
-          a.city,
-          a.province,
-          p.price,
-          p.deposit,
-          p.advance,
-          p.min_stay,
-          p.property_rules,
-          p.status,
-          p.listing_moderation_status,
-          CASE WHEN p.landlord_id = ? THEN 'owner' ELSE 'shared' END as role,
-          p.landlord_id,
-          ou.first_name AS owner_first_name,
-          ou.last_name AS owner_last_name,
-          ou.email AS owner_email,
-          p.created_at,
-          COUNT(DISTINCT r.id) as rooms_count,
-          COALESCE(SUM(CASE WHEN r.status = 'occupied' THEN 1 ELSE 0 END), 0) as occupied_rooms
-        FROM properties p
-        JOIN users ou ON p.landlord_id = ou.id
-        LEFT JOIN addresses a ON p.address_id = a.id
-        LEFT JOIN rooms r ON p.id = r.property_id
-          AND r.deleted_at IS NULL
-        WHERE p.id = ?
-          AND (
-            p.landlord_id = ?
-            OR p.id IN (
-              SELECT pa.property_id
-              FROM property_access pa
-              WHERE pa.landlord_id = ?
-                AND pa.removed_at IS NULL
-            )
-          )
-          AND p.deleted_at IS NULL
-        GROUP BY
-          p.id,
-          p.title,
-          p.description,
-          p.property_type,
-          p.gender_preference,
-          a.address_line_1,
-          a.latitude,
-          a.longitude,
-          a.city,
-          a.province,
-          p.price,
-          p.deposit,
-          p.advance,
-          p.min_stay,
-          p.property_rules,
-          p.status,
-          p.listing_moderation_status,
-          p.landlord_id,
-          ou.first_name,
-          ou.last_name,
-          ou.email,
-          p.created_at
-        LIMIT 1
-      `
+  const [property] = await db
+    .select({
+      id: properties.id,
+      title: properties.title,
+      description: properties.description,
+      property_type: properties.property_type,
+      gender_preference: properties.gender_preference,
+      address: addresses.address_line_1,
+      latitude: addresses.latitude,
+      longitude: addresses.longitude,
+      city: addresses.city,
+      province: addresses.province,
+      price: properties.price,
+      deposit: properties.deposit,
+      advance: properties.advance,
+      min_stay: properties.min_stay,
+      property_rules: properties.property_rules,
+      status: properties.status,
+      listing_moderation_status: properties.listing_moderation_status,
+      role: sql<
+        'owner' | 'shared'
+      >`CASE WHEN ${properties.landlord_id} = ${landlordId} THEN 'owner' ELSE 'shared' END`,
+      landlord_id: properties.landlord_id,
+      owner_first_name: users.first_name,
+      owner_last_name: users.last_name,
+      owner_email: users.email,
+      created_at: properties.created_at,
+      rooms_count: sql<number>`COUNT(DISTINCT ${rooms.id})::int`,
+      occupied_rooms: sql<number>`COALESCE(SUM(CASE WHEN ${rooms.status} = 'occupied' THEN 1 ELSE 0 END), 0)::int`,
+    })
+    .from(properties)
+    .innerJoin(users, eq(properties.landlord_id, users.id))
+    .leftJoin(addresses, eq(properties.address_id, addresses.id))
+    .leftJoin(rooms, and(eq(properties.id, rooms.property_id), isNull(rooms.deleted_at)))
+    .where(
+      and(
+        eq(properties.id, propertyId),
+        accessiblePropertyCondition(landlordId),
+        isNull(properties.deleted_at)
+      )
     )
-    .bind(landlordId, propertyId, landlordId, landlordId)
-    .first<LandlordPropertyDetailRow>();
+    .groupBy(
+      properties.id,
+      properties.title,
+      properties.description,
+      properties.property_type,
+      properties.gender_preference,
+      addresses.address_line_1,
+      addresses.latitude,
+      addresses.longitude,
+      addresses.city,
+      addresses.province,
+      properties.price,
+      properties.deposit,
+      properties.advance,
+      properties.min_stay,
+      properties.property_rules,
+      properties.status,
+      properties.listing_moderation_status,
+      properties.landlord_id,
+      users.first_name,
+      users.last_name,
+      users.email,
+      properties.created_at
+    )
+    .limit(1);
 
   if (!property) {
     return null;
@@ -298,7 +288,7 @@ export async function getLandlordPropertyDetail(
   ]);
 
   return {
-    property,
+    property: property as LandlordPropertyDetailRow,
     amenities: amenities.get(propertyId) ?? [],
     photos: photos.get(propertyId) ?? [],
     authorized_landlords: authorizedLandlords,

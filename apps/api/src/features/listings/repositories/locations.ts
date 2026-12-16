@@ -1,3 +1,7 @@
+import { count, desc, eq, isNull } from 'drizzle-orm';
+
+import { addresses, properties, type Database } from '../../../db';
+
 export interface PopularLocationRow {
   city: string | null;
   province: string | null;
@@ -5,26 +9,21 @@ export interface PopularLocationRow {
 }
 
 export async function listPopularLocations(
-  db: D1Database,
+  db: Database,
   limit: number
 ): Promise<PopularLocationRow[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT
-          a.city,
-          a.province,
-          COUNT(*) as property_count
-        FROM properties p
-        JOIN addresses a ON p.address_id = a.id
-        WHERE p.deleted_at IS NULL
-        GROUP BY a.city, a.province
-        ORDER BY property_count DESC
-        LIMIT ?
-      `
-    )
-    .bind(limit)
-    .all<PopularLocationRow>();
+  const propertyCount = count();
 
-  return result.results ?? [];
+  return await db
+    .select({
+      city: addresses.city,
+      province: addresses.province,
+      property_count: propertyCount,
+    })
+    .from(properties)
+    .innerJoin(addresses, eq(properties.address_id, addresses.id))
+    .where(isNull(properties.deleted_at))
+    .groupBy(addresses.city, addresses.province)
+    .orderBy(desc(propertyCount))
+    .limit(limit);
 }

@@ -1,30 +1,35 @@
+import { eq, sql, type SQL } from 'drizzle-orm';
+
+import { roommateProfiles, type Database } from '../../../db';
+import type { MatchProfile } from '../roommate-match';
+
 /**
  * Roommate profiles (issue #101). Preferences live on the profile row; gender
  * and birth date are self-declared and only stored here.
  */
-import type { MatchProfile } from '../roommate-match';
 
 export interface RoommateProfileInput extends MatchProfile {
   display_name: string;
   birth_date: string;
   occupation_type: 'student' | 'working' | 'other';
   school_or_workplace: string;
-  show_photo: number;
+  show_photo: boolean;
+  smoking_strict: boolean;
   preferred_room_type: 'private' | 'shared' | 'dorm' | 'any';
   max_roommates: number;
   other_habits: string;
   about_me: string;
-  is_discoverable: number;
+  is_discoverable: boolean;
 }
 
 export interface RoommateProfileRow extends RoommateProfileInput {
   id: number;
   user_id: number;
-  is_active: number;
+  is_active: boolean;
   hidden_at: string | null;
   created_at: string;
   updated_at: string;
-  /** Account avatar (uploaded, else Google). Callers drop it when show_photo = 0. */
+  /** Account avatar (uploaded, else Google). Callers drop it when show_photo is false. */
   avatar_url: string | null;
 }
 
@@ -37,115 +42,101 @@ export interface RoommateAccountDefaults {
   bio: string | null;
 }
 
-const PROFILE_FIELDS = [
-  'display_name',
-  'birth_date',
-  'gender',
-  'occupation_type',
-  'school_or_workplace',
-  'show_photo',
-  'preferred_city',
-  'budget_min',
-  'budget_max',
-  'preferred_roommate_gender',
-  'move_in_date',
-  'preferred_room_type',
-  'max_roommates',
-  'sleep_schedule',
-  'cleanliness',
-  'smoking',
-  'smoking_strict',
-  'environment',
-  'social',
-  'other_habits',
-  'about_me',
-  'is_discoverable',
-] as const satisfies readonly (keyof RoommateProfileInput)[];
-
-const profileSelect = `
+const profileSelect = sql`
   SELECT rp.*, COALESCE(NULLIF(u.avatar_url, ''), u.google_picture) AS avatar_url
   FROM roommate_profiles rp
   JOIN users u ON u.id = rp.user_id
 `;
 
-/** Neither user has blocked the other. Binds: viewer id twice, other column. */
-export function notBlockedClause(otherColumn: string): string {
-  return `
+/** Live boarder account with a visible profile — the base rule for being seen. */
+const visibleProfileClause = sql`
+  rp.is_active = true
+  AND rp.hidden_at IS NULL
+  AND u.deleted_at IS NULL
+  AND u.role = 'boarder'
+  AND u.account_status NOT IN ('suspended', 'banned')
+`;
+
+/** Neither user has blocked the other. */
+export function notBlockedCondition(viewerId: number, otherColumn: string): SQL {
+  const other = sql.raw(otherColumn);
+  return sql`
     NOT EXISTS (
       SELECT 1 FROM roommate_blocks b
-      WHERE (b.blocker_id = ? AND b.blocked_id = ${otherColumn})
-         OR (b.blocked_id = ? AND b.blocker_id = ${otherColumn})
+      WHERE (b.blocker_id = ${viewerId} AND b.blocked_id = ${other})
+         OR (b.blocked_id = ${viewerId} AND b.blocker_id = ${other})
     )
   `;
 }
 
 export async function findRoommateProfile(
-  db: D1Database,
+  db: Database,
   userId: number
 ): Promise<RoommateProfileRow | null> {
-  return await db
-    .prepare(`${profileSelect} WHERE rp.user_id = ? AND u.deleted_at IS NULL`)
-    .bind(userId)
-    .first<RoommateProfileRow>();
+  const result = await db.execute(sql`
+    ${profileSelect}
+    WHERE rp.user_id = ${userId} AND u.deleted_at IS NULL
+    LIMIT 1
+  `);
+
+  return (result.rows[0] as unknown as RoommateProfileRow | undefined) ?? null;
 }
 
 export async function findRoommateAccountDefaults(
-  db: D1Database,
+  db: Database,
   userId: number
 ): Promise<RoommateAccountDefaults | null> {
-  return await db
-    .prepare(
-      `
-        SELECT u.first_name, u.last_name,
-               COALESCE(NULLIF(u.avatar_url, ''), u.google_picture) AS avatar_url,
-               bp.occupation, bp.move_in_date, bp.bio
-        FROM users u
-        LEFT JOIN boarder_profiles bp ON bp.user_id = u.id
-        WHERE u.id = ?
-      `
-    )
-    .bind(userId)
-    .first<RoommateAccountDefaults>();
+  const result = await db.execute(sql`
+    SELECT u.first_name, u.last_name,
+           COALESCE(NULLIF(u.avatar_url, ''), u.google_picture) AS avatar_url,
+           bp.occupation, bp.move_in_date, bp.bio
+    FROM users u
+    LEFT JOIN boarder_profiles bp ON bp.user_id = u.id
+    WHERE u.id = ${userId}
+    LIMIT 1
+  `);
+
+  return (result.rows[0] as unknown as RoommateAccountDefaults | undefined) ?? null;
 }
 
 export async function upsertRoommateProfile(
-  db: D1Database,
+  db: Database,
   userId: number,
   input: RoommateProfileInput
 ): Promise<void> {
-  const columns = PROFILE_FIELDS.join(', ');
-  const placeholders = PROFILE_FIELDS.map(() => '?').join(', ');
-  const updates = PROFILE_FIELDS.map(field => `${field} = excluded.${field}`).join(', ');
-
   await db
-    .prepare(
-      `
-        INSERT INTO roommate_profiles (user_id, ${columns})
-        VALUES (?, ${placeholders})
-        ON CONFLICT(user_id) DO UPDATE SET ${updates}, updated_at = CURRENT_TIMESTAMP
-      `
-    )
-    .bind(userId, ...PROFILE_FIELDS.map(field => input[field]))
-    .run();
+    .insert(roommateProfiles)
+    .values({
+      user_id: userId,
+      ...input,
+    })
+    .onConflictDoUpdate({
+      target: roommateProfiles.user_id,
+      set: {
+        ...input,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      },
+    });
 }
 
 export async function setRoommateProfileFlags(
-  db: D1Database,
+  db: Database,
   userId: number,
-  flags: { is_active?: number; is_discoverable?: number }
+  flags: { is_active?: boolean; is_discoverable?: boolean }
 ): Promise<void> {
-  await db
-    .prepare(
-      `
-        UPDATE roommate_profiles
-        SET is_active = COALESCE(?, is_active),
-            is_discoverable = COALESCE(?, is_discoverable),
-            updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ?
-      `
-    )
-    .bind(flags.is_active ?? null, flags.is_discoverable ?? null, userId)
-    .run();
+  const patch: Record<string, unknown> = {
+    updated_at: sql`CURRENT_TIMESTAMP`,
+  };
+
+  if (flags.is_active !== undefined) {
+    patch.is_active = flags.is_active;
+  }
+
+  if (flags.is_discoverable !== undefined) {
+    patch.is_discoverable = flags.is_discoverable;
+  }
+
+  await db.update(roommateProfiles).set(patch).where(eq(roommateProfiles.user_id, userId));
 }
 
 export interface DiscoverFilters {
@@ -162,31 +153,21 @@ export interface DiscoverFilters {
   smoking: string | null;
 }
 
-/** Live boarder account with a visible profile — the base rule for being seen. */
-const visibleProfileClause = `
-  rp.is_active = 1
-  AND rp.hidden_at IS NULL
-  AND u.deleted_at IS NULL
-  AND u.role = 'boarder'
-  AND u.account_status NOT IN ('suspended', 'banned')
-`;
-
 /**
  * Candidates for the discovery page before eligibility and scoring. Filters are
  * plain SQL; the strict-preference rules run in `computeMatch`.
  */
 export async function listDiscoverableProfiles(
-  db: D1Database,
+  db: Database,
   viewerId: number,
   filters: DiscoverFilters
 ): Promise<RoommateProfileRow[]> {
-  const conditions = [
-    'rp.user_id <> ?',
-    'rp.is_discoverable = 1',
+  const conditions: SQL[] = [
+    sql`rp.user_id <> ${viewerId}`,
+    sql`rp.is_discoverable = true`,
     visibleProfileClause,
-    notBlockedClause('rp.user_id'),
+    notBlockedCondition(viewerId, 'rp.user_id'),
   ];
-  const binds: unknown[] = [viewerId, viewerId, viewerId];
   const exact: [string, string | null][] = [
     ['rp.gender', filters.gender],
     ['rp.occupation_type', filters.occupation],
@@ -199,46 +180,37 @@ export async function listDiscoverableProfiles(
 
   for (const [column, value] of exact) {
     if (value) {
-      conditions.push(`${column} = ?`);
-      binds.push(value);
+      conditions.push(sql`${sql.raw(column)} = ${value}`);
     }
   }
 
   if (filters.city) {
-    conditions.push("rp.preferred_city LIKE ? ESCAPE '\\'");
-    binds.push(`%${filters.city.replace(/[\\%_]/g, char => `\\${char}`)}%`);
+    const pattern = `%${filters.city.replace(/[\\%_]/g, char => `\\${char}`)}%`;
+    conditions.push(sql`rp.preferred_city ILIKE ${pattern} ESCAPE '\\'`);
   }
 
   // Budget filters keep anyone whose range overlaps the requested range.
   if (filters.budgetMin !== null) {
-    conditions.push('rp.budget_max >= ?');
-    binds.push(filters.budgetMin);
+    conditions.push(sql`rp.budget_max >= ${filters.budgetMin}`);
   }
 
   if (filters.budgetMax !== null) {
-    conditions.push('rp.budget_min <= ?');
-    binds.push(filters.budgetMax);
+    conditions.push(sql`rp.budget_min <= ${filters.budgetMax}`);
   }
 
   if (filters.moveInBefore) {
-    conditions.push('rp.move_in_date <= ?');
-    binds.push(filters.moveInBefore);
+    conditions.push(sql`rp.move_in_date <= ${filters.moveInBefore}`);
   }
 
   // shortcut: scores the 200 newest matches in memory; page in SQL if boarders reach thousands.
-  const result = await db
-    .prepare(
-      `
-        ${profileSelect}
-        WHERE ${conditions.join(' AND ')}
-        ORDER BY rp.updated_at DESC
-        LIMIT 200
-      `
-    )
-    .bind(...binds)
-    .all<RoommateProfileRow>();
+  const result = await db.execute(sql`
+    ${profileSelect}
+    WHERE ${sql.join(conditions, sql` AND `)}
+    ORDER BY rp.updated_at DESC
+    LIMIT 200
+  `);
 
-  return result.results ?? [];
+  return (result.rows as unknown as RoommateProfileRow[]) ?? [];
 }
 
 /**
@@ -247,63 +219,55 @@ export async function listDiscoverableProfiles(
  * Eligibility is checked by the caller with `computeMatch`.
  */
 export async function findViewableProfile(
-  db: D1Database,
+  db: Database,
   viewerId: number,
   targetId: number
-): Promise<(RoommateProfileRow & { linked: number }) | null> {
-  return await db
-    .prepare(
-      `
-        SELECT * FROM (
-          SELECT rp.*,
-                 COALESCE(NULLIF(u.avatar_url, ''), u.google_picture) AS avatar_url,
-                 EXISTS (
-                   SELECT 1 FROM roommate_requests rr
-                   WHERE ((rr.sender_id = ? AND rr.receiver_id = rp.user_id)
-                       OR (rr.receiver_id = ? AND rr.sender_id = rp.user_id))
-                     AND (rr.status = 'pending' OR (rr.status = 'accepted' AND rr.ended_at IS NULL))
-                 ) AS linked
-          FROM roommate_profiles rp
-          JOIN users u ON u.id = rp.user_id
-          WHERE rp.user_id = ?
-            AND rp.user_id <> ?
-            AND ${visibleProfileClause}
-            AND ${notBlockedClause('rp.user_id')}
-        )
-        WHERE is_discoverable = 1 OR linked = 1
-      `
-    )
-    .bind(viewerId, viewerId, targetId, viewerId, viewerId, viewerId)
-    .first<RoommateProfileRow & { linked: number }>();
+): Promise<(RoommateProfileRow & { linked: boolean }) | null> {
+  const result = await db.execute(sql`
+    SELECT * FROM (
+      SELECT rp.*,
+             COALESCE(NULLIF(u.avatar_url, ''), u.google_picture) AS avatar_url,
+             EXISTS (
+               SELECT 1 FROM roommate_requests rr
+               WHERE ((rr.sender_id = ${viewerId} AND rr.receiver_id = rp.user_id)
+                   OR (rr.receiver_id = ${viewerId} AND rr.sender_id = rp.user_id))
+                 AND (rr.status = 'pending' OR (rr.status = 'accepted' AND rr.ended_at IS NULL))
+             ) AS linked
+      FROM roommate_profiles rp
+      JOIN users u ON u.id = rp.user_id
+      WHERE rp.user_id = ${targetId}
+        AND rp.user_id <> ${viewerId}
+        AND ${visibleProfileClause}
+        AND ${notBlockedCondition(viewerId, 'rp.user_id')}
+    ) AS viewable
+    WHERE is_discoverable = true OR linked = true
+    LIMIT 1
+  `);
+
+  return (
+    (result.rows[0] as unknown as (RoommateProfileRow & { linked: boolean }) | undefined) ?? null
+  );
 }
 
 /** True when the target can receive a new request (active, not hidden, live account). */
-export async function canReceiveRequests(db: D1Database, userId: number): Promise<boolean> {
-  const row = await db
-    .prepare(
-      `
-        SELECT 1 AS ok
-        FROM roommate_profiles rp
-        JOIN users u ON u.id = rp.user_id
-        WHERE rp.user_id = ? AND ${visibleProfileClause}
-      `
-    )
-    .bind(userId)
-    .first<{ ok: number }>();
+export async function canReceiveRequests(db: Database, userId: number): Promise<boolean> {
+  const result = await db.execute(sql`
+    SELECT 1 AS ok
+    FROM roommate_profiles rp
+    JOIN users u ON u.id = rp.user_id
+    WHERE rp.user_id = ${userId} AND ${visibleProfileClause}
+    LIMIT 1
+  `);
 
-  return Boolean(row);
+  return result.rows.length > 0;
 }
 
-export async function isBlockedEitherWay(db: D1Database, a: number, b: number): Promise<boolean> {
-  const row = await db
-    .prepare(
-      `
-        SELECT 1 AS hit FROM roommate_blocks
-        WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)
-      `
-    )
-    .bind(a, b, b, a)
-    .first<{ hit: number }>();
+export async function isBlockedEitherWay(db: Database, a: number, b: number): Promise<boolean> {
+  const result = await db.execute(sql`
+    SELECT 1 AS hit FROM roommate_blocks
+    WHERE (blocker_id = ${a} AND blocked_id = ${b}) OR (blocker_id = ${b} AND blocked_id = ${a})
+    LIMIT 1
+  `);
 
-  return Boolean(row);
+  return result.rows.length > 0;
 }

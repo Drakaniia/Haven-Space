@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 
 import type { Env } from '../../../env';
 import { authorizeUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import {
   approvePendingLeaveRequest,
@@ -36,7 +36,7 @@ import {
 const tenancyRoutes = new Hono<{ Bindings: Env }>();
 
 tenancyRoutes.get('/api/boarder/tenancy', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
   // A leave whose date has passed is closed on the same read that would show it
   // (spec `approve-leave-request` §4.2).
@@ -60,7 +60,7 @@ tenancyRoutes.get('/api/boarder/tenancy', async c => {
 });
 
 tenancyRoutes.post('/api/boarder/leave-request', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
   const body = await readJsonBody(c.req.raw);
   const reason = nonEmptyString(body, 'reason');
@@ -161,7 +161,7 @@ tenancyRoutes.post('/api/boarder/leave-request', async c => {
 });
 
 tenancyRoutes.post('/api/landlord/approve-leave-request', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {
@@ -257,7 +257,7 @@ tenancyRoutes.post('/api/landlord/approve-leave-request', async c => {
 });
 
 tenancyRoutes.post('/api/boarder/leave-now', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
   const body = await readJsonBody(c.req.raw);
   const applicationId = positiveInt(body, 'application_id');

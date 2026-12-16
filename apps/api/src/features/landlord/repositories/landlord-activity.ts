@@ -1,12 +1,18 @@
+import { and, desc, eq, gte, isNull, lt, ne } from 'drizzle-orm';
+
 import type {
   CalendarEvent,
   CalendarFamily,
   CalendarLink,
   CalendarParty,
 } from '@haven-space/contracts/calendar';
-import { listCalendarEventSources, toIsoTimestamp } from '../../calendar/repositories/landlord-calendar';
+import { properties, type Database } from '../../../db';
+import {
+  listCalendarEventSources,
+  toIsoTimestamp,
+} from '../../calendar/repositories/landlord-calendar';
 import { daysBetween, manilaToday, toDateOnly } from '../../payments/repositories/helpers';
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
+import { accessiblePropertyCondition } from '../../property-access/repositories/helpers';
 import type { ActivityEvent, ActivityEventType } from '@haven-space/contracts/activity';
 
 export const ACTIVITY_FAMILIES: readonly CalendarFamily[] = [
@@ -105,38 +111,34 @@ interface ListingRow {
  * unpublished listings never appear.
  */
 async function listListingEvents(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   query: ActivityQuery
 ): Promise<ActivityEvent[]> {
-  const clauses = [
-    'pr.deleted_at IS NULL',
-    "pr.status <> 'draft'",
-    "pr.listing_moderation_status = 'published'",
-    accessiblePropertyClause('pr'),
+  const conditions = [
+    isNull(properties.deleted_at),
+    ne(properties.status, 'draft'),
+    eq(properties.listing_moderation_status, 'published'),
+    accessiblePropertyCondition(landlordId),
+    gte(properties.created_at, query.from),
+    lt(properties.created_at, query.to),
   ];
-  const binds: unknown[] = [landlordId, landlordId];
 
   if (query.propertyId) {
-    clauses.push('pr.id = ?');
-    binds.push(query.propertyId);
+    conditions.push(eq(properties.id, query.propertyId));
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT pr.id, pr.title, pr.created_at
-        FROM properties pr
-        WHERE ${clauses.join(' AND ')}
-          AND pr.created_at >= ?
-          AND pr.created_at < ?
-        ORDER BY pr.created_at DESC, pr.id DESC
-      `
-    )
-    .bind(...binds, query.from, query.to)
-    .all<ListingRow>();
+  const rows = await db
+    .select({
+      id: properties.id,
+      title: properties.title,
+      created_at: properties.created_at,
+    })
+    .from(properties)
+    .where(and(...conditions))
+    .orderBy(desc(properties.created_at), desc(properties.id));
 
-  return (result.results ?? []).map(row => {
+  return rows.map(row => {
     const date = toDateOnly(row.created_at);
 
     return {
@@ -159,7 +161,7 @@ async function listListingEvents(
 }
 
 export async function listLandlordActivity(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   query: ActivityQuery,
   today: string = manilaToday(),

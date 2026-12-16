@@ -18,7 +18,7 @@ export interface MatchProfile {
   sleep_schedule: 'early' | 'night' | 'flexible';
   cleanliness: 'very' | 'moderate' | 'flexible';
   smoking: 'smoker' | 'non_smoker';
-  smoking_strict: number;
+  smoking_strict: boolean | number;
   environment: 'quiet' | 'moderate' | 'flexible';
   social: 'introverted' | 'balanced' | 'outgoing';
 }
@@ -46,8 +46,7 @@ const DAY_MS = 86_400_000;
 
 function acceptsGender(viewer: MatchProfile, other: MatchProfile): boolean {
   return (
-    viewer.preferred_roommate_gender === 'any' ||
-    viewer.preferred_roommate_gender === other.gender
+    viewer.preferred_roommate_gender === 'any' || viewer.preferred_roommate_gender === other.gender
   );
 }
 

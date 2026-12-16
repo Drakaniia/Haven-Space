@@ -2,13 +2,13 @@ import type { Context, Hono } from 'hono';
 
 import type { Env } from '../../../env';
 import { cookieValue, verifyJwt } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse } from '../../../lib/http';
 import { findUserAccountById } from '../../users/repositories';
 import { authResponse, authTokens, clearAuthResponse } from './shared';
 
 async function handleRefreshToken(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const token = cookieValue(c.req.raw, 'refresh_token');
 
   if (!token) {

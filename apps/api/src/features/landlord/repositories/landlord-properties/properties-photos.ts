@@ -1,74 +1,64 @@
-import type { D1Database, D1Result } from '@cloudflare/workers-types';
-import type {
-  LandlordAmenityRow,
-  LandlordPhotoRow,
-  LandlordPropertyPhotoUrlRow,
-  PropertyPhotoDisplayOrderRow,
-} from './properties-types.js';
-import {
-  groupRows,
-  normalizePropertyPhoto,
-  placeholders,
-  insertedId,
-} from './properties-helpers.js';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+
+import { amenities, propertyPhotos, type Database } from '../../../../db';
+import type { LandlordAmenityRow, LandlordPhotoRow } from './properties-types.js';
+import { groupRows, normalizePropertyPhoto } from './properties-helpers.js';
+
 export async function listLandlordAmenities(
-  db: D1Database,
+  db: Database,
   propertyIds: number[]
 ): Promise<Map<number, string[]>> {
   if (propertyIds.length === 0) {
     return new Map();
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT property_id, amenity_name
-        FROM amenities
-        WHERE property_id IN (${placeholders(propertyIds.length)})
-        ORDER BY property_id ASC, amenity_name ASC
-      `
-    )
-    .bind(...propertyIds)
-    .all<LandlordAmenityRow>();
-  const groups = groupRows(result.results ?? [], (row: LandlordAmenityRow) =>
-    Number(row.property_id)
-  );
+  const rows = await db
+    .select({
+      property_id: amenities.property_id,
+      amenity_name: amenities.amenity_name,
+    })
+    .from(amenities)
+    .where(inArray(amenities.property_id, propertyIds))
+    .orderBy(asc(amenities.property_id), asc(amenities.amenity_name));
+
+  const groups = groupRows(rows, (row: LandlordAmenityRow) => Number(row.property_id));
 
   return new Map(
-    Array.from(groups.entries()).map(([propertyId, rows]) => [
+    Array.from(groups.entries()).map(([propertyId, groupedRows]) => [
       propertyId,
-      rows.map(row => row.amenity_name),
+      groupedRows.map(row => row.amenity_name),
     ])
   );
 }
 
 export async function listLandlordPhotos(
-  db: D1Database,
+  db: Database,
   propertyIds: number[]
 ): Promise<Map<number, string[]>> {
   if (propertyIds.length === 0) {
     return new Map();
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT property_id, photo_url, is_cover
-        FROM property_photos
-        WHERE property_id IN (${placeholders(propertyIds.length)})
-        ORDER BY property_id ASC, display_order ASC, id ASC
-      `
-    )
-    .bind(...propertyIds)
-    .all<LandlordPhotoRow>();
-  const groups = groupRows(result.results ?? [], (row: LandlordPhotoRow) =>
-    Number(row.property_id)
-  );
+  const rows = await db
+    .select({
+      property_id: propertyPhotos.property_id,
+      photo_url: propertyPhotos.photo_url,
+      is_cover: propertyPhotos.is_cover,
+    })
+    .from(propertyPhotos)
+    .where(inArray(propertyPhotos.property_id, propertyIds))
+    .orderBy(
+      asc(propertyPhotos.property_id),
+      asc(propertyPhotos.display_order),
+      asc(propertyPhotos.id)
+    );
+
+  const groups = groupRows(rows, (row: LandlordPhotoRow) => Number(row.property_id));
 
   return new Map(
-    Array.from(groups.entries()).map(([propertyId, rows]) => [
+    Array.from(groups.entries()).map(([propertyId, groupedRows]) => [
       propertyId,
-      rows.map(row => normalizePropertyPhoto(propertyId, row.photo_url)),
+      groupedRows.map(row => normalizePropertyPhoto(propertyId, row.photo_url)),
     ])
   );
 }
@@ -80,27 +70,31 @@ export async function listLandlordPhotos(
  * surfaces pay one query, not one per row (`landlord-properties-card-layout` D21).
  */
 export async function listPropertyCoverPhotos(
-  db: D1Database,
+  db: Database,
   propertyIds: number[]
 ): Promise<Map<number, string>> {
   if (propertyIds.length === 0) {
     return new Map();
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT property_id, photo_url, is_cover
-        FROM property_photos
-        WHERE property_id IN (${placeholders(propertyIds.length)})
-        ORDER BY property_id ASC, is_cover DESC, display_order ASC, id ASC
-      `
-    )
-    .bind(...propertyIds)
-    .all<LandlordPhotoRow>();
+  const rows = await db
+    .select({
+      property_id: propertyPhotos.property_id,
+      photo_url: propertyPhotos.photo_url,
+      is_cover: propertyPhotos.is_cover,
+    })
+    .from(propertyPhotos)
+    .where(inArray(propertyPhotos.property_id, propertyIds))
+    .orderBy(
+      asc(propertyPhotos.property_id),
+      desc(propertyPhotos.is_cover),
+      asc(propertyPhotos.display_order),
+      asc(propertyPhotos.id)
+    );
+
   const covers = new Map<number, string>();
 
-  for (const row of result.results ?? []) {
+  for (const row of rows) {
     const propertyId = Number(row.property_id);
 
     if (!covers.has(propertyId)) {
@@ -112,103 +106,84 @@ export async function listPropertyCoverPhotos(
 }
 
 export async function createLandlordAmenity(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   amenityName: string
 ): Promise<void> {
-  await db
-    .prepare('INSERT INTO amenities (property_id, amenity_name) VALUES (?, ?)')
-    .bind(propertyId, amenityName)
-    .run();
+  await db.insert(amenities).values({
+    property_id: propertyId,
+    amenity_name: amenityName,
+  });
 }
 
 export async function getMaxPropertyPhotoDisplayOrder(
-  db: D1Database,
+  db: Database,
   propertyId: number
 ): Promise<number> {
-  const row = await db
-    .prepare(
-      `
-        SELECT COALESCE(MAX(display_order), -1) as max_order
-        FROM property_photos
-        WHERE property_id = ?
-      `
-    )
-    .bind(propertyId)
-    .first<PropertyPhotoDisplayOrderRow>();
+  const [row] = await db
+    .select({
+      max_order: sql<number>`COALESCE(MAX(${propertyPhotos.display_order}), -1)::int`,
+    })
+    .from(propertyPhotos)
+    .where(eq(propertyPhotos.property_id, propertyId));
 
   return Number(row?.max_order ?? -1);
 }
 
 export async function createLandlordPropertyPhoto(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   photoUrl: string,
-  isCover: number,
+  isCover: boolean | number,
   displayOrder: number
 ): Promise<void> {
-  await db
-    .prepare(
-      `
-        INSERT INTO property_photos (property_id, photo_url, is_cover, display_order, created_at)
-        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-      `
-    )
-    .bind(propertyId, photoUrl, isCover, displayOrder)
-    .run();
+  await db.insert(propertyPhotos).values({
+    property_id: propertyId,
+    photo_url: photoUrl,
+    is_cover: Boolean(isCover),
+    display_order: displayOrder,
+  });
 }
 
 export async function listLandlordPropertyPhotoUrls(
-  db: D1Database,
+  db: Database,
   propertyId: number
 ): Promise<string[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT photo_url
-        FROM property_photos
-        WHERE property_id = ?
-        ORDER BY display_order ASC, id ASC
-      `
-    )
-    .bind(propertyId)
-    .all<LandlordPropertyPhotoUrlRow>();
+  const rows = await db
+    .select({ photo_url: propertyPhotos.photo_url })
+    .from(propertyPhotos)
+    .where(eq(propertyPhotos.property_id, propertyId))
+    .orderBy(asc(propertyPhotos.display_order), asc(propertyPhotos.id));
 
-  return (result.results ?? []).map(row => row.photo_url);
+  return rows.map(row => row.photo_url);
 }
 
 export async function deleteLandlordPropertyPhotoByUrl(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   photoUrl: string
 ): Promise<void> {
   await db
-    .prepare('DELETE FROM property_photos WHERE property_id = ? AND photo_url = ?')
-    .bind(propertyId, photoUrl)
-    .run();
+    .delete(propertyPhotos)
+    .where(and(eq(propertyPhotos.property_id, propertyId), eq(propertyPhotos.photo_url, photoUrl)));
 }
 
 export async function updateLandlordPropertyPhotoOrder(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   photoUrl: string,
-  isCover: number,
+  isCover: boolean | number,
   displayOrder: number
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE property_photos
-        SET display_order = ?,
-            is_cover = ?
-        WHERE property_id = ?
-          AND photo_url = ?
-      `
-    )
-    .bind(displayOrder, isCover, propertyId, photoUrl)
-    .run();
+    .update(propertyPhotos)
+    .set({
+      display_order: displayOrder,
+      is_cover: Boolean(isCover),
+    })
+    .where(and(eq(propertyPhotos.property_id, propertyId), eq(propertyPhotos.photo_url, photoUrl)));
 }
 
-export async function deleteLandlordAmenities(db: D1Database, propertyId: number): Promise<void> {
-  await db.prepare('DELETE FROM amenities WHERE property_id = ?').bind(propertyId).run();
+export async function deleteLandlordAmenities(db: Database, propertyId: number): Promise<void> {
+  await db.delete(amenities).where(eq(amenities.property_id, propertyId));
 }

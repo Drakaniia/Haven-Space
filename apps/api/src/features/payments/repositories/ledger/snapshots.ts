@@ -1,5 +1,7 @@
+import { asc, eq, inArray, sql } from 'drizzle-orm';
+
+import { applications, payments, properties, type Database } from '../../../../db';
 import { DEFAULT_GRACE_DAYS, isDueSoon, manilaToday, roundMoney, toDateOnly } from '../helpers';
-import type { ChargeRow } from '../types';
 
 export interface BoarderPaymentSnapshot {
   application_id: number;
@@ -21,12 +23,8 @@ interface SnapshotAccumulator {
   next_due_date: string | null;
 }
 
-/**
- * Real payment state for the landlord's tenant rows — replaces the previous
- * hard-coded `payment_status: 'paid'` / `payment_due_day: 15` (spec F5).
- */
 export async function paymentSummariesForApplications(
-  db: D1Database,
+  db: Database,
   applicationIds: number[],
   today: string = manilaToday()
 ): Promise<Map<number, BoarderPaymentSnapshot>> {
@@ -36,32 +34,26 @@ export async function paymentSummariesForApplications(
     return summaries;
   }
 
-  const placeholders = applicationIds.map(() => '?').join(', ');
   const rows = await db
-    .prepare(
-      `
-        SELECT
-          pay.application_id,
-          pay.status,
-          pay.amount,
-          pay.late_fee,
-          pay.due_date,
-          pay.paid_date,
-          app.intended_leave_date,
-          COALESCE(pr.late_fee_grace_days, ${DEFAULT_GRACE_DAYS}) AS grace_days
-        FROM payments pay
-        LEFT JOIN properties pr ON pay.property_id = pr.id
-        LEFT JOIN applications app ON app.id = pay.application_id
-        WHERE pay.application_id IN (${placeholders})
-        ORDER BY pay.due_date ASC, pay.id ASC
-      `
-    )
-    .bind(...applicationIds)
-    .all<ChargeRow>();
+    .select({
+      application_id: payments.application_id,
+      status: payments.status,
+      amount: payments.amount,
+      late_fee: payments.late_fee,
+      due_date: payments.due_date,
+      paid_date: payments.paid_date,
+      intended_leave_date: applications.intended_leave_date,
+      grace_days: sql<number>`COALESCE(${properties.late_fee_grace_days}, ${DEFAULT_GRACE_DAYS})`,
+    })
+    .from(payments)
+    .leftJoin(properties, eq(payments.property_id, properties.id))
+    .leftJoin(applications, eq(applications.id, payments.application_id))
+    .where(inArray(payments.application_id, applicationIds))
+    .orderBy(asc(payments.due_date), asc(payments.id));
 
   const accumulators = new Map<number, SnapshotAccumulator>();
 
-  for (const row of rows.results ?? []) {
+  for (const row of rows) {
     const applicationId = Number(row.application_id);
 
     if (!Number.isFinite(applicationId) || applicationId <= 0) {
@@ -82,8 +74,6 @@ export async function paymentSummariesForApplications(
     const dueDate = toDateOnly(row.due_date);
     const dueDay = Number(dueDate.slice(8, 10));
 
-    // The due day is a property of the tenancy's billing cycle, so a settled
-    // charge still teaches the row what day rent falls on (spec F5).
     if (!accumulator.due_day && Number.isFinite(dueDay)) {
       accumulator.due_day = dueDay;
     }
@@ -107,11 +97,7 @@ export async function paymentSummariesForApplications(
 
       accumulator.has_open = true;
 
-      // Owed = due by the later of today and the leave date; pre-generated rent
-      // for months after that is not owed (same rule as the leave approval).
-      const leaveDate = toDateOnly(
-        (row as { intended_leave_date?: string | null }).intended_leave_date ?? ''
-      );
+      const leaveDate = toDateOnly(row.intended_leave_date ?? '');
       const cutoff = leaveDate && leaveDate > today ? leaveDate : today;
 
       if (dueDate <= cutoff) {

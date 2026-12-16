@@ -105,7 +105,7 @@ export interface LandlordAmenityRow {
 export interface LandlordPhotoRow {
   property_id: number;
   photo_url: string;
-  is_cover?: number;
+  is_cover?: boolean | number;
 }
 
 export interface LandlordPropertyPhotoUrlRow {
@@ -135,7 +135,7 @@ export interface CreateLandlordPropertyInput {
   deposit: number;
   advance: string;
   minStay: string;
-  houseRules: string;
+  houseRules: unknown;
   genderPreference: string;
   propertyRules: string | null;
 }

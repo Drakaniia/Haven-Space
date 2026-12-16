@@ -1,3 +1,16 @@
+import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+
+import {
+  amenityUsageLogs,
+  applications,
+  paidAmenities,
+  payments,
+  properties,
+  rooms,
+  tenancyAmenities,
+  users,
+  type Database,
+} from '../../../db';
 import type { AmenityBillingModel } from '@haven-space/contracts/payments';
 import {
   findCatalogItem,
@@ -7,16 +20,11 @@ import {
   listSubscriptions,
   listUsageLogs,
 } from './amenity-queries';
-import {
-  formatCatalog,
-  type AmenityBoarderSummary,
-  type CreatePaidAmenityInput,
-  type PaidAmenityDto,
-} from './amenity-types';
+import { formatCatalog, type CreatePaidAmenityInput, type PaidAmenityDto } from './amenity-types';
 import { effectiveStatus, manilaToday, roundMoney, toDateOnly } from './helpers';
 
 export async function listLandlordPropertyAmenities(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   landlordId: number
 ) {
@@ -28,48 +36,50 @@ export async function listLandlordPropertyAmenities(
 
   const today = manilaToday();
   const monthPrefix = today.slice(0, 7);
-  const [catalog, subscriptions, usageLogs, boarderRows, monthTotals] = await Promise.all([
+  const roomTitleExpr = sql<string>`COALESCE(${rooms.room_number}, ${rooms.title}, 'Room')`;
+  const boarderNameExpr = sql<string>`TRIM(COALESCE(${users.first_name}, '') || ' ' || COALESCE(${users.last_name}, ''))`;
+
+  const [catalog, subscriptions, usageLogs, boarderRows, monthTotalsRows] = await Promise.all([
     listCatalogForProperty(db, propertyId, false),
-    listSubscriptions(db, 'ta.property_id = ?', [propertyId]),
-    listUsageLogs(db, 'ul.property_id = ?', [propertyId], today),
+    listSubscriptions(db, eq(tenancyAmenities.property_id, propertyId)),
+    listUsageLogs(db, eq(amenityUsageLogs.property_id, propertyId), today),
     db
-      .prepare(
-        `
-          SELECT
-            app.id AS application_id,
-            app.boarder_id,
-            TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS boarder_name,
-            app.room_id,
-            COALESCE(r.room_number, r.title, 'Room') AS room_title
-          FROM applications app
-          JOIN rooms r ON app.room_id = r.id
-          JOIN users u ON app.boarder_id = u.id
-          WHERE r.property_id = ?
-            AND app.status = 'confirmed'
-            AND app.deleted_at IS NULL
-            AND u.deleted_at IS NULL
-          ORDER BY room_title ASC, boarder_name ASC
-        `
+      .select({
+        application_id: applications.id,
+        boarder_id: applications.boarder_id,
+        boarder_name: boarderNameExpr,
+        room_id: applications.room_id,
+        room_title: roomTitleExpr,
+      })
+      .from(applications)
+      .innerJoin(rooms, eq(applications.room_id, rooms.id))
+      .innerJoin(users, eq(applications.boarder_id, users.id))
+      .where(
+        and(
+          eq(rooms.property_id, propertyId),
+          eq(applications.status, 'confirmed'),
+          isNull(applications.deleted_at),
+          isNull(users.deleted_at)
+        )
       )
-      .bind(propertyId)
-      .all<AmenityBoarderSummary>(),
+      .orderBy(roomTitleExpr, boarderNameExpr),
     db
-      .prepare(
-        `
-          SELECT
-            COALESCE(SUM(amount), 0) AS billed,
-            COALESCE(SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END), 0) AS collected
-          FROM payments
-          WHERE property_id = ?
-            AND charge_type = 'amenity'
-            AND status <> 'cancelled'
-            AND substr(due_date, 1, 7) = ?
-        `
-      )
-      .bind(propertyId, monthPrefix)
-      .first<{ billed: number | string; collected: number | string }>(),
+      .select({
+        billed: sql<number>`COALESCE(SUM(${payments.amount}), 0)`,
+        collected: sql<number>`COALESCE(SUM(CASE WHEN ${payments.status} = 'paid' THEN ${payments.amount} ELSE 0 END), 0)`,
+      })
+      .from(payments)
+      .where(
+        and(
+          eq(payments.property_id, propertyId),
+          eq(payments.charge_type, 'amenity'),
+          ne(payments.status, 'cancelled'),
+          sql`substr(${payments.due_date}, 1, 7) = ${monthPrefix}`
+        )
+      ),
   ]);
 
+  const monthTotals = monthTotalsRows[0];
   const activeSubscriptions = subscriptions.filter(s => s.status === 'active');
   const pendingSubscriptions = subscriptions.filter(s => s.status === 'pending_approval');
   const pendingUsage = usageLogs.filter(u => u.status === 'pending_approval');
@@ -88,7 +98,7 @@ export async function listLandlordPropertyAmenities(
       usage: pendingUsage,
     },
     usage_logs: usageLogs,
-    boarders: (boarderRows.results ?? []).map(row => ({
+    boarders: boarderRows.map(row => ({
       application_id: Number(row.application_id),
       boarder_id: Number(row.boarder_id),
       boarder_name: row.boarder_name || 'Boarder',
@@ -106,7 +116,7 @@ export async function listLandlordPropertyAmenities(
 }
 
 export async function createPaidAmenities(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   landlordId: number,
   items: CreatePaidAmenityInput[]
@@ -122,35 +132,27 @@ export async function createPaidAmenities(
   for (const item of items) {
     const isIncluded = Boolean(item.is_included);
     const price = isIncluded ? 0 : roundMoney(Math.max(item.price, 0));
-    const isMetered = item.billing_model === 'per_use' && Boolean(item.is_metered) ? 1 : 0;
-    const result = await db
-      .prepare(
-        `
-          INSERT INTO paid_amenities (
-            property_id, name, description, icon, billing_model, price,
-            unit_label, is_metered, is_included, max_slots, allow_boarder_request,
-            is_active, created_by, created_at, updated_at
-          )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        `
-      )
-      .bind(
-        propertyId,
-        item.name,
-        item.description ?? null,
-        item.icon || 'sparkles',
-        item.billing_model,
+    const isMetered = item.billing_model === 'per_use' && Boolean(item.is_metered);
+    const [row] = await db
+      .insert(paidAmenities)
+      .values({
+        property_id: propertyId,
+        name: item.name,
+        description: item.description ?? null,
+        icon: item.icon || 'sparkles',
+        billing_model: item.billing_model,
         price,
-        item.unit_label || 'unit',
-        isMetered,
-        isIncluded ? 1 : 0,
-        item.max_slots ?? null,
-        item.allow_boarder_request === false ? 0 : 1,
-        landlordId
-      )
-      .run();
+        unit_label: item.unit_label || 'unit',
+        is_metered: isMetered,
+        is_included: isIncluded,
+        max_slots: item.max_slots ?? null,
+        allow_boarder_request: item.allow_boarder_request !== false,
+        is_active: true,
+        created_by: landlordId,
+      })
+      .returning({ id: paidAmenities.id });
 
-    createdIds.push(Number(result.meta.last_row_id));
+    createdIds.push(Number(row.id));
   }
 
   const all = await listCatalogForProperty(db, propertyId, false);
@@ -160,7 +162,7 @@ export async function createPaidAmenities(
 }
 
 export async function updatePaidAmenity(
-  db: D1Database,
+  db: Database,
   amenityId: number,
   landlordId: number,
   patch: Partial<CreatePaidAmenityInput> & { is_active?: boolean }
@@ -179,64 +181,43 @@ export async function updatePaidAmenity(
 
   const billingModel = (patch.billing_model ?? existing.billing_model) as AmenityBillingModel;
   const isIncluded =
-    patch.is_included !== undefined ? patch.is_included : Number(existing.is_included) === 1;
+    patch.is_included !== undefined ? patch.is_included : Boolean(existing.is_included);
   const price = isIncluded ? 0 : roundMoney(Math.max(patch.price ?? Number(existing.price), 0));
   const isMetered =
     billingModel === 'per_use' &&
-    (patch.is_metered !== undefined ? patch.is_metered : Number(existing.is_metered) === 1)
-      ? 1
-      : 0;
+    (patch.is_metered !== undefined ? patch.is_metered : Boolean(existing.is_metered));
   const maxSlots = patch.max_slots !== undefined ? patch.max_slots : existing.max_slots;
   const allowBoarderRequest =
     patch.allow_boarder_request !== undefined
-      ? patch.allow_boarder_request
-        ? 1
-        : 0
-      : Number(existing.allow_boarder_request);
+      ? Boolean(patch.allow_boarder_request)
+      : Boolean(existing.allow_boarder_request);
   const isActive =
-    patch.is_active !== undefined ? (patch.is_active ? 1 : 0) : Number(existing.is_active);
+    patch.is_active !== undefined ? Boolean(patch.is_active) : Boolean(existing.is_active);
 
   await db
-    .prepare(
-      `
-        UPDATE paid_amenities
-        SET name = ?,
-            description = ?,
-            icon = ?,
-            billing_model = ?,
-            price = ?,
-            unit_label = ?,
-            is_metered = ?,
-            is_included = ?,
-            max_slots = ?,
-            allow_boarder_request = ?,
-            is_active = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(
-      patch.name ?? existing.name,
-      patch.description !== undefined ? patch.description : existing.description,
-      patch.icon ?? existing.icon,
-      billingModel,
+    .update(paidAmenities)
+    .set({
+      name: patch.name ?? existing.name,
+      description: patch.description !== undefined ? patch.description : existing.description,
+      icon: patch.icon ?? existing.icon,
+      billing_model: billingModel,
       price,
-      patch.unit_label ?? existing.unit_label,
-      isMetered,
-      isIncluded ? 1 : 0,
-      maxSlots,
-      allowBoarderRequest,
-      isActive,
-      amenityId
-    )
-    .run();
+      unit_label: patch.unit_label ?? existing.unit_label,
+      is_metered: isMetered,
+      is_included: isIncluded,
+      max_slots: maxSlots,
+      allow_boarder_request: allowBoarderRequest,
+      is_active: isActive,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(paidAmenities.id, amenityId));
 
   const updated = await findCatalogItem(db, amenityId);
 
   return updated ? formatCatalog(updated) : null;
 }
 
-export async function listBoarderAmenities(db: D1Database, boarderId: number) {
+export async function listBoarderAmenities(db: Database, boarderId: number) {
   const tenancy = await findConfirmedTenancyForBoarder(db, boarderId);
 
   if (!tenancy) {
@@ -246,30 +227,28 @@ export async function listBoarderAmenities(db: D1Database, boarderId: number) {
   const today = manilaToday();
   const [catalog, subscriptions, usageLogs, charges] = await Promise.all([
     listCatalogForProperty(db, Number(tenancy.property_id), true),
-    listSubscriptions(db, 'ta.application_id = ?', [tenancy.application_id]),
-    listUsageLogs(db, 'ul.application_id = ?', [tenancy.application_id], today),
+    listSubscriptions(db, eq(tenancyAmenities.application_id, tenancy.application_id)),
+    listUsageLogs(db, eq(amenityUsageLogs.application_id, tenancy.application_id), today),
     db
-      .prepare(
-        `
-          SELECT pay.id, pay.description, pay.amount, pay.due_date, pay.paid_date, pay.status, pr.late_fee_grace_days AS grace_days
-          FROM payments pay
-          LEFT JOIN properties pr ON pay.property_id = pr.id
-          WHERE pay.application_id = ?
-            AND pay.charge_type = 'amenity'
-          ORDER BY pay.due_date DESC, pay.id DESC
-          LIMIT 50
-        `
+      .select({
+        id: payments.id,
+        description: payments.description,
+        amount: payments.amount,
+        due_date: payments.due_date,
+        paid_date: payments.paid_date,
+        status: payments.status,
+        grace_days: properties.late_fee_grace_days,
+      })
+      .from(payments)
+      .leftJoin(properties, eq(payments.property_id, properties.id))
+      .where(
+        and(
+          eq(payments.application_id, tenancy.application_id),
+          eq(payments.charge_type, 'amenity')
+        )
       )
-      .bind(tenancy.application_id)
-      .all<{
-        id: number;
-        description: string | null;
-        amount: number | string;
-        due_date: string;
-        paid_date: string | null;
-        status: string;
-        grace_days: number | null;
-      }>(),
+      .orderBy(desc(payments.due_date), desc(payments.id))
+      .limit(50),
   ]);
 
   const activeMonthlyTotal = roundMoney(
@@ -289,7 +268,7 @@ export async function listBoarderAmenities(db: D1Database, boarderId: number) {
     catalog,
     subscriptions,
     usage_logs: usageLogs,
-    charges: (charges.results ?? []).map(row => ({
+    charges: charges.map(row => ({
       id: Number(row.id),
       description: row.description ?? 'Amenity charge',
       amount: roundMoney(Number(row.amount ?? 0)),
@@ -305,42 +284,39 @@ export async function listBoarderAmenities(db: D1Database, boarderId: number) {
   };
 }
 
-/** Auto-cancel active/pending amenity subscriptions and pending usage requests when a tenancy ends. */
 export async function cancelTenancyAmenitiesForApplications(
-  db: D1Database,
+  db: Database,
   applicationIds: number[]
 ): Promise<void> {
   if (applicationIds.length === 0) {
     return;
   }
 
-  const placeholders = applicationIds.map(() => '?').join(', ');
+  await db
+    .update(tenancyAmenities)
+    .set({
+      status: 'cancelled',
+      cancelled_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        inArray(tenancyAmenities.application_id, applicationIds),
+        inArray(tenancyAmenities.status, ['pending_approval', 'active'])
+      )
+    );
 
   await db
-    .prepare(
-      `
-        UPDATE tenancy_amenities
-        SET status = 'cancelled',
-            cancelled_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE application_id IN (${placeholders})
-          AND status IN ('pending_approval', 'active')
-      `
-    )
-    .bind(...applicationIds)
-    .run();
-
-  await db
-    .prepare(
-      `
-        UPDATE amenity_usage_logs
-        SET status = 'rejected',
-            rejection_reason = 'Tenancy ended',
-            updated_at = CURRENT_TIMESTAMP
-        WHERE application_id IN (${placeholders})
-          AND status = 'pending_approval'
-      `
-    )
-    .bind(...applicationIds)
-    .run();
+    .update(amenityUsageLogs)
+    .set({
+      status: 'rejected',
+      rejection_reason: 'Tenancy ended',
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        inArray(amenityUsageLogs.application_id, applicationIds),
+        eq(amenityUsageLogs.status, 'pending_approval')
+      )
+    );
 }

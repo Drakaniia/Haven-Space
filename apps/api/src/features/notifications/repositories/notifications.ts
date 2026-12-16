@@ -1,11 +1,23 @@
+import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+
+import {
+  addresses,
+  applications,
+  notifications,
+  properties,
+  rooms,
+  users,
+  type Database,
+} from '../../../db';
+
 export interface NotificationRow {
   id: number;
   user_id: number;
   type: string;
   title: string;
   message: string;
-  metadata: string | null;
-  is_read: number;
+  metadata: unknown;
+  is_read: boolean;
   read_at: string | null;
   created_at: string;
   updated_at: string;
@@ -120,16 +132,20 @@ function roleVisibleTypes(role: string): string[] | null {
   return null;
 }
 
-function parseMetadata(value: string | null): unknown {
-  if (!value) {
+function parseMetadata(value: unknown): unknown {
+  if (value === null || value === undefined) {
     return null;
   }
 
-  try {
-    return JSON.parse(value);
-  } catch {
-    return null;
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return null;
+    }
   }
+
+  return value;
 }
 
 export function formatNotification(row: NotificationRow): FormattedNotification {
@@ -141,7 +157,7 @@ export function formatNotification(row: NotificationRow): FormattedNotification 
 }
 
 export async function listNotifications(
-  db: D1Database,
+  db: Database,
   input: { userId: number; role: string; limit?: string; offset?: string }
 ): Promise<FormattedNotification[]> {
   const limit = parseLimit(input.limit);
@@ -152,166 +168,155 @@ export async function listNotifications(
     return [];
   }
 
-  const conditions = ['user_id = ?', 'deleted_at IS NULL'];
-  const binds: unknown[] = [input.userId];
+  const conditions = [eq(notifications.user_id, input.userId), isNull(notifications.deleted_at)];
 
   if (visibleTypes) {
-    conditions.push(`type IN (${visibleTypes.map(() => '?').join(', ')})`);
-    binds.push(...visibleTypes);
+    conditions.push(inArray(notifications.type, visibleTypes));
   }
 
   const rows = await db
-    .prepare(
-      `
-        SELECT *
-        FROM notifications
-        WHERE ${conditions.join(' AND ')}
-        ORDER BY created_at DESC
-        LIMIT ? OFFSET ?
-      `
-    )
-    .bind(...binds, limit, offset)
-    .all<NotificationRow>();
+    .select()
+    .from(notifications)
+    .where(and(...conditions))
+    .orderBy(desc(notifications.created_at))
+    .limit(limit)
+    .offset(offset);
 
-  return rows.results.map(formatNotification);
+  return rows.map(formatNotification);
 }
 
-export async function countUnreadNotifications(db: D1Database, userId: number): Promise<number> {
-  const row = await db
-    .prepare(
-      `
-        SELECT COUNT(*) AS count
-        FROM notifications
-        WHERE user_id = ?
-          AND is_read = 0
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(userId)
-    .first<{ count: number }>();
+export async function countUnreadNotifications(db: Database, userId: number): Promise<number> {
+  const [row] = await db
+    .select({ count: count() })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.user_id, userId),
+        eq(notifications.is_read, false),
+        isNull(notifications.deleted_at)
+      )
+    );
 
   return Number(row?.count ?? 0);
 }
 
 export async function markNotificationRead(
-  db: D1Database,
+  db: Database,
   notificationId: number,
   userId: number
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE notifications
-        SET is_read = 1,
-            read_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND user_id = ?
-          AND deleted_at IS NULL
-      `
+  const rows = await db
+    .update(notifications)
+    .set({
+      is_read: true,
+      read_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(notifications.id, notificationId),
+        eq(notifications.user_id, userId),
+        isNull(notifications.deleted_at)
+      )
     )
-    .bind(notificationId, userId)
-    .run();
+    .returning({ id: notifications.id });
 
-  return result.meta.changes ?? 0;
+  return rows.length;
 }
 
-export async function markAllNotificationsRead(db: D1Database, userId: number): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE notifications
-        SET is_read = 1,
-            read_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ?
-          AND is_read = 0
-          AND deleted_at IS NULL
-      `
+export async function markAllNotificationsRead(db: Database, userId: number): Promise<number> {
+  const rows = await db
+    .update(notifications)
+    .set({
+      is_read: true,
+      read_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(notifications.user_id, userId),
+        eq(notifications.is_read, false),
+        isNull(notifications.deleted_at)
+      )
     )
-    .bind(userId)
-    .run();
+    .returning({ id: notifications.id });
 
-  return result.meta.changes ?? 0;
+  return rows.length;
 }
 
 export async function deleteNotification(
-  db: D1Database,
+  db: Database,
   notificationId: number,
   userId: number
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE notifications
-        SET deleted_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND user_id = ?
-          AND deleted_at IS NULL
-      `
+  const rows = await db
+    .update(notifications)
+    .set({
+      deleted_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(notifications.id, notificationId),
+        eq(notifications.user_id, userId),
+        isNull(notifications.deleted_at)
+      )
     )
-    .bind(notificationId, userId)
-    .run();
+    .returning({ id: notifications.id });
 
-  return result.meta.changes ?? 0;
+  return rows.length;
 }
 
 export async function listAcceptedApplications(
-  db: D1Database,
+  db: Database,
   boarderId: number
 ): Promise<AcceptedApplicationRow[]> {
-  const rows = await db
-    .prepare(
-      `
-        SELECT
-          app.id AS application_id,
-          app.status,
-          app.created_at AS applied_at,
-          r.title AS room_title,
-          r.price AS room_price,
-          p.id AS property_id,
-          p.title AS property_name,
-          addr.address_line_1 AS address,
-          addr.latitude,
-          addr.longitude,
-          u.first_name AS landlord_first_name,
-          u.last_name AS landlord_last_name
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties p ON r.property_id = p.id
-        LEFT JOIN addresses addr ON p.address_id = addr.id
-        JOIN users u ON app.landlord_id = u.id
-        WHERE app.boarder_id = ?
-          AND app.status = 'accepted'
-          AND app.deleted_at IS NULL
-        ORDER BY app.created_at DESC
-      `
+  return db
+    .select({
+      application_id: applications.id,
+      status: applications.status,
+      applied_at: applications.created_at,
+      room_title: rooms.title,
+      room_price: rooms.price,
+      property_id: properties.id,
+      property_name: properties.title,
+      address: addresses.address_line_1,
+      latitude: addresses.latitude,
+      longitude: addresses.longitude,
+      landlord_first_name: users.first_name,
+      landlord_last_name: users.last_name,
+    })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .innerJoin(properties, eq(rooms.property_id, properties.id))
+    .leftJoin(addresses, eq(properties.address_id, addresses.id))
+    .innerJoin(users, eq(applications.landlord_id, users.id))
+    .where(
+      and(
+        eq(applications.boarder_id, boarderId),
+        eq(applications.status, 'accepted'),
+        isNull(applications.deleted_at)
+      )
     )
-    .bind(boarderId)
-    .all<AcceptedApplicationRow>();
-
-  return rows.results;
+    .orderBy(desc(applications.created_at));
 }
 
 export async function getAcceptedApplicationStatus(
-  db: D1Database,
+  db: Database,
   boarderId: number
 ): Promise<{ has_accepted: boolean; property_ids: number[] }> {
   const rows = await db
-    .prepare(
-      `
-        SELECT DISTINCT r.property_id
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        WHERE app.boarder_id = ?
-          AND app.status = 'accepted'
-          AND app.deleted_at IS NULL
-      `
-    )
-    .bind(boarderId)
-    .all<{ property_id: number }>();
-  const propertyIds = rows.results.map(row => Number(row.property_id)).filter(Number.isFinite);
+    .selectDistinct({ property_id: rooms.property_id })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .where(
+      and(
+        eq(applications.boarder_id, boarderId),
+        eq(applications.status, 'accepted'),
+        isNull(applications.deleted_at)
+      )
+    );
+  const propertyIds = rows.map(row => Number(row.property_id)).filter(Number.isFinite);
 
   return {
     has_accepted: propertyIds.length > 0,

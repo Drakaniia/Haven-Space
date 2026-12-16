@@ -1,244 +1,224 @@
-import type { D1Database, D1Result } from '@cloudflare/workers-types';
+import { and, asc, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+
+import {
+  announcementProperties,
+  announcements,
+  applications,
+  payments,
+  properties,
+  propertyAccess,
+  propertyInvitations,
+  rooms,
+  users,
+  type Database,
+} from '../../../db';
+import { requireInsertedId } from './helpers.js';
 import type {
-  PropertyAccessRow,
-  InviteeLandlordRow,
-  PropertyForAccessRow,
   AuthorizedLandlordRow,
-  PropertyAccessOverviewRow,
-  LandlordCreatedDataCounts,
   GrantPropertyAccessInput,
+  InviteeLandlordRow,
+  LandlordCreatedDataCounts,
+  PropertyAccessOverviewRow,
+  PropertyAccessRow,
+  PropertyForAccessRow,
 } from './types.js';
-import { accessiblePropertyClause, insertedId, firstWhere } from './helpers.js';
 
 export async function findActiveAccess(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   landlordId: number
 ): Promise<PropertyAccessRow | null> {
-  return await firstWhere<PropertyAccessRow>(
-    db,
-    `
-      SELECT *
-      FROM property_access
-      WHERE property_id = ?
-        AND landlord_id = ?
-        AND removed_at IS NULL
-      LIMIT 1
-    `,
-    [propertyId, landlordId],
-    'Property access'
-  );
+  const [row] = await db
+    .select()
+    .from(propertyAccess)
+    .where(
+      and(
+        eq(propertyAccess.property_id, propertyId),
+        eq(propertyAccess.landlord_id, landlordId),
+        isNull(propertyAccess.removed_at)
+      )
+    )
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function findInviteeLandlord(
-  db: D1Database,
+  db: Database,
   inviteeId: number
 ): Promise<InviteeLandlordRow | null> {
-  return await firstWhere<InviteeLandlordRow>(
-    db,
-    `
-      SELECT id, first_name, last_name, email, role, is_verified, account_status
-      FROM users
-      WHERE id = ?
-        AND role = 'landlord'
-        AND deleted_at IS NULL
-      LIMIT 1
-    `,
-    [inviteeId],
-    'Invitee landlord'
-  );
+  const [row] = await db
+    .select({
+      id: users.id,
+      first_name: users.first_name,
+      last_name: users.last_name,
+      email: users.email,
+      role: users.role,
+      is_verified: users.is_verified,
+      account_status: users.account_status,
+    })
+    .from(users)
+    .where(and(eq(users.id, inviteeId), eq(users.role, 'landlord'), isNull(users.deleted_at)))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function findPropertyForAccess(
-  db: D1Database,
+  db: Database,
   propertyId: number
 ): Promise<PropertyForAccessRow | null> {
-  return await firstWhere<PropertyForAccessRow>(
-    db,
-    `
-      SELECT id, title, landlord_id
-      FROM properties
-      WHERE id = ?
-        AND deleted_at IS NULL
-      LIMIT 1
-    `,
-    [propertyId],
-    'Property'
-  );
+  const [row] = await db
+    .select({
+      id: properties.id,
+      title: properties.title,
+      landlord_id: properties.landlord_id,
+    })
+    .from(properties)
+    .where(and(eq(properties.id, propertyId), isNull(properties.deleted_at)))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function listAuthorizedLandlords(
-  db: D1Database,
+  db: Database,
   propertyId: number
 ): Promise<AuthorizedLandlordRow[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT
-          pa.id,
-          pa.landlord_id,
-          pa.granted_by,
-          pa.granted_at,
-          u.first_name,
-          u.last_name,
-          u.email
-        FROM property_access pa
-        JOIN users u ON pa.landlord_id = u.id
-        WHERE pa.property_id = ?
-          AND pa.removed_at IS NULL
-        ORDER BY pa.granted_at ASC
-      `
-    )
-    .bind(propertyId)
-    .all<AuthorizedLandlordRow>();
-
-  return result.results ?? [];
+  return await db
+    .select({
+      id: propertyAccess.id,
+      landlord_id: propertyAccess.landlord_id,
+      granted_by: propertyAccess.granted_by,
+      granted_at: propertyAccess.granted_at,
+      first_name: users.first_name,
+      last_name: users.last_name,
+      email: users.email,
+    })
+    .from(propertyAccess)
+    .innerJoin(users, eq(propertyAccess.landlord_id, users.id))
+    .where(and(eq(propertyAccess.property_id, propertyId), isNull(propertyAccess.removed_at)))
+    .orderBy(asc(propertyAccess.granted_at));
 }
 
 export async function listAccessiblePropertyIds(
-  db: D1Database,
+  db: Database,
   landlordId: number
 ): Promise<number[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT property_id
-        FROM property_access
-        WHERE landlord_id = ?
-          AND removed_at IS NULL
-      `
-    )
-    .bind(landlordId)
-    .all<{ property_id: number }>();
+  const rows = await db
+    .select({ property_id: propertyAccess.property_id })
+    .from(propertyAccess)
+    .where(and(eq(propertyAccess.landlord_id, landlordId), isNull(propertyAccess.removed_at)));
 
-  return (result.results ?? []).map(row => Number(row.property_id));
+  return rows.map(row => Number(row.property_id));
 }
 
 export async function listPropertyAccessOverview(
-  db: D1Database
+  db: Database
 ): Promise<PropertyAccessOverviewRow[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT
-          p.id AS property_id,
-          p.title AS property_title,
-          p.landlord_id AS owner_id,
-          u.first_name AS owner_first_name,
-          u.last_name AS owner_last_name,
-          u.email AS owner_email
-        FROM properties p
-        JOIN users u ON p.landlord_id = u.id
-        WHERE p.deleted_at IS NULL
-        ORDER BY p.created_at DESC
-      `
-    )
-    .bind()
-    .all<PropertyAccessOverviewRow>();
-
-  return result.results ?? [];
+  return await db
+    .select({
+      property_id: properties.id,
+      property_title: properties.title,
+      owner_id: properties.landlord_id,
+      owner_first_name: users.first_name,
+      owner_last_name: users.last_name,
+      owner_email: users.email,
+    })
+    .from(properties)
+    .innerJoin(users, eq(properties.landlord_id, users.id))
+    .where(isNull(properties.deleted_at))
+    .orderBy(desc(properties.created_at));
 }
 
 export async function grantPropertyAccess(
-  db: D1Database,
+  db: Database,
   input: GrantPropertyAccessInput
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO property_access (
-          property_id,
-          landlord_id,
-          granted_by,
-          invitation_id
-        )
-        VALUES (?, ?, ?, ?)
-      `
-    )
-    .bind(input.propertyId, input.landlordId, input.grantedBy, input.invitationId)
-    .run();
+  const [row] = await db
+    .insert(propertyAccess)
+    .values({
+      property_id: input.propertyId,
+      landlord_id: input.landlordId,
+      granted_by: input.grantedBy,
+      invitation_id: input.invitationId,
+    })
+    .returning({ id: propertyAccess.id });
 
-  return insertedId(result, 'Property access');
+  return requireInsertedId(row, 'Property access');
 }
 
 export async function removePropertyAccess(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   landlordId: number,
   removedBy: number
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE property_access
-        SET removed_at = CURRENT_TIMESTAMP,
-            removed_by = ?
-        WHERE property_id = ?
-          AND landlord_id = ?
-          AND removed_at IS NULL
-      `
+  const rows = await db
+    .update(propertyAccess)
+    .set({
+      removed_at: sql`CURRENT_TIMESTAMP`,
+      removed_by: removedBy,
+    })
+    .where(
+      and(
+        eq(propertyAccess.property_id, propertyId),
+        eq(propertyAccess.landlord_id, landlordId),
+        isNull(propertyAccess.removed_at)
+      )
     )
-    .bind(removedBy, propertyId, landlordId)
-    .run();
+    .returning({ id: propertyAccess.id });
 
-  return Number(result.meta.changes ?? 0);
+  return rows.length;
 }
 
 export async function countLandlordCreatedData(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   landlordId: number
 ): Promise<LandlordCreatedDataCounts> {
-  const roomRow = await firstWhere<{ count: number }>(
-    db,
-    `
-      SELECT COUNT(*) AS count
-      FROM rooms
-      WHERE property_id = ?
-        AND landlord_id = ?
-        AND deleted_at IS NULL
-    `,
-    [propertyId, landlordId],
-    'Room count'
-  );
-  const tenantRow = await firstWhere<{ count: number }>(
-    db,
-    `
-      SELECT COUNT(*) AS count
-      FROM applications app
-      JOIN rooms r ON app.room_id = r.id
-      WHERE r.property_id = ?
-        AND app.landlord_id = ?
-        AND app.status IN ('accepted', 'confirmed')
-        AND app.deleted_at IS NULL
-    `,
-    [propertyId, landlordId],
-    'Tenant count'
-  );
-  const paymentRow = await firstWhere<{ count: number }>(
-    db,
-    `
-      SELECT COUNT(*) AS count
-      FROM payments
-      WHERE property_id = ?
-        AND landlord_id = ?
-    `,
-    [propertyId, landlordId],
-    'Payment count'
-  );
-  const announcementRow = await firstWhere<{ count: number }>(
-    db,
-    `
-      SELECT COUNT(*) AS count
-      FROM announcements a
-      JOIN announcement_properties ap ON a.id = ap.announcement_id
-      WHERE ap.property_id = ?
-        AND a.landlord_id = ?
-        AND a.deleted_at IS NULL
-    `,
-    [propertyId, landlordId],
-    'Announcement count'
-  );
+  const [[roomRow], [tenantRow], [paymentRow], [announcementRow]] = await Promise.all([
+    db
+      .select({ count: count() })
+      .from(rooms)
+      .where(
+        and(
+          eq(rooms.property_id, propertyId),
+          eq(rooms.landlord_id, landlordId),
+          isNull(rooms.deleted_at)
+        )
+      ),
+    db
+      .select({ count: count() })
+      .from(applications)
+      .innerJoin(rooms, eq(applications.room_id, rooms.id))
+      .where(
+        and(
+          eq(rooms.property_id, propertyId),
+          eq(applications.landlord_id, landlordId),
+          inArray(applications.status, ['accepted', 'confirmed']),
+          isNull(applications.deleted_at)
+        )
+      ),
+    db
+      .select({ count: count() })
+      .from(payments)
+      .where(and(eq(payments.property_id, propertyId), eq(payments.landlord_id, landlordId))),
+    db
+      .select({ count: count() })
+      .from(announcements)
+      .innerJoin(
+        announcementProperties,
+        eq(announcements.id, announcementProperties.announcement_id)
+      )
+      .where(
+        and(
+          eq(announcementProperties.property_id, propertyId),
+          eq(announcements.landlord_id, landlordId),
+          isNull(announcements.deleted_at)
+        )
+      ),
+  ]);
 
   return {
     rooms: Number(roomRow?.count ?? 0),
@@ -249,69 +229,61 @@ export async function countLandlordCreatedData(
 }
 
 export async function revokeAllForLandlord(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   actedBy: number
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE property_invitations
-        SET status = 'revoked',
-            revoked_at = CURRENT_TIMESTAMP,
-            revoked_by = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE invitee_id = ?
-          AND status = 'pending'
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(actedBy, landlordId)
-    .run();
+    .update(propertyInvitations)
+    .set({
+      status: 'revoked',
+      revoked_at: sql`CURRENT_TIMESTAMP`,
+      revoked_by: actedBy,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(propertyInvitations.invitee_id, landlordId),
+        eq(propertyInvitations.status, 'pending'),
+        isNull(propertyInvitations.deleted_at)
+      )
+    );
+
   await db
-    .prepare(
-      `
-        UPDATE property_access
-        SET removed_at = CURRENT_TIMESTAMP,
-            removed_by = ?
-        WHERE landlord_id = ?
-          AND removed_at IS NULL
-      `
-    )
-    .bind(actedBy, landlordId)
-    .run();
+    .update(propertyAccess)
+    .set({
+      removed_at: sql`CURRENT_TIMESTAMP`,
+      removed_by: actedBy,
+    })
+    .where(and(eq(propertyAccess.landlord_id, landlordId), isNull(propertyAccess.removed_at)));
 }
 
 export async function revokeAllForProperty(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   actedBy: number
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE property_invitations
-        SET status = 'revoked',
-            revoked_at = CURRENT_TIMESTAMP,
-            revoked_by = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE property_id = ?
-          AND status = 'pending'
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(actedBy, propertyId)
-    .run();
+    .update(propertyInvitations)
+    .set({
+      status: 'revoked',
+      revoked_at: sql`CURRENT_TIMESTAMP`,
+      revoked_by: actedBy,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(propertyInvitations.property_id, propertyId),
+        eq(propertyInvitations.status, 'pending'),
+        isNull(propertyInvitations.deleted_at)
+      )
+    );
+
   await db
-    .prepare(
-      `
-        UPDATE property_access
-        SET removed_at = CURRENT_TIMESTAMP,
-            removed_by = ?
-        WHERE property_id = ?
-          AND removed_at IS NULL
-      `
-    )
-    .bind(actedBy, propertyId)
-    .run();
+    .update(propertyAccess)
+    .set({
+      removed_at: sql`CURRENT_TIMESTAMP`,
+      removed_by: actedBy,
+    })
+    .where(and(eq(propertyAccess.property_id, propertyId), isNull(propertyAccess.removed_at)));
 }

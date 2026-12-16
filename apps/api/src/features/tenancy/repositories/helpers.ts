@@ -11,8 +11,12 @@ export function numeric(value: number | string | null | undefined): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export function parseJsonArray(value: string | null): unknown[] {
-  if (!value) {
+export function parseJsonArray(value: unknown): unknown[] {
+  if (Array.isArray(value)) {
+    return value;
+  }
+
+  if (typeof value !== 'string' || !value) {
     return [];
   }
 
@@ -65,8 +69,8 @@ export function formatLongDate(value: string): string {
   }).format(date);
 }
 
-export function insertedId(result: D1Result, label: string): number {
-  const id = Number(result.meta.last_row_id);
+export function insertedId(row: { id: number } | undefined, label: string): number {
+  const id = Number(row?.id);
 
   if (!Number.isFinite(id) || id <= 0) {
     throw new Error(`${label} insert did not return an ID`);

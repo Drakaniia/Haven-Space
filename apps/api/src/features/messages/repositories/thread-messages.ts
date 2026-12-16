@@ -1,3 +1,12 @@
+import { and, asc, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
+
+import {
+  messageAttachments,
+  notifications,
+  threadMessages,
+  users,
+  type Database,
+} from '../../../db';
 import { isNotificationMuted } from '../../account/repositories/notification-preferences';
 
 export interface MessageRow {
@@ -30,60 +39,56 @@ export interface MessageAttachmentInput {
  * deletes live on the thread, not per message.
  */
 export async function listThreadMessages(
-  db: D1Database,
+  db: Database,
   input: { threadId: number; beforeId?: number; limit: number }
 ): Promise<MessageRow[]> {
-  const conditions = ['thread_id = ?', 'deleted_at IS NULL'];
-  const binds: unknown[] = [input.threadId];
+  const conditions = [
+    eq(threadMessages.thread_id, input.threadId),
+    isNull(threadMessages.deleted_at),
+  ];
 
   if (input.beforeId) {
-    conditions.push('id < ?');
-    binds.push(input.beforeId);
+    conditions.push(lt(threadMessages.id, input.beforeId));
   }
 
-  binds.push(input.limit);
-
-  const result = await db
-    .prepare(
-      `
-        SELECT * FROM thread_messages
-        WHERE ${conditions.join(' AND ')}
-        ORDER BY id DESC
-        LIMIT ?
-      `
-    )
-    .bind(...binds)
-    .all<MessageRow>();
+  const rows = await db
+    .select()
+    .from(threadMessages)
+    .where(and(...conditions))
+    .orderBy(desc(threadMessages.id))
+    .limit(input.limit);
 
   // Queried newest-first so `LIMIT` takes the newest page; rendered oldest-first.
-  return (result.results ?? []).reverse();
+  return rows.reverse();
 }
 
 export async function listAttachmentsForMessages(
-  db: D1Database,
+  db: Database,
   messageIds: number[]
 ): Promise<MessageAttachmentRow[]> {
   if (messageIds.length === 0) {
     return [];
   }
 
-  const placeholders = messageIds.map(() => '?').join(', ');
-  const result = await db
-    .prepare(
-      `
-        SELECT * FROM message_attachments
-        WHERE message_id IN (${placeholders})
-        ORDER BY message_id, display_order, id
-      `
-    )
-    .bind(...messageIds)
-    .all<MessageAttachmentRow>();
-
-  return result.results ?? [];
+  return await db
+    .select({
+      id: messageAttachments.id,
+      message_id: messageAttachments.message_id,
+      file_url: messageAttachments.file_url,
+      file_key: messageAttachments.file_key,
+      display_order: messageAttachments.display_order,
+    })
+    .from(messageAttachments)
+    .where(inArray(messageAttachments.message_id, messageIds))
+    .orderBy(
+      asc(messageAttachments.message_id),
+      asc(messageAttachments.display_order),
+      asc(messageAttachments.id)
+    );
 }
 
 export async function insertMessage(
-  db: D1Database,
+  db: Database,
   input: {
     threadId: number;
     senderId: number;
@@ -92,67 +97,66 @@ export async function insertMessage(
     attachments: MessageAttachmentInput[];
   }
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO thread_messages (thread_id, sender_id, body, property_id)
-        VALUES (?, ?, ?, ?)
-      `
-    )
-    .bind(input.threadId, input.senderId, input.body, input.propertyId)
-    .run();
+  const [created] = await db
+    .insert(threadMessages)
+    .values({
+      thread_id: input.threadId,
+      sender_id: input.senderId,
+      body: input.body,
+      property_id: input.propertyId,
+    })
+    .returning({ id: threadMessages.id });
 
-  const messageId = Number(result.meta.last_row_id);
+  const messageId = Number(created?.id ?? 0);
 
-  for (const [index, attachment] of input.attachments.entries()) {
-    await db
-      .prepare(
-        `
-          INSERT INTO message_attachments (message_id, file_url, file_key, display_order)
-          VALUES (?, ?, ?, ?)
-        `
-      )
-      .bind(messageId, attachment.url, attachment.key, index)
-      .run();
+  if (input.attachments.length > 0) {
+    await db.insert(messageAttachments).values(
+      input.attachments.map((attachment, index) => ({
+        message_id: messageId,
+        file_url: attachment.url,
+        file_key: attachment.key,
+        display_order: index,
+      }))
+    );
   }
 
   return messageId;
 }
 
 export async function markThreadRead(
-  db: D1Database,
+  db: Database,
   input: { threadId: number; readerId: number }
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE thread_messages
-        SET read_at = CURRENT_TIMESTAMP
-        WHERE thread_id = ? AND sender_id <> ? AND read_at IS NULL
-      `
-    )
-    .bind(input.threadId, input.readerId)
-    .run();
+    .update(threadMessages)
+    .set({ read_at: sql`CURRENT_TIMESTAMP` })
+    .where(
+      and(
+        eq(threadMessages.thread_id, input.threadId),
+        ne(threadMessages.sender_id, input.readerId),
+        isNull(threadMessages.read_at)
+      )
+    );
 
   // The bell's row is a pointer to this thread, not a second unread counter: once the
   // thread is open its `message` notifications are read too, so the bell agrees with the
   // nav total instead of nagging about a conversation the reader has already seen (R9).
   await db
-    .prepare(
-      `
-        UPDATE notifications
-        SET is_read = 1,
-            read_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ?
-          AND type = 'message'
-          AND is_read = 0
-          AND deleted_at IS NULL
-          AND json_extract(metadata, '$.thread_id') = ?
-      `
-    )
-    .bind(input.readerId, input.threadId)
-    .run();
+    .update(notifications)
+    .set({
+      is_read: true,
+      read_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(notifications.user_id, input.readerId),
+        eq(notifications.type, 'message'),
+        eq(notifications.is_read, false),
+        isNull(notifications.deleted_at),
+        sql`${notifications.metadata}->>'thread_id' = ${String(input.threadId)}`
+      )
+    );
 }
 
 /**
@@ -160,13 +164,14 @@ export async function markThreadRead(
  * Skipped for a recipient whose account cannot sign in (Q4 default).
  */
 export async function insertMessageNotification(
-  db: D1Database,
+  db: Database,
   input: { recipientId: number; senderName: string; threadId: number; senderId: number }
 ): Promise<void> {
-  const recipient = await db
-    .prepare('SELECT account_status FROM users WHERE id = ?')
-    .bind(input.recipientId)
-    .first<{ account_status: string }>();
+  const [recipient] = await db
+    .select({ account_status: users.account_status })
+    .from(users)
+    .where(eq(users.id, input.recipientId))
+    .limit(1);
 
   if (recipient && ['suspended', 'banned'].includes(recipient.account_status)) {
     return;
@@ -178,17 +183,11 @@ export async function insertMessageNotification(
     return;
   }
 
-  await db
-    .prepare(
-      `
-        INSERT INTO notifications (user_id, type, title, message, metadata)
-        VALUES (?, 'message', ?, '', ?)
-      `
-    )
-    .bind(
-      input.recipientId,
-      `New message from ${input.senderName || 'Haven Space'}`,
-      JSON.stringify({ thread_id: input.threadId, sender_id: input.senderId })
-    )
-    .run();
+  await db.insert(notifications).values({
+    user_id: input.recipientId,
+    type: 'message',
+    title: `New message from ${input.senderName || 'Haven Space'}`,
+    message: '',
+    metadata: { thread_id: input.threadId, sender_id: input.senderId },
+  });
 }

@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import type { Env } from '../../../env';
 import { canTransition } from '../application-status';
 import { authenticateUser, authorizeUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { updateApplicationStatus, verifyBoarderEmail } from '../repositories/application-writes';
 import {
@@ -20,7 +20,7 @@ import {
 } from './shared';
 
 export async function handleListLandlordApplications(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['landlord'], c.env.JWT_SECRET);
   const applications = await listLandlordApplications(db, user.user_id);
 
@@ -28,7 +28,7 @@ export async function handleListLandlordApplications(c: Context<{ Bindings: Env 
 }
 
 export async function handleUpdateApplicationStatus(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authenticateUser(db, c.req.raw, c.env.JWT_SECRET);
 
   if (user.role !== 'landlord') {
@@ -105,7 +105,13 @@ export async function handleUpdateApplicationStatus(c: Context<{ Bindings: Env }
   // together, so the landlord cannot split a roommate pair.
   const members = application.roommate_proposal_id
     ? await listLinkedApplications(db, Number(application.roommate_proposal_id))
-    : [{ id: applicationId, boarder_id: Number(application.boarder_id), status: application.status }];
+    : [
+        {
+          id: applicationId,
+          boarder_id: Number(application.boarder_id),
+          status: application.status,
+        },
+      ];
 
   for (const member of members) {
     if (member.id !== applicationId && !canTransition(member.status, status)) {

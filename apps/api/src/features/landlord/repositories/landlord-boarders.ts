@@ -1,5 +1,11 @@
-import { paymentSummariesForApplications, type BoarderPaymentSnapshot } from '../../payments/repositories';
-import { accessiblePropertyClause } from '../../property-access/repositories';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+
+import { applications, properties, rooms, users, type Database } from '../../../db';
+import {
+  paymentSummariesForApplications,
+  type BoarderPaymentSnapshot,
+} from '../../payments/repositories';
+import { accessiblePropertyCondition, requireInsertedId } from '../../property-access/repositories';
 
 export interface LandlordBoarderRow {
   application_id: number;
@@ -135,48 +141,46 @@ export function formatLandlordBoarder(
 }
 
 export async function listLandlordBoarders(
-  db: D1Database,
+  db: Database,
   propertyId: number,
-  landlordId: number
+  _landlordId: number
 ): Promise<LandlordBoarderListItem[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT
-          app.id AS application_id,
-          u.id AS id,
-          u.first_name,
-          u.last_name,
-          u.email,
-          u.phone_number,
-          u.avatar_url,
-          app.room_id,
-          COALESCE(r.room_number, r.title) AS room_title,
-          r.price AS rent,
-          r.deposit AS deposit,
-          app.created_at AS move_in_date,
-          app.message AS application_message,
-          app.leave_request_status,
-          app.leave_request_date,
-          app.intended_leave_date,
-          app.leave_request_reason,
-          app.approved_at,
-          app.approved_by_name
-        FROM applications app
-        JOIN users u ON app.boarder_id = u.id
-        JOIN rooms r ON app.room_id = r.id
-        WHERE r.property_id = ?
-          AND app.status IN ('accepted', 'approved', 'confirmed')
-          AND app.deleted_at IS NULL
-          AND u.deleted_at IS NULL
-          AND r.deleted_at IS NULL
-        ORDER BY app.created_at DESC
-      `
+  const rows = await db
+    .select({
+      application_id: applications.id,
+      id: users.id,
+      first_name: users.first_name,
+      last_name: users.last_name,
+      email: users.email,
+      phone_number: users.phone_number,
+      avatar_url: users.avatar_url,
+      room_id: applications.room_id,
+      room_title: sql<string | null>`COALESCE(${rooms.room_number}, ${rooms.title})`,
+      rent: rooms.price,
+      deposit: rooms.deposit,
+      move_in_date: applications.created_at,
+      application_message: applications.message,
+      leave_request_status: applications.leave_request_status,
+      leave_request_date: applications.leave_request_date,
+      intended_leave_date: applications.intended_leave_date,
+      leave_request_reason: applications.leave_request_reason,
+      approved_at: applications.approved_at,
+      approved_by_name: applications.approved_by_name,
+    })
+    .from(applications)
+    .innerJoin(users, eq(applications.boarder_id, users.id))
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .where(
+      and(
+        eq(rooms.property_id, propertyId),
+        inArray(applications.status, ['accepted', 'approved', 'confirmed']),
+        isNull(applications.deleted_at),
+        isNull(users.deleted_at),
+        isNull(rooms.deleted_at)
+      )
     )
-    .bind(propertyId)
-    .all<LandlordBoarderRow>();
+    .orderBy(desc(applications.created_at));
 
-  const rows = result.results ?? [];
   const summaries = await paymentSummariesForApplications(
     db,
     rows.map(row => Number(row.application_id))
@@ -185,189 +189,161 @@ export async function listLandlordBoarders(
   return rows.map(row => formatLandlordBoarder(row, summaries.get(Number(row.application_id))));
 }
 
-function insertedId(result: D1Result, label: string): number {
-  const id = Number(result.meta.last_row_id);
-
-  if (!Number.isFinite(id) || id <= 0) {
-    throw new Error(`${label} insert did not return an ID`);
-  }
-
-  return id;
-}
-
 export async function findBoarderUserByEmail(
-  db: D1Database,
+  db: Database,
   email: string
 ): Promise<BoarderUserIdentityRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id
-        FROM users
-        WHERE lower(email) = lower(?)
-          AND deleted_at IS NULL
-        LIMIT 1
-      `
-    )
-    .bind(email)
-    .first<BoarderUserIdentityRow>();
+  const [row] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(sql`lower(${users.email}) = lower(${email})`, isNull(users.deleted_at)))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function createManualBoarderUser(
-  db: D1Database,
+  db: Database,
   input: CreateManualBoarderInput
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO users (
-          first_name,
-          last_name,
-          email,
-          role,
-          is_verified,
-          email_verified,
-          account_status,
-          boarder_status
-        )
-        VALUES (?, ?, ?, 'boarder', 0, 0, 'active', 'accepted')
-      `
-    )
-    .bind(input.firstName, input.lastName, input.email)
-    .run();
+  const [row] = await db
+    .insert(users)
+    .values({
+      first_name: input.firstName,
+      last_name: input.lastName,
+      email: input.email,
+      role: 'boarder',
+      is_verified: false,
+      email_verified: false,
+      account_status: 'active',
+      boarder_status: 'accepted',
+    })
+    .returning({ id: users.id });
 
-  return insertedId(result, 'Boarder user');
+  return requireInsertedId(row, 'Boarder user');
 }
 
 export async function createManualBoarderApplication(
-  db: D1Database,
+  db: Database,
   input: CreateBoarderApplicationInput
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO applications (boarder_id, landlord_id, room_id, message, status, created_at)
-        VALUES (?, ?, ?, '', 'accepted', ?)
-      `
-    )
-    .bind(input.boarderId, input.landlordId, input.roomId, input.moveInDate)
-    .run();
+  const [row] = await db
+    .insert(applications)
+    .values({
+      boarder_id: input.boarderId,
+      landlord_id: input.landlordId,
+      room_id: input.roomId,
+      message: '',
+      status: 'accepted',
+      created_at: input.moveInDate,
+    })
+    .returning({ id: applications.id });
 
-  return insertedId(result, 'Boarder application');
+  return requireInsertedId(row, 'Boarder application');
 }
 
 export async function findLandlordBoarderApplication(
-  db: D1Database,
+  db: Database,
   boarderId: number,
-  landlordId: number,
+  _landlordId: number,
   propertyId: number
 ): Promise<BoarderApplicationIdentityRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT app.id, app.room_id
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        WHERE app.boarder_id = ?
-          AND app.status IN ('accepted', 'approved', 'confirmed')
-          AND app.deleted_at IS NULL
-          AND r.property_id = ?
-        LIMIT 1
-      `
+  const [row] = await db
+    .select({
+      id: applications.id,
+      room_id: applications.room_id,
+    })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .where(
+      and(
+        eq(applications.boarder_id, boarderId),
+        inArray(applications.status, ['accepted', 'approved', 'confirmed']),
+        isNull(applications.deleted_at),
+        eq(rooms.property_id, propertyId)
+      )
     )
-    .bind(boarderId, propertyId)
-    .first<BoarderApplicationIdentityRow>();
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function updateBoarderUser(
-  db: D1Database,
+  db: Database,
   boarderId: number,
   input: UpdateBoarderInput
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE users
-        SET first_name = ?,
-            last_name = ?,
-            email = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(input.firstName, input.lastName, input.email, boarderId)
-    .run();
+    .update(users)
+    .set({
+      first_name: input.firstName,
+      last_name: input.lastName,
+      email: input.email,
+      updated_at: sql`NOW()`,
+    })
+    .where(and(eq(users.id, boarderId), isNull(users.deleted_at)));
 }
 
 export async function updateBoarderApplication(
-  db: D1Database,
+  db: Database,
   applicationId: number,
   roomId: number,
   moveInDate: string
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE applications
-        SET room_id = ?,
-            created_at = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(roomId, moveInDate, applicationId)
-    .run();
+    .update(applications)
+    .set({
+      room_id: roomId,
+      created_at: moveInDate,
+      updated_at: sql`NOW()`,
+    })
+    .where(eq(applications.id, applicationId));
 }
 
 export async function updateBoarderRoomPricing(
-  db: D1Database,
+  db: Database,
   roomId: number,
   propertyId: number,
   rent: number,
   deposit: number
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE rooms
-        SET price = ?,
-            deposit = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND property_id = ?
-      `
-    )
-    .bind(rent, deposit, roomId, propertyId)
-    .run();
+    .update(rooms)
+    .set({
+      price: rent,
+      deposit,
+      updated_at: sql`NOW()`,
+    })
+    .where(and(eq(rooms.id, roomId), eq(rooms.property_id, propertyId)));
 }
 
 export async function softDeleteLandlordBoarderApplications(
-  db: D1Database,
+  db: Database,
   boarderId: number,
   landlordId: number
 ): Promise<number> {
   // The delete route has no property id, so scope the removal to applications
   // whose room belongs to a property the caller owns or shares.
-  const result = await db
-    .prepare(
-      `
-        UPDATE applications
-        SET deleted_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE boarder_id = ?
-          AND status IN ('accepted', 'approved', 'confirmed')
-          AND deleted_at IS NULL
-          AND room_id IN (
-            SELECT r.id
-            FROM rooms r
-            JOIN properties p ON r.property_id = p.id
-            WHERE ${accessiblePropertyClause('p')}
-          )
-      `
+  const updated = await db
+    .update(applications)
+    .set({
+      deleted_at: sql`NOW()`,
+      updated_at: sql`NOW()`,
+    })
+    .where(
+      and(
+        eq(applications.boarder_id, boarderId),
+        inArray(applications.status, ['accepted', 'approved', 'confirmed']),
+        isNull(applications.deleted_at),
+        sql`${applications.room_id} IN (
+          SELECT r.id
+          FROM rooms r
+          JOIN properties p ON r.property_id = p.id
+          WHERE ${accessiblePropertyCondition(landlordId, 'p')}
+        )`
+      )
     )
-    .bind(boarderId, landlordId, landlordId)
-    .run();
+    .returning({ id: applications.id });
 
-  return Number(result.meta.changes ?? 0);
+  return updated.length;
 }

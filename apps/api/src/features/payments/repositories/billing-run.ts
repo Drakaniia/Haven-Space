@@ -1,4 +1,27 @@
 import {
+  and,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  notInArray,
+  sql,
+} from 'drizzle-orm';
+
+import {
+  applications,
+  paidAmenities,
+  payments,
+  properties,
+  tenancyAmenities,
+  users,
+  type Database,
+} from '../../../db';
+import {
   DEFAULT_GRACE_DAYS,
   addDays,
   addMonthsClamped,
@@ -8,20 +31,6 @@ import {
   toDateOnly,
 } from './helpers';
 import { insertNotification } from './notify';
-import type { ChargeRow } from './types';
-
-/**
- * The nightly billing run (spec `payments-feature` §8.2, reshaped by
- * `payments-tracker-redesign` §6 and D17/R7–R9).
- *
- * Every step is idempotent — `generation_key` for the schedule and late fees,
- * `overdue_notified_at` for the landlord notice — so a cron retry or a double
- * invocation cannot duplicate a fee or a notification.
- *
- * The run no longer notifies boarders at all: the only automatic notice is one
- * in-app message to the landlord when a charge passes its grace period. The
- * landlord's own “Send reminder” action is the one boarder-facing nudge (D14).
- */
 
 export interface BillingRunResult {
   today: string;
@@ -30,35 +39,28 @@ export interface BillingRunResult {
   amenities_billed: number;
   marked_overdue: number;
   late_fees_applied: number;
-  /** Charges that crossed their grace period and notified their landlord once. */
   overdue_notices: number;
 }
 
-interface CandidateRow extends ChargeRow {
-  grace_days?: number | string | null;
-  late_fee_enabled?: number | string | null;
-  late_fee_type?: string | null;
-  late_fee_percent?: number | string | null;
-  boarder_name?: string | null;
-}
-
-async function markOverdue(db: D1Database, today: string): Promise<number> {
+async function markOverdue(db: Database, today: string): Promise<number> {
   const rows = await db
-    .prepare(
-      `
-        SELECT pay.id, pay.due_date, COALESCE(pr.late_fee_grace_days, ${DEFAULT_GRACE_DAYS}) AS grace_days
-        FROM payments pay
-        LEFT JOIN properties pr ON pay.property_id = pr.id
-        WHERE pay.status IN ('pending', 'awaiting_verification')
-          AND pay.due_date <= ?
-      `
-    )
-    .bind(today)
-    .all<CandidateRow>();
+    .select({
+      id: payments.id,
+      due_date: payments.due_date,
+      grace_days: sql<number>`COALESCE(${properties.late_fee_grace_days}, ${DEFAULT_GRACE_DAYS})`,
+    })
+    .from(payments)
+    .leftJoin(properties, eq(payments.property_id, properties.id))
+    .where(
+      and(
+        inArray(payments.status, ['pending', 'awaiting_verification']),
+        lte(payments.due_date, today)
+      )
+    );
 
   let count = 0;
 
-  for (const row of rows.results ?? []) {
+  for (const row of rows) {
     const dueDate = toDateOnly(row.due_date);
     const grace = Number(row.grace_days ?? DEFAULT_GRACE_DAYS);
 
@@ -67,82 +69,90 @@ async function markOverdue(db: D1Database, today: string): Promise<number> {
     }
 
     await db
-      .prepare(
-        `
-          UPDATE payments
-          SET status = 'overdue', updated_at = CURRENT_TIMESTAMP
-          WHERE id = ?
-        `
-      )
-      .bind(Number(row.id))
-      .run();
+      .update(payments)
+      .set({
+        status: 'overdue',
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(payments.id, Number(row.id)));
     count += 1;
   }
 
   return count;
 }
 
-/** The percentage base for one cycle: its rent plus the cycle's other open charges (D10). */
-async function cycleBase(db: D1Database, row: CandidateRow): Promise<number> {
+async function cycleBase(
+  db: Database,
+  row: {
+    id: number;
+    application_id: number | null;
+    charge_type: string | null;
+    amount: number | string;
+    period_start: string | null;
+    period_end: string | null;
+  }
+): Promise<number> {
   const amount = roundMoney(Number(row.amount ?? 0));
 
   if (String(row.charge_type) !== 'rent' || !row.period_start || !row.period_end) {
     return amount;
   }
 
-  const extra = await db
-    .prepare(
-      `
-        SELECT COALESCE(SUM(amount), 0) AS total
-        FROM payments
-        WHERE application_id = ?
-          AND id <> ?
-          AND charge_type <> 'late_fee'
-          AND status IN ('pending', 'awaiting_verification', 'overdue')
-          AND due_date >= ?
-          AND due_date <= ?
-      `
-    )
-    .bind(
-      Number(row.application_id ?? 0),
-      Number(row.id),
-      toDateOnly(row.period_start),
-      toDateOnly(row.period_end)
-    )
-    .first<{ total: number | string | null }>();
+  const [extra] = await db
+    .select({
+      total: sql<number>`COALESCE(SUM(${payments.amount}), 0)`,
+    })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.application_id, Number(row.application_id ?? 0)),
+        ne(payments.id, Number(row.id)),
+        ne(payments.charge_type, 'late_fee'),
+        inArray(payments.status, ['pending', 'awaiting_verification', 'overdue']),
+        gte(payments.due_date, toDateOnly(row.period_start)),
+        lte(payments.due_date, toDateOnly(row.period_end))
+      )
+    );
 
   return roundMoney(amount + Number(extra?.total ?? 0));
 }
 
-async function applyLateFees(db: D1Database, today: string): Promise<number> {
+async function applyLateFees(db: Database, today: string): Promise<number> {
   const rows = await db
-    .prepare(
-      `
-        SELECT
-          pay.id, pay.boarder_id, pay.landlord_id, pay.room_id, pay.property_id,
-          pay.application_id, pay.charge_type, pay.description, pay.due_date, pay.amount,
-          pay.period_start, pay.period_end,
-          COALESCE(pr.late_fee_enabled, 1) AS late_fee_enabled,
-          COALESCE(pr.late_fee_amount, 0) AS late_fee_amount,
-          COALESCE(pr.late_fee_type, 'fixed') AS late_fee_type,
-          COALESCE(pr.late_fee_percent, 0) AS late_fee_percent
-        FROM payments pay
-        LEFT JOIN properties pr ON pay.property_id = pr.id
-        WHERE pay.status = 'overdue'
-          AND pay.charge_type NOT IN ('late_fee', 'amenity')
-          -- Utility bill shares (issue #100) only go overdue; they never accrue a late fee.
-          AND pay.utility_bill_id IS NULL
-      `
-    )
-    .bind()
-    .all<CandidateRow>();
+    .select({
+      id: payments.id,
+      boarder_id: payments.boarder_id,
+      landlord_id: payments.landlord_id,
+      room_id: payments.room_id,
+      property_id: payments.property_id,
+      application_id: payments.application_id,
+      charge_type: payments.charge_type,
+      description: payments.description,
+      due_date: payments.due_date,
+      amount: payments.amount,
+      period_start: payments.period_start,
+      period_end: payments.period_end,
+      late_fee_enabled: sql<boolean>`COALESCE(${properties.late_fee_enabled}, true)`,
+      late_fee_amount: sql<number>`COALESCE(${properties.late_fee_amount}, 0)`,
+      late_fee_type: sql<string>`COALESCE(${properties.late_fee_type}, 'fixed')`,
+      late_fee_percent: sql<number>`COALESCE(${properties.late_fee_percent}, 0)`,
+    })
+    .from(payments)
+    .leftJoin(properties, eq(payments.property_id, properties.id))
+    .where(
+      and(
+        eq(payments.status, 'overdue'),
+        notInArray(payments.charge_type, ['late_fee', 'amenity']),
+        isNull(payments.utility_bill_id)
+      )
+    );
 
   let count = 0;
 
-  for (const row of rows.results ?? []) {
+  for (const row of rows) {
     const base = await cycleBase(db, row);
     const amount = lateFeeFor({
-      enabled: Number(row.late_fee_enabled ?? 1) === 1,
+      enabled: Boolean(row.late_fee_enabled ?? true),
       type: String(row.late_fee_type ?? 'fixed'),
       amount: Number(row.late_fee_amount ?? 0),
       percent: Number(row.late_fee_percent ?? 0),
@@ -153,35 +163,31 @@ async function applyLateFees(db: D1Database, today: string): Promise<number> {
       continue;
     }
 
-    const result = await db
-      .prepare(
-        `
-          INSERT OR IGNORE INTO payments (
-            boarder_id, landlord_id, room_id, property_id, application_id,
-            charge_type, description, amount, due_date, status, generation_key,
-            created_at, updated_at
-          )
-          VALUES (?, ?, ?, ?, ?, 'late_fee', ?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        `
-      )
-      .bind(
-        Number(row.boarder_id),
-        Number(row.landlord_id),
-        Number(row.room_id),
-        Number(row.property_id),
-        row.application_id === null || row.application_id === undefined
-          ? null
-          : Number(row.application_id),
-        `Late fee — ${String(row.charge_type ?? 'rent').replaceAll('_', ' ')} due ${toDateOnly(
-          row.due_date
-        )}`,
+    const inserted = await db
+      .insert(payments)
+      .values({
+        boarder_id: Number(row.boarder_id),
+        landlord_id: Number(row.landlord_id),
+        room_id: Number(row.room_id),
+        property_id: Number(row.property_id),
+        application_id:
+          row.application_id === null || row.application_id === undefined
+            ? null
+            : Number(row.application_id),
+        charge_type: 'late_fee',
+        description: `Late fee — ${String(row.charge_type ?? 'rent').replaceAll(
+          '_',
+          ' '
+        )} due ${toDateOnly(row.due_date)}`,
         amount,
-        today,
-        `late_fee:${Number(row.id)}`
-      )
-      .run();
+        due_date: today,
+        status: 'pending',
+        generation_key: `late_fee:${Number(row.id)}`,
+      })
+      .onConflictDoNothing()
+      .returning({ id: payments.id });
 
-    if (Number(result.meta.changes ?? 0) > 0) {
+    if (inserted.length > 0) {
       count += 1;
     }
   }
@@ -189,32 +195,28 @@ async function applyLateFees(db: D1Database, today: string): Promise<number> {
   return count;
 }
 
-/**
- * One notice to the landlord per charge, after the grace period (D17) — never a
- * daily reminder, and never anything to the boarder.
- */
-async function emitLandlordOverdueNotices(db: D1Database, today: string): Promise<number> {
+async function emitLandlordOverdueNotices(db: Database, today: string): Promise<number> {
   const rows = await db
-    .prepare(
-      `
-        SELECT
-          pay.id, pay.boarder_id, pay.landlord_id, pay.amount, pay.late_fee,
-          pay.due_date, pay.charge_type, pay.description,
-          COALESCE(pr.late_fee_grace_days, ${DEFAULT_GRACE_DAYS}) AS grace_days,
-          TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS boarder_name
-        FROM payments pay
-        LEFT JOIN properties pr ON pay.property_id = pr.id
-        LEFT JOIN users u ON pay.boarder_id = u.id
-        WHERE pay.status = 'overdue'
-          AND pay.overdue_notified_at IS NULL
-      `
-    )
-    .bind()
-    .all<CandidateRow>();
+    .select({
+      id: payments.id,
+      boarder_id: payments.boarder_id,
+      landlord_id: payments.landlord_id,
+      amount: payments.amount,
+      late_fee: payments.late_fee,
+      due_date: payments.due_date,
+      charge_type: payments.charge_type,
+      description: payments.description,
+      grace_days: sql<number>`COALESCE(${properties.late_fee_grace_days}, ${DEFAULT_GRACE_DAYS})`,
+      boarder_name: sql<string>`TRIM(COALESCE(${users.first_name}, '') || ' ' || COALESCE(${users.last_name}, ''))`,
+    })
+    .from(payments)
+    .leftJoin(properties, eq(payments.property_id, properties.id))
+    .leftJoin(users, eq(payments.boarder_id, users.id))
+    .where(and(eq(payments.status, 'overdue'), isNull(payments.overdue_notified_at)));
 
   let count = 0;
 
-  for (const row of rows.results ?? []) {
+  for (const row of rows) {
     const dueDate = toDateOnly(row.due_date);
     const grace = Number(row.grace_days ?? DEFAULT_GRACE_DAYS);
 
@@ -241,64 +243,54 @@ async function emitLandlordOverdueNotices(db: D1Database, today: string): Promis
     });
 
     await db
-      .prepare(
-        `
-          UPDATE payments
-          SET overdue_notified_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-          WHERE id = ?
-        `
-      )
-      .bind(Number(row.id))
-      .run();
+      .update(payments)
+      .set({
+        overdue_notified_at: sql`CURRENT_TIMESTAMP`,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(payments.id, Number(row.id)));
     count += 1;
   }
 
   return count;
 }
 
-interface DueAmenityRow {
-  id: number;
-  paid_amenity_id: number;
-  application_id: number;
-  property_id: number;
-  boarder_id: number;
-  room_id: number;
-  landlord_id: number;
-  amenity_name: string;
-  quantity: number;
-  unit_price_snapshot: number | string;
-  anchor_day: number | null;
-  next_bill_date: string;
-}
-
-async function generateAmenityRenewals(db: D1Database, today: string): Promise<number> {
+async function generateAmenityRenewals(db: Database, today: string): Promise<number> {
   const horizon = addDays(today, 3);
   const rows = await db
-    .prepare(
-      `
-        SELECT
-          ta.id, ta.paid_amenity_id, ta.application_id, ta.property_id,
-          ta.boarder_id, ta.room_id, p.landlord_id, pa.name AS amenity_name,
-          ta.quantity, ta.unit_price_snapshot, ta.anchor_day, ta.next_bill_date
-        FROM tenancy_amenities ta
-        JOIN applications app ON ta.application_id = app.id
-        JOIN paid_amenities pa ON ta.paid_amenity_id = pa.id
-        JOIN properties p ON ta.property_id = p.id
-        WHERE ta.status = 'active'
-          AND ta.billing_model_snapshot = 'monthly'
-          AND ta.unit_price_snapshot > 0
-          AND ta.next_bill_date IS NOT NULL
-          AND ta.next_bill_date <= ?
-          AND app.status = 'confirmed'
-          AND app.deleted_at IS NULL
-      `
-    )
-    .bind(horizon)
-    .all<DueAmenityRow>();
+    .select({
+      id: tenancyAmenities.id,
+      paid_amenity_id: tenancyAmenities.paid_amenity_id,
+      application_id: tenancyAmenities.application_id,
+      property_id: tenancyAmenities.property_id,
+      boarder_id: tenancyAmenities.boarder_id,
+      room_id: tenancyAmenities.room_id,
+      landlord_id: properties.landlord_id,
+      amenity_name: paidAmenities.name,
+      quantity: tenancyAmenities.quantity,
+      unit_price_snapshot: tenancyAmenities.unit_price_snapshot,
+      anchor_day: tenancyAmenities.anchor_day,
+      next_bill_date: tenancyAmenities.next_bill_date,
+    })
+    .from(tenancyAmenities)
+    .innerJoin(applications, eq(tenancyAmenities.application_id, applications.id))
+    .innerJoin(paidAmenities, eq(tenancyAmenities.paid_amenity_id, paidAmenities.id))
+    .innerJoin(properties, eq(tenancyAmenities.property_id, properties.id))
+    .where(
+      and(
+        eq(tenancyAmenities.status, 'active'),
+        eq(tenancyAmenities.billing_model_snapshot, 'monthly'),
+        gt(tenancyAmenities.unit_price_snapshot, 0),
+        isNotNull(tenancyAmenities.next_bill_date),
+        lte(tenancyAmenities.next_bill_date, horizon),
+        eq(applications.status, 'confirmed'),
+        isNull(applications.deleted_at)
+      )
+    );
 
   let count = 0;
 
-  for (const row of rows.results ?? []) {
+  for (const row of rows) {
     const dueDate = toDateOnly(row.next_bill_date);
     const amount = roundMoney(Number(row.unit_price_snapshot) * Number(row.quantity));
 
@@ -310,47 +302,39 @@ async function generateAmenityRenewals(db: D1Database, today: string): Promise<n
     const description = `${row.amenity_name}${qtySuffix}`;
     const generationKey = `amenity:${row.id}:${dueDate}`;
 
-    const insert = await db
-      .prepare(
-        `
-          INSERT OR IGNORE INTO payments (
-            boarder_id, landlord_id, room_id, property_id, application_id,
-            charge_type, description, amount, due_date, status, generation_key,
-            paid_amenity_id, tenancy_amenity_id, created_at, updated_at
-          )
-          VALUES (?, ?, ?, ?, ?, 'amenity', ?, ?, ?, 'pending', ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        `
-      )
-      .bind(
-        Number(row.boarder_id),
-        Number(row.landlord_id),
-        Number(row.room_id),
-        Number(row.property_id),
-        Number(row.application_id),
+    const inserted = await db
+      .insert(payments)
+      .values({
+        boarder_id: Number(row.boarder_id),
+        landlord_id: Number(row.landlord_id),
+        room_id: Number(row.room_id),
+        property_id: Number(row.property_id),
+        application_id: Number(row.application_id),
+        charge_type: 'amenity',
         description,
         amount,
-        dueDate,
-        generationKey,
-        Number(row.paid_amenity_id),
-        Number(row.id)
-      )
-      .run();
+        due_date: dueDate,
+        status: 'pending',
+        generation_key: generationKey,
+        paid_amenity_id: Number(row.paid_amenity_id),
+        tenancy_amenity_id: Number(row.id),
+      })
+      .onConflictDoNothing()
+      .returning({ id: payments.id });
 
     const anchorDay = Number(row.anchor_day ?? dueDate.split('-')[2]) || 1;
     const nextBill = addMonthsClamped(dueDate, 1, anchorDay);
 
     await db
-      .prepare(
-        `
-          UPDATE tenancy_amenities
-          SET next_bill_date = ?, last_billed_date = ?, updated_at = CURRENT_TIMESTAMP
-          WHERE id = ?
-        `
-      )
-      .bind(nextBill, dueDate, Number(row.id))
-      .run();
+      .update(tenancyAmenities)
+      .set({
+        next_bill_date: nextBill,
+        last_billed_date: dueDate,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(tenancyAmenities.id, Number(row.id)));
 
-    if (Number(insert.meta.changes ?? 0) > 0) {
+    if (inserted.length > 0) {
       await insertNotification(db, {
         userId: Number(row.boarder_id),
         type: 'bill_added',
@@ -370,12 +354,11 @@ async function generateAmenityRenewals(db: D1Database, today: string): Promise<n
 }
 
 export async function runBillingJob(
-  db: D1Database,
+  db: Database,
   now: Date = new Date()
 ): Promise<BillingRunResult> {
   const today = manilaToday(now);
 
-  // Rent cycles are issued one month at a time upon settlement rather than pre-generated ahead.
   const schedulesExtended = 0;
   const amenitiesBilled = await generateAmenityRenewals(db, today);
   const markedOverdue = await markOverdue(db, today);

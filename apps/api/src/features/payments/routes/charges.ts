@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
 import { authorizeUser, type AuthenticatedUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject, type JsonRecord } from '../../../lib/validation';
 import { uploadFilesToUploadThing } from '../../../lib/uploadthing';
@@ -71,7 +71,7 @@ import {
 export function registerChargeRoutes(router: Hono<{ Bindings: Env }>) {
   /** Additional bills (electricity, water, internet, maintenance...) for many tenants at once. */
   router.post('/api/landlord/properties/:propertyId/bills', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -168,7 +168,7 @@ export function registerChargeRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.post('/api/landlord/properties/:propertyId/charges', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -247,7 +247,7 @@ export function registerChargeRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.patch('/api/landlord/charges/:chargeId', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -296,7 +296,7 @@ export function registerChargeRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.post('/api/landlord/charges/:chargeId/cancel', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -319,7 +319,7 @@ export function registerChargeRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.get('/api/landlord/charges/:chargeId', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {

@@ -1,4 +1,20 @@
 import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  isNull,
+  lte,
+  or,
+  type SQL,
+} from 'drizzle-orm';
+
+import { addresses, properties, users, type Database } from '../../../db';
+import {
   groupRows,
   listAmenities,
   listPropertyPhotos,
@@ -41,7 +57,7 @@ export interface DetailPropertyRow extends PublicPropertyRow {
   deposit: number | string | null;
   advance: string | null;
   min_stay: string | null;
-  house_rules: string | null;
+  house_rules: unknown;
   gender_preference: string | null;
   property_rules: string | null;
 }
@@ -64,20 +80,16 @@ export interface PublicListingDetailResult {
   landlordProperties: number;
 }
 
-function publicListingsWhere(filters: PublicListingFilters): {
-  clause: string;
-  params: Array<string | number>;
-} {
+function publicListingsWhere(filters: PublicListingFilters): SQL | undefined {
   // Both axes, not just moderation (`edit-listing-property-info` D17/R13): a
   // publicly approved listing the landlord has since unpublished (or left as a
   // draft) must not be browsable. `active` is tolerated for legacy rows, matching
   // the map query.
-  const conditions = [
-    'p.deleted_at IS NULL',
-    "p.listing_moderation_status = 'published'",
-    "p.status IN ('available', 'active')",
+  const conditions: Array<SQL | undefined> = [
+    isNull(properties.deleted_at),
+    eq(properties.listing_moderation_status, 'published'),
+    inArray(properties.status, ['available', 'active']),
   ];
-  const params: Array<string | number> = [];
 
   if (filters.search) {
     // Match against the location columns too (city/province), and treat commas as
@@ -89,186 +101,173 @@ function publicListingsWhere(filters: PublicListingFilters): {
       .filter(Boolean);
 
     for (const term of terms) {
-      conditions.push(
-        '(p.title LIKE ? OR a.address_line_1 LIKE ? OR p.description LIKE ? OR a.city LIKE ? OR a.province LIKE ?)'
-      );
       const searchParam = `%${term}%`;
-      params.push(searchParam, searchParam, searchParam, searchParam, searchParam);
+      conditions.push(
+        or(
+          ilike(properties.title, searchParam),
+          ilike(addresses.address_line_1, searchParam),
+          ilike(properties.description, searchParam),
+          ilike(addresses.city, searchParam),
+          ilike(addresses.province, searchParam)
+        )
+      );
     }
   }
 
   if (filters.priceMin !== null) {
-    conditions.push('p.price >= ?');
-    params.push(filters.priceMin);
+    conditions.push(gte(properties.price, filters.priceMin));
   }
 
   if (filters.priceMax !== null) {
-    conditions.push('p.price <= ?');
-    params.push(filters.priceMax);
+    conditions.push(lte(properties.price, filters.priceMax));
   }
 
-  return {
-    clause: `WHERE ${conditions.join(' AND ')}`,
-    params,
-  };
+  return and(...conditions);
 }
 
-function sortClause(sortBy: string): string {
+function sortOrder(sortBy: string) {
   switch (sortBy) {
     case 'price-low':
-      return 'ORDER BY p.price ASC';
+      return asc(properties.price);
     case 'price-high':
-      return 'ORDER BY p.price DESC';
+      return desc(properties.price);
     case 'newest':
     default:
-      return 'ORDER BY p.created_at DESC';
+      return desc(properties.created_at);
   }
 }
 
 export async function listPublicListings(
-  db: D1Database,
+  db: Database,
   filters: PublicListingFilters
 ): Promise<PublicListingsResult> {
-  const where = publicListingsWhere(filters);
-  const count = await db
-    .prepare(
-      `
-        SELECT COUNT(*) as total_count
-        FROM properties p
-        LEFT JOIN addresses a ON p.address_id = a.id
-        ${where.clause}
-      `
-    )
-    .bind(...where.params)
-    .first<{ total_count: number }>();
+  const whereClause = publicListingsWhere(filters);
 
-  const propertiesResult = await db
-    .prepare(
-      `
-        SELECT
-          p.id,
-          p.title,
-          p.description,
-          a.address_line_1 as address,
-          a.city,
-          a.province,
-          p.price,
-          a.latitude,
-          a.longitude,
-          p.listing_moderation_status,
-          p.created_at,
-          p.landlord_id,
-          u.first_name as landlord_first_name,
-          u.last_name as landlord_last_name
-        FROM properties p
-        LEFT JOIN users u ON p.landlord_id = u.id
-        LEFT JOIN addresses a ON p.address_id = a.id
-        ${where.clause}
-        ${sortClause(filters.sortBy)}
-        LIMIT ? OFFSET ?
-      `
-    )
-    .bind(...where.params, filters.limit, filters.offset)
-    .all<PublicPropertyRow>();
+  const [countRow] = await db
+    .select({ total_count: count() })
+    .from(properties)
+    .leftJoin(addresses, eq(properties.address_id, addresses.id))
+    .where(whereClause);
 
-  const properties = propertiesResult.results ?? [];
-  const propertyIds = properties.map(property => Number(property.id));
-  const [amenities, propertyPhotos, roomRows] = await Promise.all([
+  const propertyRows = await db
+    .select({
+      id: properties.id,
+      title: properties.title,
+      description: properties.description,
+      address: addresses.address_line_1,
+      city: addresses.city,
+      province: addresses.province,
+      price: properties.price,
+      latitude: addresses.latitude,
+      longitude: addresses.longitude,
+      listing_moderation_status: properties.listing_moderation_status,
+      created_at: properties.created_at,
+      landlord_id: properties.landlord_id,
+      landlord_first_name: users.first_name,
+      landlord_last_name: users.last_name,
+    })
+    .from(properties)
+    .leftJoin(users, eq(properties.landlord_id, users.id))
+    .leftJoin(addresses, eq(properties.address_id, addresses.id))
+    .where(whereClause)
+    .orderBy(sortOrder(filters.sortBy))
+    .limit(filters.limit)
+    .offset(filters.offset);
+
+  const propertyIds = propertyRows.map(property => Number(property.id));
+  const [amenitiesMap, propertyPhotosMap, roomRows] = await Promise.all([
     listAmenities(db, propertyIds),
     listPropertyPhotos(db, propertyIds),
     listRooms(db, propertyIds),
   ]);
-  const rooms = groupRows(roomRows, row => Number(row.property_id));
-  const roomPhotos = await listRoomPhotos(
+  const roomsMap = groupRows(roomRows, row => Number(row.property_id));
+  const roomPhotosMap = await listRoomPhotos(
     db,
     roomRows.map(room => Number(room.id))
   );
 
   return {
-    properties,
-    amenities,
-    propertyPhotos,
-    rooms,
-    roomPhotos,
-    totalCount: Number(count?.total_count ?? 0),
+    properties: propertyRows,
+    amenities: amenitiesMap,
+    propertyPhotos: propertyPhotosMap,
+    rooms: roomsMap,
+    roomPhotos: roomPhotosMap,
+    totalCount: Number(countRow?.total_count ?? 0),
   };
 }
 
 export async function getPublicListingDetail(
-  db: D1Database,
+  db: Database,
   propertyId: number
 ): Promise<PublicListingDetailResult | null> {
-  const property = await db
-    .prepare(
-      `
-        SELECT
-          p.id,
-          p.title,
-          p.description,
-          p.property_type,
-          a.address_line_1 as address,
-          a.city,
-          a.province,
-          a.latitude,
-          a.longitude,
-          p.price,
-          p.listing_moderation_status,
-          p.created_at,
-          p.landlord_id,
-          p.deposit,
-          p.advance,
-          p.min_stay,
-          p.house_rules,
-          p.gender_preference,
-          p.property_rules,
-          u.first_name as landlord_first_name,
-          u.last_name as landlord_last_name
-        FROM properties p
-        LEFT JOIN addresses a ON p.address_id = a.id
-        LEFT JOIN users u ON p.landlord_id = u.id
-        WHERE p.id = ?
-          AND p.deleted_at IS NULL
-          AND p.listing_moderation_status = 'published'
-          AND p.status IN ('available', 'active')
-        LIMIT 1
-      `
+  const [property] = await db
+    .select({
+      id: properties.id,
+      title: properties.title,
+      description: properties.description,
+      property_type: properties.property_type,
+      address: addresses.address_line_1,
+      city: addresses.city,
+      province: addresses.province,
+      latitude: addresses.latitude,
+      longitude: addresses.longitude,
+      price: properties.price,
+      listing_moderation_status: properties.listing_moderation_status,
+      created_at: properties.created_at,
+      landlord_id: properties.landlord_id,
+      deposit: properties.deposit,
+      advance: properties.advance,
+      min_stay: properties.min_stay,
+      house_rules: properties.house_rules,
+      gender_preference: properties.gender_preference,
+      property_rules: properties.property_rules,
+      landlord_first_name: users.first_name,
+      landlord_last_name: users.last_name,
+    })
+    .from(properties)
+    .leftJoin(addresses, eq(properties.address_id, addresses.id))
+    .leftJoin(users, eq(properties.landlord_id, users.id))
+    .where(
+      and(
+        eq(properties.id, propertyId),
+        isNull(properties.deleted_at),
+        eq(properties.listing_moderation_status, 'published'),
+        inArray(properties.status, ['available', 'active'])
+      )
     )
-    .bind(propertyId)
-    .first<DetailPropertyRow>();
+    .limit(1);
 
   if (!property) {
     return null;
   }
 
-  const [amenities, propertyPhotos, rooms, landlordProperties] = await Promise.all([
+  const [amenitiesMap, propertyPhotosMap, roomRows, landlordPropertiesRows] = await Promise.all([
     listAmenities(db, [propertyId]),
     listPropertyPhotos(db, [propertyId]),
     listRooms(db, [propertyId]),
     db
-      .prepare(
-        `
-          SELECT COUNT(*) as property_count
-          FROM properties
-          WHERE landlord_id = ?
-            AND deleted_at IS NULL
-            AND listing_moderation_status = 'published'
-        `
-      )
-      .bind(property.landlord_id)
-      .first<{ property_count: number }>(),
+      .select({ property_count: count() })
+      .from(properties)
+      .where(
+        and(
+          eq(properties.landlord_id, property.landlord_id),
+          isNull(properties.deleted_at),
+          eq(properties.listing_moderation_status, 'published')
+        )
+      ),
   ]);
-  const roomPhotos = await listRoomPhotos(
+  const roomPhotosMap = await listRoomPhotos(
     db,
-    rooms.map(room => Number(room.id))
+    roomRows.map(room => Number(room.id))
   );
 
   return {
     property,
-    amenities: amenities.get(propertyId) ?? [],
-    propertyPhotos: propertyPhotos.get(propertyId) ?? [],
-    rooms,
-    roomPhotos,
-    landlordProperties: Number(landlordProperties?.property_count ?? 0),
+    amenities: amenitiesMap.get(propertyId) ?? [],
+    propertyPhotos: propertyPhotosMap.get(propertyId) ?? [],
+    rooms: roomRows,
+    roomPhotos: roomPhotosMap,
+    landlordProperties: Number(landlordPropertiesRows[0]?.property_count ?? 0),
   };
 }
 

@@ -1,6 +1,7 @@
+import type { Database } from '../../../db';
 import { determineBoarderStatus, type UserAccountRow } from '../../users/repositories';
 
-export async function formatUserResponse(db: D1Database, user: UserAccountRow) {
+export async function formatUserResponse(db: Database, user: UserAccountRow) {
   const response: Record<string, unknown> = {
     id: Number(user.id),
     user_id: Number(user.id),

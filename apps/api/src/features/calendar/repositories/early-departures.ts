@@ -1,90 +1,65 @@
-import { LINKS } from './types';
+import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+
+import { applications, properties, rooms, users, type Database } from '../../../db';
 import { toDateOnly } from '../../payments/repositories/helpers';
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 import { manilaDateOf, partyName, roomLabel, toIsoTimestamp } from './helpers';
+import { LINKS } from './types';
 import type { CalendarQuery } from './types';
 import type { CalendarEvent } from '@haven-space/contracts/calendar';
 
-interface EarlyDepartureRow {
-  id: number;
-  boarder_id: number;
-  deleted_at: string;
-  leave_request_date: string | null;
-  leave_request_reason: string | null;
-  intended_leave_date: string;
-  room_id: number;
-  room_title: string | null;
-  property_id: number;
-  property_title: string | null;
-  first_name: string | null;
-  last_name: string | null;
-}
-
-/**
- * Approved tenancies that ended before their agreed leave date (spec
- * `leave-now` §4.6). Ended applications are excluded from `listApplicationEvents`
- * (`deleted_at IS NULL`), so they need their own source. The event lands on the
- * real move-out day and is reused by the activity feed through
- * `listCalendarEventSources`.
- */
 export async function listEarlyDepartureEvents(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   query: CalendarQuery
 ): Promise<CalendarEvent[]> {
-  const clauses = [
-    "app.status = 'ended'",
-    "app.leave_request_status = 'approved'",
-    'app.deleted_at IS NOT NULL',
-    'app.intended_leave_date IS NOT NULL',
-    "date(app.deleted_at, '+8 hours') >= ?",
-    "date(app.deleted_at, '+8 hours') < ?",
-    "date(app.deleted_at, '+8 hours') < app.intended_leave_date",
-    'pr.deleted_at IS NULL',
-    'r.deleted_at IS NULL',
-    'u.deleted_at IS NULL',
-    accessiblePropertyClause('pr'),
+  const manilaDeletedDate = sql`to_char(${applications.deleted_at} AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD')`;
+  const conditions = [
+    eq(applications.status, 'ended'),
+    eq(applications.leave_request_status, 'approved'),
+    isNotNull(applications.deleted_at),
+    isNotNull(applications.intended_leave_date),
+    sql`${manilaDeletedDate} >= ${query.from}`,
+    sql`${manilaDeletedDate} < ${query.to}`,
+    sql`${manilaDeletedDate} < ${applications.intended_leave_date}`,
+    isNull(properties.deleted_at),
+    isNull(rooms.deleted_at),
+    isNull(users.deleted_at),
+    accessiblePropertyCondition(landlordId),
   ];
-  const binds: unknown[] = [query.from, query.to, landlordId, landlordId];
 
   if (query.propertyId) {
-    clauses.push('pr.id = ?');
-    binds.push(query.propertyId);
+    conditions.push(eq(properties.id, query.propertyId));
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT
-          app.id,
-          app.boarder_id,
-          app.deleted_at,
-          app.leave_request_date,
-          app.leave_request_reason,
-          app.intended_leave_date,
-          r.id AS room_id,
-          COALESCE(r.room_number, r.title) AS room_title,
-          pr.id AS property_id,
-          pr.title AS property_title,
-          u.first_name,
-          u.last_name
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties pr ON r.property_id = pr.id
-        JOIN users u ON app.boarder_id = u.id
-        WHERE ${clauses.join(' AND ')}
-        ORDER BY app.deleted_at ASC
-      `
-    )
-    .bind(...binds)
-    .all<EarlyDepartureRow>();
+  const rows = await db
+    .select({
+      id: applications.id,
+      boarder_id: applications.boarder_id,
+      deleted_at: applications.deleted_at,
+      leave_request_date: applications.leave_request_date,
+      leave_request_reason: applications.leave_request_reason,
+      intended_leave_date: applications.intended_leave_date,
+      room_id: rooms.id,
+      room_title: sql<string | null>`COALESCE(${rooms.room_number}, ${rooms.title})`,
+      property_id: properties.id,
+      property_title: properties.title,
+      first_name: users.first_name,
+      last_name: users.last_name,
+    })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .innerJoin(properties, eq(rooms.property_id, properties.id))
+    .innerJoin(users, eq(applications.boarder_id, users.id))
+    .where(and(...conditions))
+    .orderBy(asc(applications.deleted_at));
 
   const events: CalendarEvent[] = [];
 
-  for (const row of result.results ?? []) {
+  for (const row of rows) {
     const moveOutDate = manilaDateOf(row.deleted_at);
 
-    if (!moveOutDate) {
+    if (!moveOutDate || !row.intended_leave_date) {
       continue;
     }
 

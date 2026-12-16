@@ -29,7 +29,7 @@ export interface LandlordRoomPhotoRow {
   id: number;
   room_id: number;
   photo_url: string;
-  is_cover: number;
+  is_cover: boolean | number;
   display_order: number;
 }
 

@@ -1,4 +1,7 @@
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
+import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+
+import { applications, payments, properties, rooms, type Database } from '../../../db';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 import {
   addMonthsClamped,
   manilaToday,
@@ -8,17 +11,6 @@ import {
   shortDisplayDate,
   toDateOnly,
 } from './helpers';
-
-/**
- * The tenancy's next due date, and the one rent row that follows it
- * (spec `payments-tracker-redesign` §3.2/§3.3, updated for pay-as-you-go billing).
- *
- * When a rent charge settles:
- * - On or before due date: next due = `paidDate + 1 month` (period `paidDate`..`nextDue`).
- * - Late (after due date): next due stays anchored = `scheduledDue + 1 month` with a reason note.
- * If an open future rent row already exists (from older pre-generated data), it is
- * shifted; otherwise the next month's rent charge is created immediately.
- */
 
 export interface ReanchorResult {
   next_due_date: string;
@@ -53,16 +45,16 @@ export function computeNextRentDue(input: {
       isLate: true,
       periodStart: scheduled,
       periodEnd: nextDue,
-      reasonNote: `Due date kept on ${shortDisplayDate(nextDue)} due to late payment on ${shortDisplayDate(
-        paid
-      )} (was due ${shortDisplayDate(scheduled)}).`,
+      reasonNote: `Due date kept on ${shortDisplayDate(
+        nextDue
+      )} due to late payment on ${shortDisplayDate(paid)} (was due ${shortDisplayDate(
+        scheduled
+      )}).`,
     };
   }
 
   const paidNext = addMonthsClamped(paid, 1);
 
-  // Paying a cycle a month+ early makes paid+1mo land on or before the settled
-  // due date, so advance to scheduled+1mo instead of colliding on the same cycle.
   if (scheduled && paidNext <= scheduled) {
     const nextDue = addMonthsClamped(scheduled, 1);
 
@@ -84,67 +76,49 @@ export function computeNextRentDue(input: {
   };
 }
 
-interface PendingRentRow {
-  id: number;
-  due_date: string;
-  generation_key: string | null;
-}
-
-interface ActiveTenancyBillingRow {
-  id: number;
-  boarder_id: number;
-  landlord_id: number;
-  room_id: number;
-  property_id: number;
-  room_price: number | string;
-  leave_request_status: string | null;
-  intended_leave_date: string | null;
-}
-
 async function writeAnchor(
-  db: D1Database,
+  db: Database,
   applicationId: number,
   nextDueDate: string
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE applications
-        SET next_due_date = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ? AND status = 'confirmed' AND deleted_at IS NULL
-      `
+  const rows = await db
+    .update(applications)
+    .set({
+      next_due_date: toDateOnly(nextDueDate),
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(applications.id, applicationId),
+        eq(applications.status, 'confirmed'),
+        isNull(applications.deleted_at)
+      )
     )
-    .bind(toDateOnly(nextDueDate), applicationId)
-    .run();
+    .returning({ id: applications.id });
 
-  return Number(result.meta.changes ?? 0);
+  return rows.length;
 }
 
-/**
- * Writes the tenancy's anchor, scoped by property access. Returns 0 when the
- * caller cannot manage that tenancy (the route answers 404 for that).
- */
 export async function setTenancyNextDueDate(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   applicationId: number,
   nextDueDate: string
 ): Promise<number> {
-  const allowed = await db
-    .prepare(
-      `
-        SELECT app.id
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties p ON r.property_id = p.id
-        WHERE app.id = ?
-          AND app.deleted_at IS NULL
-          AND p.deleted_at IS NULL
-          AND ${accessiblePropertyClause('p')}
-      `
+  const [allowed] = await db
+    .select({ id: applications.id })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .innerJoin(properties, eq(rooms.property_id, properties.id))
+    .where(
+      and(
+        eq(applications.id, applicationId),
+        isNull(applications.deleted_at),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(applicationId, landlordId, landlordId)
-    .first<{ id: number }>();
+    .limit(1);
 
   if (!allowed) {
     return 0;
@@ -153,47 +127,43 @@ export async function setTenancyNextDueDate(
   return await writeAnchor(db, applicationId, nextDueDate);
 }
 
-/**
- * Moves the earliest not-yet-due rent row onto `newDue` (§3.3).
- *
- * Idempotent: it skips when the row already sits on that date and when another
- * row already carries the target `generation_key`, so a retry cannot leave two
- * open rent cycles behind.
- */
 export async function shiftPendingRentCharge(
-  db: D1Database,
+  db: Database,
   applicationId: number,
   newDue: string,
   today: string = manilaToday(),
   options: { periodStart?: string; periodEnd?: string; notes?: string | null } = {}
 ): Promise<boolean> {
   const target = toDateOnly(newDue);
-  const row = await db
-    .prepare(
-      `
-        SELECT id, due_date, generation_key
-        FROM payments
-        WHERE application_id = ?
-          AND charge_type = 'rent'
-          AND status = 'pending'
-          AND generation_key IS NOT NULL
-          AND due_date > ?
-        ORDER BY due_date ASC, id ASC
-        LIMIT 1
-      `
+  const [row] = await db
+    .select({
+      id: payments.id,
+      due_date: payments.due_date,
+      generation_key: payments.generation_key,
+    })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.application_id, applicationId),
+        eq(payments.charge_type, 'rent'),
+        eq(payments.status, 'pending'),
+        isNotNull(payments.generation_key),
+        gt(payments.due_date, today)
+      )
     )
-    .bind(applicationId, today)
-    .first<PendingRentRow>();
+    .orderBy(asc(payments.due_date), asc(payments.id))
+    .limit(1);
 
   if (!row || toDateOnly(row.due_date) === target) {
     return false;
   }
 
   const newKey = `rent:${applicationId}:${target}`;
-  const clash = await db
-    .prepare('SELECT 1 AS present FROM payments WHERE generation_key = ? AND id <> ? LIMIT 1')
-    .bind(newKey, Number(row.id))
-    .first<{ present: number }>();
+  const [clash] = await db
+    .select({ id: payments.id })
+    .from(payments)
+    .where(and(eq(payments.generation_key, newKey), ne(payments.id, Number(row.id))))
+    .limit(1);
 
   if (clash) {
     return false;
@@ -203,39 +173,26 @@ export async function shiftPendingRentCharge(
   const periodEnd = options.periodEnd ?? previousDay(addMonthsClamped(target, 1));
 
   await db
-    .prepare(
-      `
-        UPDATE payments
-        SET due_date = ?,
-            period_start = ?,
-            period_end = ?,
-            description = ?,
-            notes = COALESCE(?, notes),
-            generation_key = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(
-      target,
-      periodStart,
-      periodEnd,
-      `Monthly rent — ${monthLabel(target)}`,
-      options.notes ?? null,
-      newKey,
-      Number(row.id)
-    )
-    .run();
+    .update(payments)
+    .set({
+      due_date: target,
+      period_start: periodStart,
+      period_end: periodEnd,
+      description: `Monthly rent — ${monthLabel(target)}`,
+      notes:
+        options.notes !== undefined && options.notes !== null
+          ? options.notes
+          : sql`${payments.notes}`,
+      generation_key: newKey,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(payments.id, Number(row.id)));
 
   return true;
 }
 
-/**
- * Creates the next month's rent charge after a rent settlement when no open
- * rent row already exists for that target cycle.
- */
 async function createNextRentCharge(
-  db: D1Database,
+  db: Database,
   input: {
     applicationId: number;
     dueDate: string;
@@ -244,27 +201,27 @@ async function createNextRentCharge(
     notes: string | null;
   }
 ): Promise<boolean> {
-  const tenancy = await db
-    .prepare(
-      `
-        SELECT
-          app.id,
-          app.boarder_id,
-          app.landlord_id,
-          app.room_id,
-          r.property_id,
-          r.price AS room_price,
-          app.leave_request_status,
-          app.intended_leave_date
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        WHERE app.id = ?
-          AND app.status = 'confirmed'
-          AND app.deleted_at IS NULL
-      `
+  const [tenancy] = await db
+    .select({
+      id: applications.id,
+      boarder_id: applications.boarder_id,
+      landlord_id: applications.landlord_id,
+      room_id: applications.room_id,
+      property_id: rooms.property_id,
+      room_price: rooms.price,
+      leave_request_status: applications.leave_request_status,
+      intended_leave_date: applications.intended_leave_date,
+    })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .where(
+      and(
+        eq(applications.id, input.applicationId),
+        eq(applications.status, 'confirmed'),
+        isNull(applications.deleted_at)
+      )
     )
-    .bind(input.applicationId)
-    .first<ActiveTenancyBillingRow>();
+    .limit(1);
 
   if (!tenancy) {
     return false;
@@ -272,7 +229,7 @@ async function createNextRentCharge(
 
   const leaveDate =
     tenancy.leave_request_status === 'approved' && tenancy.intended_leave_date
-      ? toDateOnly(tenancy.leave_request_status === 'approved' ? tenancy.intended_leave_date : '')
+      ? toDateOnly(tenancy.intended_leave_date)
       : null;
 
   if (leaveDate && input.dueDate > leaveDate) {
@@ -285,68 +242,53 @@ async function createNextRentCharge(
     return false;
   }
 
-  const existingOpen = await db
-    .prepare(
-      `
-        SELECT 1 AS present
-        FROM payments
-        WHERE application_id = ?
-          AND charge_type = 'rent'
-          AND status IN ('pending', 'awaiting_verification', 'overdue')
-          AND due_date >= ?
-        LIMIT 1
-      `
+  const [existingOpen] = await db
+    .select({ id: payments.id })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.application_id, input.applicationId),
+        eq(payments.charge_type, 'rent'),
+        inArray(payments.status, ['pending', 'awaiting_verification', 'overdue']),
+        gte(payments.due_date, input.dueDate)
+      )
     )
-    .bind(input.applicationId, input.dueDate)
-    .first<{ present: number }>();
+    .limit(1);
 
   if (existingOpen) {
     return false;
   }
 
-  const result = await db
-    .prepare(
-      `
-        INSERT OR IGNORE INTO payments (
-          boarder_id, landlord_id, room_id, property_id, application_id,
-          charge_type, description, notes, amount, due_date, period_start, period_end,
-          status, generation_key, created_at, updated_at
-        )
-        VALUES (?, ?, ?, ?, ?, 'rent', ?, ?, ?, ?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-      `
-    )
-    .bind(
-      Number(tenancy.boarder_id),
-      Number(tenancy.landlord_id),
-      Number(tenancy.room_id),
-      Number(tenancy.property_id),
-      input.applicationId,
-      `Monthly rent — ${monthLabel(input.dueDate)}`,
-      input.notes,
-      rent,
-      input.dueDate,
-      input.periodStart,
-      input.periodEnd,
-      `rent:${input.applicationId}:${input.dueDate}`
-    )
-    .run();
+  const inserted = await db
+    .insert(payments)
+    .values({
+      boarder_id: Number(tenancy.boarder_id),
+      landlord_id: Number(tenancy.landlord_id),
+      room_id: Number(tenancy.room_id),
+      property_id: Number(tenancy.property_id),
+      application_id: input.applicationId,
+      charge_type: 'rent',
+      description: `Monthly rent — ${monthLabel(input.dueDate)}`,
+      notes: input.notes,
+      amount: rent,
+      due_date: input.dueDate,
+      period_start: input.periodStart,
+      period_end: input.periodEnd,
+      status: 'pending',
+      generation_key: `rent:${input.applicationId}:${input.dueDate}`,
+    })
+    .onConflictDoNothing()
+    .returning({ id: payments.id });
 
-  return Number(result.meta.changes ?? 0) > 0;
+  return inserted.length > 0;
 }
 
-/**
- * The one write path for “the rent cycle moved”: used by landlord recording,
- * proof verification, and manual edits. Access must already be verified.
- */
 export async function reanchorNextDue(
-  db: D1Database,
+  db: Database,
   input: {
     applicationId: number;
-    /** `YYYY-MM-DD` the payment occurred — determines early/on-time vs late. */
     anchorDate?: string;
-    /** Scheduled `YYYY-MM-DD` due date of the settled rent charge. */
     scheduledDueDate?: string | null;
-    /** Explicit next due date override. */
     nextDueDate?: string | null;
     today?: string;
   }
@@ -369,10 +311,11 @@ export async function reanchorNextDue(
   const periodEnd = nextDue;
   const notes = useComputedDetails ? computed.reasonNote : null;
 
-  const existing = await db
-    .prepare('SELECT next_due_date FROM applications WHERE id = ?')
-    .bind(input.applicationId)
-    .first<{ next_due_date: string | null }>();
+  const [existing] = await db
+    .select({ next_due_date: applications.next_due_date })
+    .from(applications)
+    .where(eq(applications.id, input.applicationId))
+    .limit(1);
   const previous = existing?.next_due_date ? toDateOnly(existing.next_due_date) : null;
 
   await writeAnchor(db, input.applicationId, nextDue);

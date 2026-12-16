@@ -1,3 +1,4 @@
+import type { Database } from '../../../db';
 import { calendarReferenceDate } from './helpers';
 import { manilaToday } from '../../payments/repositories/helpers';
 import { paymentSummariesForApplications } from '../../payments/repositories/ledger';
@@ -28,7 +29,7 @@ export * from './helpers';
  * removed scheduled `charge_due` rows and future dates.
  */
 export async function listCalendarEventSources(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   query: CalendarQuery,
   today: string = manilaToday(),
@@ -64,7 +65,7 @@ export async function listCalendarEventSources(
  * One query for the whole window: the events are already assembled, so the
  * balances are attached afterwards rather than joined into each source.
  */
-async function attachOutstandingBalances(db: D1Database, events: CalendarEvent[]): Promise<void> {
+async function attachOutstandingBalances(db: Database, events: CalendarEvent[]): Promise<void> {
   const leaveEvents = events.filter(
     event => event.type === 'leave_requested' || event.type === 'tenancy_move_out'
   );
@@ -92,7 +93,7 @@ async function attachOutstandingBalances(db: D1Database, events: CalendarEvent[]
 }
 
 export async function listCalendarEvents(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   query: CalendarQuery,
   today: string = manilaToday()

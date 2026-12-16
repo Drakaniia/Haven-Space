@@ -1,3 +1,8 @@
+import { and, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
+
+import type { AdminLandlordDocumentRow, AdminLandlordRow } from '@haven-space/contracts/admin';
+
+import { addresses, landlordProfiles, properties, users, type Database } from '../../../db';
 import {
   getVerificationProfile,
   isVerificationComplete,
@@ -6,7 +11,6 @@ import {
   type VerificationDocumentRecord,
   type VerificationStatus,
 } from '../../landlord/repositories/landlord-verification';
-import type { AdminLandlordDocumentRow, AdminLandlordRow } from '@haven-space/contracts/admin';
 
 export interface LandlordLocationRow {
   address_line_1: string;
@@ -53,92 +57,79 @@ function offsetValue(value: string | undefined): number {
 }
 
 export async function listAdminLandlords(
-  db: D1Database,
+  db: Database,
   status: string,
   limitParam: string | undefined,
   offsetParam: string | undefined
 ): Promise<AdminLandlordRow[]> {
   const limit = clampLimit(limitParam);
   const offset = offsetValue(offsetParam);
-  const conditions = ["u.role = 'landlord'", 'u.deleted_at IS NULL'];
+  const conditions: SQL[] = [eq(users.role, 'landlord'), isNull(users.deleted_at)];
 
   if (status === 'pending') {
-    conditions.push('u.is_verified = 0');
+    conditions.push(eq(users.is_verified, false));
   } else if (status === 'verified') {
-    conditions.push('u.is_verified = 1');
+    conditions.push(eq(users.is_verified, true));
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT
-          u.id,
-          u.first_name,
-          u.last_name,
-          u.email,
-          u.is_verified,
-          u.created_at,
-          lp.boarding_house_name
-        FROM users u
-        LEFT JOIN landlord_profiles lp ON u.id = lp.user_id
-        WHERE ${conditions.join(' AND ')}
-        ORDER BY u.created_at DESC
-        LIMIT ? OFFSET ?
-      `
-    )
-    .bind(limit, offset)
-    .all<AdminLandlordRow>();
+  const rows = await db
+    .select({
+      id: users.id,
+      first_name: users.first_name,
+      last_name: users.last_name,
+      email: users.email,
+      is_verified: users.is_verified,
+      created_at: users.created_at,
+      boarding_house_name: landlordProfiles.boarding_house_name,
+    })
+    .from(users)
+    .leftJoin(landlordProfiles, eq(users.id, landlordProfiles.user_id))
+    .where(and(...conditions))
+    .orderBy(desc(users.created_at))
+    .limit(limit)
+    .offset(offset);
 
-  return result.results ?? [];
+  return rows.map(row => ({
+    ...row,
+    is_verified: row.is_verified ? 1 : 0,
+    boarding_house_name: row.boarding_house_name ?? null,
+  }));
 }
 
 export async function getAdminLandlordDetail(
-  db: D1Database,
+  db: Database,
   landlordId: number
 ): Promise<AdminLandlordDetailRow | null> {
-  const landlord = await db
-    .prepare(
-      `
-        SELECT
-          u.id,
-          u.first_name,
-          u.last_name,
-          u.email,
-          u.is_verified,
-          u.created_at,
-          lp.boarding_house_name
-        FROM users u
-        LEFT JOIN landlord_profiles lp ON u.id = lp.user_id
-        WHERE u.id = ?
-          AND u.role = 'landlord'
-          AND u.deleted_at IS NULL
-        LIMIT 1
-      `
-    )
-    .bind(landlordId)
-    .first<AdminLandlordRow>();
+  const [landlord] = await db
+    .select({
+      id: users.id,
+      first_name: users.first_name,
+      last_name: users.last_name,
+      email: users.email,
+      is_verified: users.is_verified,
+      created_at: users.created_at,
+      boarding_house_name: landlordProfiles.boarding_house_name,
+    })
+    .from(users)
+    .leftJoin(landlordProfiles, eq(users.id, landlordProfiles.user_id))
+    .where(and(eq(users.id, landlordId), eq(users.role, 'landlord'), isNull(users.deleted_at)))
+    .limit(1);
 
   if (!landlord) {
     return null;
   }
 
   const locations = await db
-    .prepare(
-      `
-        SELECT
-          a.address_line_1,
-          a.city,
-          a.province,
-          a.latitude,
-          a.longitude
-        FROM addresses a
-        INNER JOIN properties p ON p.address_id = a.id
-        WHERE p.landlord_id = ?
-          AND p.deleted_at IS NULL
-      `
-    )
-    .bind(landlordId)
-    .all<LandlordLocationRow>();
+    .select({
+      address_line_1: addresses.address_line_1,
+      city: addresses.city,
+      province: addresses.province,
+      latitude: addresses.latitude,
+      longitude: addresses.longitude,
+    })
+    .from(addresses)
+    .innerJoin(properties, eq(properties.address_id, addresses.id))
+    .where(and(eq(properties.landlord_id, landlordId), isNull(properties.deleted_at)));
 
   // One extra round trip for the verification bundle: the admin review modal is a
   // single fetch, and the approve gate is computed server-side so the client cannot
@@ -148,7 +139,9 @@ export async function getAdminLandlordDetail(
 
   return {
     ...landlord,
-    property_locations: locations.results ?? [],
+    is_verified: landlord.is_verified ? 1 : 0,
+    boarding_house_name: landlord.boarding_house_name ?? null,
+    property_locations: locations,
     verification_status: profile.verification_status,
     verification_note: profile.note,
     documents_complete: isVerificationComplete(documents),
@@ -158,34 +151,27 @@ export async function getAdminLandlordDetail(
 }
 
 export async function updateLandlordVerification(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   action: 'approve' | 'reject'
 ): Promise<number> {
-  const result = await db
-    .prepare(
+  const updated = await db
+    .update(users)
+    .set(
       action === 'approve'
-        ? `
-            UPDATE users
-            SET is_verified = 1,
-                email_verified = 1,
-                account_status = 'active',
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?
-              AND role = 'landlord'
-              AND deleted_at IS NULL
-          `
-        : `
-            UPDATE users
-            SET is_verified = 0,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?
-              AND role = 'landlord'
-              AND deleted_at IS NULL
-          `
+        ? {
+            is_verified: true,
+            email_verified: true,
+            account_status: 'active',
+            updated_at: sql`CURRENT_TIMESTAMP`,
+          }
+        : {
+            is_verified: false,
+            updated_at: sql`CURRENT_TIMESTAMP`,
+          }
     )
-    .bind(landlordId)
-    .run();
+    .where(and(eq(users.id, landlordId), eq(users.role, 'landlord'), isNull(users.deleted_at)))
+    .returning({ id: users.id });
 
-  return Number(result.meta.changes ?? 0);
+  return updated.length;
 }

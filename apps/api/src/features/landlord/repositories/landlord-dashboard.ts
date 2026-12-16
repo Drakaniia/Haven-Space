@@ -1,5 +1,8 @@
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+
+import { applications, properties, rooms, type Database } from '../../../db';
 import { buildPaymentAlerts, listChargesForLandlord } from '../../payments/repositories';
-import { accessiblePropertyClause } from '../../property-access/repositories';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 
 export interface LandlordDashboardStats {
   occupancy: {
@@ -51,42 +54,41 @@ function occupancyRate(totalRooms: number, occupiedRooms: number): number {
 }
 
 export async function getLandlordDashboardStats(
-  db: D1Database,
+  db: Database,
   landlordId: number
 ): Promise<LandlordDashboardStats> {
-  const roomStats = await db
-    .prepare(
-      `
-        SELECT
-          COUNT(r.id) as total_rooms,
-          COALESCE(SUM(CASE WHEN r.status = 'occupied' OR COALESCE(r.occupied, 0) > 0 THEN 1 ELSE 0 END), 0) as occupied_rooms,
-          COALESCE(SUM(CASE WHEN r.status = 'occupied' OR COALESCE(r.occupied, 0) > 0 THEN r.price ELSE 0 END), 0) as monthly_revenue
-        FROM rooms r
-        INNER JOIN properties p ON r.property_id = p.id
-        WHERE p.deleted_at IS NULL
-          AND r.deleted_at IS NULL
-          AND ${accessiblePropertyClause('p')}
-      `
-    )
-    .bind(landlordId, landlordId)
-    .first<RoomStatsRow>();
+  const [roomStats] = await db
+    .select({
+      total_rooms: sql<number>`COUNT(${rooms.id})::int`,
+      occupied_rooms: sql<number>`COALESCE(SUM(CASE WHEN ${rooms.status} = 'occupied' OR COALESCE(${rooms.occupied}, 0) > 0 THEN 1 ELSE 0 END), 0)::int`,
+      monthly_revenue: sql<number>`COALESCE(SUM(CASE WHEN ${rooms.status} = 'occupied' OR COALESCE(${rooms.occupied}, 0) > 0 THEN ${rooms.price} ELSE 0 END), 0)`,
+    })
+    .from(rooms)
+    .innerJoin(properties, eq(rooms.property_id, properties.id))
+    .where(
+      and(
+        isNull(properties.deleted_at),
+        isNull(rooms.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
+    );
 
-  const renewals = await db
-    .prepare(
-      `
-        SELECT COUNT(*) as upcoming_renewals
-        FROM applications app
-        INNER JOIN rooms r ON app.room_id = r.id
-        INNER JOIN properties p ON r.property_id = p.id
-        WHERE app.status IN ('accepted', 'approved', 'confirmed')
-          AND app.deleted_at IS NULL
-          AND p.deleted_at IS NULL
-          AND r.deleted_at IS NULL
-          AND ${accessiblePropertyClause('p')}
-      `
-    )
-    .bind(landlordId, landlordId)
-    .first<RenewalsRow>();
+  const [renewals] = await db
+    .select({
+      upcoming_renewals: sql<number>`COUNT(*)::int`,
+    })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .innerJoin(properties, eq(rooms.property_id, properties.id))
+    .where(
+      and(
+        inArray(applications.status, ['accepted', 'approved', 'confirmed']),
+        isNull(applications.deleted_at),
+        isNull(properties.deleted_at),
+        isNull(rooms.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
+    );
 
   const totalRooms = numeric(roomStats?.total_rooms);
   const occupiedRooms = numeric(roomStats?.occupied_rooms);

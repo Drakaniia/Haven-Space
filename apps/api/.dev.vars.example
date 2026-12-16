@@ -7,3 +7,10 @@ GEMINI_API_KEY=replace_with_gemini_api_key
 
 # Emails that become admin on Google sign-in (comma-separated). Overrides wrangler.jsonc locally.
 BOOTSTRAP_ADMIN_EMAILS=you@example.com
+
+# Local Postgres connection string for `wrangler dev` Hyperdrive binding
+# (e.g. local Docker Postgres or a dev branch on Neon/Supabase).
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://postgres:postgres@localhost:5432/haven_space
+
+# Direct Postgres connection string for Drizzle migrations and scripts (`pnpm --filter @haven-space/api db:migrate`).
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/haven_space

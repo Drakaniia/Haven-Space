@@ -1,3 +1,4 @@
+import type { Database } from '../../../db';
 import type { Env } from '../../../env';
 import {
   createGoogleUserAccount,
@@ -23,7 +24,7 @@ import {
  */
 export async function withBootstrapAdmin(
   env: Env,
-  db: D1Database,
+  db: Database,
   user: UserAccountRow,
   googleEmail: string
 ): Promise<UserAccountRow> {
@@ -42,7 +43,7 @@ export async function withBootstrapAdmin(
 
 /** First Google sign-in of a bootstrap admin: create the admin account directly. */
 export async function createBootstrapAdmin(
-  db: D1Database,
+  db: Database,
   profile: GoogleProfileResponse,
   email: string
 ): Promise<UserAccountRow> {
@@ -88,7 +89,7 @@ export type GoogleUserResolution =
  * linked.
  */
 export async function resolveGoogleUser(
-  db: D1Database,
+  db: Database,
   profile: GoogleProfileResponse
 ): Promise<GoogleUserResolution> {
   const googleId = profile.sub?.trim();

@@ -73,14 +73,13 @@ export interface ExistingApplicationRow {
   deleted_at: string | null;
 }
 
-import { accessiblePropertyClause } from '../../property-access/repositories';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 
-function propertyAddressExpression(): string {
-  return `a.address_line_1 || ', ' || a.city || ', ' || a.province`;
-}
+import { applications, type Database } from '../../../db';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 
 /** The other roommate on a joint application, by name (issue #101). */
-const roommateNameColumn = `
+const roommateNameSql = sql.raw(`
   (
     SELECT ru.first_name || ' ' || ru.last_name
     FROM applications sib
@@ -91,177 +90,155 @@ const roommateNameColumn = `
       AND sib.deleted_at IS NULL
     LIMIT 1
   ) AS roommate_name
-`;
+`);
 
 export async function listBoarderApplications(
-  db: D1Database,
+  db: Database,
   boarderId: number
 ): Promise<ApplicationListRow[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT
-          app.*,
-          r.title as room_title,
-          r.price as room_price,
-          p.title as property_title,
-          ${propertyAddressExpression()} as property_address,
-          p.id as property_id,
-          u.first_name,
-          u.last_name,
-          u.email as landlord_email,
-          ${roommateNameColumn}
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties p ON r.property_id = p.id
-        JOIN addresses a ON p.address_id = a.id
-        JOIN users u ON p.landlord_id = u.id
-        WHERE app.boarder_id = ?
-          AND app.deleted_at IS NULL
-        ORDER BY app.created_at DESC
-      `
-    )
-    .bind(boarderId)
-    .all<ApplicationListRow>();
+  const result = await db.execute(sql`
+    SELECT
+      app.*,
+      r.title as room_title,
+      r.price as room_price,
+      p.title as property_title,
+      a.address_line_1 || ', ' || a.city || ', ' || a.province as property_address,
+      p.id as property_id,
+      u.first_name,
+      u.last_name,
+      u.email as landlord_email,
+      ${roommateNameSql}
+    FROM applications app
+    JOIN rooms r ON app.room_id = r.id
+    JOIN properties p ON r.property_id = p.id
+    JOIN addresses a ON p.address_id = a.id
+    JOIN users u ON p.landlord_id = u.id
+    WHERE app.boarder_id = ${boarderId}
+      AND app.deleted_at IS NULL
+    ORDER BY app.created_at DESC
+  `);
 
-  return result.results ?? [];
+  return (result.rows as unknown as ApplicationListRow[]) ?? [];
 }
 
 export async function listLandlordApplications(
-  db: D1Database,
+  db: Database,
   landlordId: number
 ): Promise<ApplicationListRow[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT
-          app.*,
-          r.title as room_title,
-          r.price as room_price,
-          p.title as property_title,
-          ${propertyAddressExpression()} as property_address,
-          p.id as property_id,
-          u.first_name,
-          u.last_name,
-          u.email,
-          ${roommateNameColumn}
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties p ON r.property_id = p.id
-        JOIN addresses a ON p.address_id = a.id
-        JOIN users u ON app.boarder_id = u.id
-        WHERE app.deleted_at IS NULL
-          AND ${accessiblePropertyClause('p')}
-        ORDER BY app.created_at DESC
-      `
-    )
-    .bind(landlordId, landlordId)
-    .all<ApplicationListRow>();
+  const result = await db.execute(sql`
+    SELECT
+      app.*,
+      r.title as room_title,
+      r.price as room_price,
+      p.title as property_title,
+      a.address_line_1 || ', ' || a.city || ', ' || a.province as property_address,
+      p.id as property_id,
+      u.first_name,
+      u.last_name,
+      u.email,
+      ${roommateNameSql}
+    FROM applications app
+    JOIN rooms r ON app.room_id = r.id
+    JOIN properties p ON r.property_id = p.id
+    JOIN addresses a ON p.address_id = a.id
+    JOIN users u ON app.boarder_id = u.id
+    WHERE app.deleted_at IS NULL
+      AND ${accessiblePropertyCondition(landlordId, 'p')}
+    ORDER BY app.created_at DESC
+  `);
 
-  return result.results ?? [];
+  return (result.rows as unknown as ApplicationListRow[]) ?? [];
 }
 
 export async function findApplicationById(
-  db: D1Database,
+  db: Database,
   applicationId: number
 ): Promise<ApplicationDetailRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT
-          app.*,
-          r.title as room_title,
-          r.price as room_price,
-          p.title as property_title,
-          ${propertyAddressExpression()} as property_address,
-          p.description as property_description,
-          a.latitude,
-          a.longitude,
-          r.property_id,
-          ub.first_name as boarder_first_name,
-          ub.last_name as boarder_last_name,
-          ub.email as boarder_email,
-          NULL as boarder_avatar,
-          ul.first_name as landlord_first_name,
-          ul.last_name as landlord_last_name,
-          ul.email as landlord_email,
-          NULL as landlord_avatar,
-          ${roommateNameColumn}
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties p ON r.property_id = p.id
-        JOIN addresses a ON p.address_id = a.id
-        JOIN users ub ON app.boarder_id = ub.id
-        JOIN users ul ON app.landlord_id = ul.id
-        WHERE app.id = ?
-          AND app.deleted_at IS NULL
-        LIMIT 1
-      `
-    )
-    .bind(applicationId)
-    .first<ApplicationDetailRow>();
+  const result = await db.execute(sql`
+    SELECT
+      app.*,
+      r.title as room_title,
+      r.price as room_price,
+      p.title as property_title,
+      a.address_line_1 || ', ' || a.city || ', ' || a.province as property_address,
+      p.description as property_description,
+      a.latitude,
+      a.longitude,
+      r.property_id,
+      ub.first_name as boarder_first_name,
+      ub.last_name as boarder_last_name,
+      ub.email as boarder_email,
+      NULL as boarder_avatar,
+      ul.first_name as landlord_first_name,
+      ul.last_name as landlord_last_name,
+      ul.email as landlord_email,
+      NULL as landlord_avatar,
+      ${roommateNameSql}
+    FROM applications app
+    JOIN rooms r ON app.room_id = r.id
+    JOIN properties p ON r.property_id = p.id
+    JOIN addresses a ON p.address_id = a.id
+    JOIN users ub ON app.boarder_id = ub.id
+    JOIN users ul ON app.landlord_id = ul.id
+    WHERE app.id = ${applicationId}
+      AND app.deleted_at IS NULL
+    LIMIT 1
+  `);
+
+  return (result.rows[0] as unknown as ApplicationDetailRow | undefined) ?? null;
 }
 
 export async function findApplicationRoom(
-  db: D1Database,
+  db: Database,
   roomId: number
 ): Promise<ApplicationRoomRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT r.id, r.property_id, p.landlord_id, r.status, r.capacity, r.occupied,
-               CASE
-                 WHEN p.listing_moderation_status = 'published'
-                  AND p.status IN ('available', 'active')
-                 THEN 1 ELSE 0
-               END AS is_public
-        FROM rooms r
-        JOIN properties p ON p.id = r.property_id
-        WHERE r.id = ?
-          AND r.deleted_at IS NULL
-          AND p.deleted_at IS NULL
-        LIMIT 1
-      `
-    )
-    .bind(roomId)
-    .first<ApplicationRoomRow>();
+  const result = await db.execute(sql`
+    SELECT r.id, r.property_id, p.landlord_id, r.status, r.capacity, r.occupied,
+           CASE
+             WHEN p.listing_moderation_status = 'published'
+              AND p.status IN ('available', 'active')
+             THEN 1 ELSE 0
+           END AS is_public
+    FROM rooms r
+    JOIN properties p ON p.id = r.property_id
+    WHERE r.id = ${roomId}
+      AND r.deleted_at IS NULL
+      AND p.deleted_at IS NULL
+    LIMIT 1
+  `);
+
+  return (result.rows[0] as unknown as ApplicationRoomRow | undefined) ?? null;
 }
 
 export async function findExistingApplicationForRoom(
-  db: D1Database,
+  db: Database,
   boarderId: number,
   roomId: number
 ): Promise<ExistingApplicationRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id, status, deleted_at
-        FROM applications
-        WHERE boarder_id = ?
-          AND room_id = ?
-        ORDER BY deleted_at IS NOT NULL ASC, id DESC
-        LIMIT 1
-      `
-    )
-    .bind(boarderId, roomId)
-    .first<ExistingApplicationRow>();
+  const result = await db.execute(sql`
+    SELECT id, status, deleted_at
+    FROM applications
+    WHERE boarder_id = ${boarderId}
+      AND room_id = ${roomId}
+    ORDER BY (deleted_at IS NOT NULL) ASC, id DESC
+    LIMIT 1
+  `);
+
+  return (result.rows[0] as unknown as ExistingApplicationRow | undefined) ?? null;
 }
 
 /** Live applications sharing a roommate proposal — a joint application's members. */
 export async function listLinkedApplications(
-  db: D1Database,
+  db: Database,
   proposalId: number
 ): Promise<{ id: number; boarder_id: number; status: string }[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT id, boarder_id, status FROM applications
-        WHERE roommate_proposal_id = ? AND deleted_at IS NULL
-        ORDER BY id
-      `
-    )
-    .bind(proposalId)
-    .all<{ id: number; boarder_id: number; status: string }>();
-
-  return result.results ?? [];
+  return await db
+    .select({
+      id: applications.id,
+      boarder_id: applications.boarder_id,
+      status: applications.status,
+    })
+    .from(applications)
+    .where(and(eq(applications.roommate_proposal_id, proposalId), isNull(applications.deleted_at)))
+    .orderBy(asc(applications.id));
 }

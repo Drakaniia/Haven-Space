@@ -1,77 +1,28 @@
+import type { PGlite } from '@electric-sql/pglite';
 import { expect } from 'vitest';
-import { Database } from './sqlite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
+import type { Database } from '../src/db';
 import type { Env } from '../src/env';
 import app from '../src/index';
 import { addMonthsClamped } from '../src/features/payments/repositories/helpers';
-
-/**
- * The monthly boarder tracker (spec `payments-tracker-redesign`).
- *
- * Covers the money rules the brief calls out — first due date from the move-in
- * day (R3), re-anchor on the payment date (R4), the manual edit (R5), the
- * grace/late-fee policy (R6–R9) — plus the tracker's row shape, filters, history
- * and export.
- */
-
-function runMigrations(db: Database): void {
-  const migrationDir = join(import.meta.dirname, '..', 'migrations');
-  const migrationNames = readdirSync(migrationDir)
-    .filter(name => name.endsWith('.sql') && !name.includes('seed'))
-    .sort();
-
-  for (const name of migrationNames) {
-    db.exec(readFileSync(join(migrationDir, name), 'utf8'));
-  }
-}
-
-function createSqliteD1(db: Database): D1Database {
-  return {
-    prepare: (sql: string) =>
-      ({
-        bind: (...values: unknown[]) => {
-          const statement = db.prepare(sql);
-
-          return {
-            first: async <T>() => (statement.get(...values) ?? null) as T | null,
-            all: async <T>() => ({ results: statement.all(...values) as T[] }),
-            run: async () => {
-              const result = statement.run(...values);
-
-              return {
-                success: true,
-                meta: {
-                  last_row_id: Number(result.lastInsertRowid ?? 0),
-                  changes: Number(result.changes ?? 0),
-                },
-                results: [],
-              };
-            },
-          };
-        },
-      } as unknown as D1PreparedStatement),
-  } as unknown as D1Database;
-}
+import { createTestDb } from './pg';
 
 function createEnv(db: Database): Env {
   return {
     APP_ENV: 'test',
     APP_ORIGIN: 'http://localhost:4173',
     JWT_SECRET: 'test-secret',
-    DB: createSqliteD1(db),
+    TEST_DB: db,
   };
 }
 
-/** One confirmed tenancy (boarder 2 → landlord 3, room 100 in property 10) plus a rival landlord. */
-function seed(db: Database): void {
-  db.exec(`
+async function seed(pg: PGlite): Promise<void> {
+  await pg.exec(`
     INSERT INTO users (id, first_name, last_name, email, password_hash, role, is_verified, email_verified, account_status, boarder_status, created_at)
     VALUES
-      (2, 'Benny', 'Boarder', 'boarder@example.com', 'hash', 'boarder', 1, 1, 'active', 'confirmed', '2026-01-15 08:00:00'),
-      (3, 'Lara', 'Landlord', 'landlord@example.com', 'hash', 'landlord', 1, 1, 'active', NULL, '2026-01-02 08:00:00'),
-      (4, 'Rival', 'Landlord', 'rival@example.com', 'hash', 'landlord', 1, 1, 'active', NULL, '2026-01-02 08:00:00');
+      (2, 'Benny', 'Boarder', 'boarder@example.com', 'hash', 'boarder', true, true, 'active', 'confirmed', '2026-01-15 08:00:00+00'),
+      (3, 'Lara', 'Landlord', 'landlord@example.com', 'hash', 'landlord', true, true, 'active', NULL, '2026-01-02 08:00:00+00'),
+      (4, 'Rival', 'Landlord', 'rival@example.com', 'hash', 'landlord', true, true, 'active', NULL, '2026-01-02 08:00:00+00');
 
     INSERT INTO addresses (id, address_line_1, city, province)
     VALUES (5, '100 Flow Street', 'Manila', 'Metro Manila'),
@@ -88,16 +39,26 @@ function seed(db: Database): void {
       (101, 11, 4, 'B1', 'Rival Room', 5000, 1000, 1, 1, 'occupied');
 
     INSERT INTO applications (id, boarder_id, landlord_id, room_id, message, status, advance_amount, created_at, confirmed_at)
-    VALUES (200, 2, 3, 100, 'Me please.', 'confirmed', 0, '2026-01-15 08:00:00', '2026-01-15 08:00:00');
+    VALUES (200, 2, 3, 100, 'Me please.', 'confirmed', 0, '2026-01-15 08:00:00+00', '2026-01-15 08:00:00+00');
+
+    SELECT setval(pg_get_serial_sequence('users', 'id'), (SELECT MAX(id) FROM users));
+    SELECT setval(pg_get_serial_sequence('addresses', 'id'), (SELECT MAX(id) FROM addresses));
+    SELECT setval(pg_get_serial_sequence('properties', 'id'), (SELECT MAX(id) FROM properties));
+    SELECT setval(pg_get_serial_sequence('rooms', 'id'), (SELECT MAX(id) FROM rooms));
+    SELECT setval(pg_get_serial_sequence('applications', 'id'), (SELECT MAX(id) FROM applications));
   `);
 }
 
-export function setup(): { sqlite: Database; env: Env } {
-  const sqlite = new Database(':memory:');
-  runMigrations(sqlite);
-  seed(sqlite);
+export async function setup(): Promise<{
+  pg: PGlite;
+  db: Database;
+  env: Env;
+  close: () => Promise<void>;
+}> {
+  const { pg, db, close } = await createTestDb();
+  await seed(pg);
 
-  return { sqlite, env: createEnv(sqlite) };
+  return { pg, db, env: createEnv(db), close };
 }
 
 interface InsertRentInput {
@@ -108,20 +69,19 @@ interface InsertRentInput {
   applicationId?: number;
 }
 
-export function insertCharge(sqlite: Database, input: InsertRentInput): number {
+export async function insertCharge(pg: PGlite, input: InsertRentInput): Promise<number> {
   const applicationId = input.applicationId ?? 200;
-  const statement = sqlite
-    .prepare(
-      `
-        INSERT INTO payments (
-          boarder_id, landlord_id, room_id, property_id, application_id, charge_type,
-          description, amount, due_date, period_start, period_end, status, generation_key,
-          created_at, updated_at
-        )
-        VALUES (2, 3, 100, 10, ?, 'rent', ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-      `
-    )
-    .run(
+  const res = await pg.query<{ id: number }>(
+    `
+      INSERT INTO payments (
+        boarder_id, landlord_id, room_id, property_id, application_id, charge_type,
+        description, amount, due_date, period_start, period_end, status, generation_key,
+        created_at, updated_at
+      )
+      VALUES (2, 3, 100, 10, $1, 'rent', $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      RETURNING id
+    `,
+    [
       applicationId,
       `Monthly rent — ${input.dueDate}`,
       input.amount ?? 6500,
@@ -129,52 +89,48 @@ export function insertCharge(sqlite: Database, input: InsertRentInput): number {
       input.dueDate,
       addMonthsClamped(input.dueDate, 1),
       input.status ?? 'pending',
-      input.key === undefined ? `rent:${applicationId}:${input.dueDate}` : input.key
-    );
+      input.key === undefined ? `rent:${applicationId}:${input.dueDate}` : input.key,
+    ]
+  );
 
-  return Number(statement.lastInsertRowid ?? 0);
+  return Number(res.rows[0]?.id ?? 0);
 }
 
-export function insertUtility(sqlite: Database, dueDate: string, amount: number): number {
-  const statement = sqlite
-    .prepare(
-      `
-        INSERT INTO payments (
-          boarder_id, landlord_id, room_id, property_id, application_id, charge_type,
-          description, amount, due_date, status, created_at, updated_at
-        )
-        VALUES (2, 3, 100, 10, 200, 'utility', 'Electricity', ?, ?, 'pending', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-      `
-    )
-    .run(amount, dueDate);
+export async function insertUtility(pg: PGlite, dueDate: string, amount: number): Promise<number> {
+  const res = await pg.query<{ id: number }>(
+    `
+      INSERT INTO payments (
+        boarder_id, landlord_id, room_id, property_id, application_id, charge_type,
+        description, amount, due_date, status, created_at, updated_at
+      )
+      VALUES (2, 3, 100, 10, 200, 'utility', 'Electricity', $1, $2, 'pending', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      RETURNING id
+    `,
+    [amount, dueDate]
+  );
 
-  return Number(statement.lastInsertRowid ?? 0);
+  return Number(res.rows[0]?.id ?? 0);
 }
 
-export function insertSubmission(
-  sqlite: Database,
+export async function insertSubmission(
+  pg: PGlite,
   chargeId: number,
   input: { status?: string; amount?: number; createdAt?: string } = {}
-): number {
-  const statement = sqlite
-    .prepare(
-      `
-        INSERT INTO payment_submissions (
-          payment_id, submitted_by, amount, payment_method, reference_number, proof_url,
-          status, created_at, updated_at
-        )
-        VALUES (?, 2, ?, 'gcash', '8842', 'https://example.com/proof.png', ?, ?, ?)
-      `
-    )
-    .run(
-      chargeId,
-      input.amount ?? 6500,
-      input.status ?? 'pending',
-      input.createdAt ?? '2026-10-08 02:42:00',
-      input.createdAt ?? '2026-10-08 02:42:00'
-    );
+): Promise<number> {
+  const createdAt = input.createdAt ?? '2026-10-08 02:42:00+00';
+  const res = await pg.query<{ id: number }>(
+    `
+      INSERT INTO payment_submissions (
+        payment_id, submitted_by, amount, payment_method, reference_number, proof_url,
+        status, created_at, updated_at
+      )
+      VALUES ($1, 2, $2, 'gcash', '8842', 'https://example.com/proof.png', $3, $4, $5)
+      RETURNING id
+    `,
+    [chargeId, input.amount ?? 6500, input.status ?? 'pending', createdAt, createdAt]
+  );
 
-  return Number(statement.lastInsertRowid ?? 0);
+  return Number(res.rows[0]?.id ?? 0);
 }
 
 export async function tracker(

@@ -1,42 +1,36 @@
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+
+import { properties, type Database } from '../../../db';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 import { DEFAULT_GRACE_DAYS, roundMoney } from './helpers';
 import type { PropertyBillingSettings } from '@haven-space/contracts/payments';
 
-interface BillingSettingsRow {
-  id: number;
-  late_fee_amount: number | string;
-  late_fee_grace_days: number | string;
-  late_fee_enabled: number | string | null;
-  late_fee_type: string | null;
-  late_fee_percent: number | string | null;
-  electricity_cost: number | string;
-  water_cost: number | string;
-  internet_cost: number | string;
-}
-
-const ACCESS_SCOPED_PROPERTY = `(
-  ${accessiblePropertyClause()}
-)`;
-
 export async function findPropertyBillingSettings(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   landlordId: number
 ): Promise<PropertyBillingSettings | null> {
-  const row = await db
-    .prepare(
-      `
-        SELECT
-          id, late_fee_amount, late_fee_grace_days, late_fee_enabled,
-          late_fee_type, late_fee_percent, electricity_cost, water_cost, internet_cost
-        FROM properties
-        WHERE id = ?
-          AND deleted_at IS NULL
-          AND ${ACCESS_SCOPED_PROPERTY}
-      `
+  const [row] = await db
+    .select({
+      id: properties.id,
+      late_fee_amount: properties.late_fee_amount,
+      late_fee_grace_days: properties.late_fee_grace_days,
+      late_fee_enabled: properties.late_fee_enabled,
+      late_fee_type: properties.late_fee_type,
+      late_fee_percent: properties.late_fee_percent,
+      electricity_cost: properties.electricity_cost,
+      water_cost: properties.water_cost,
+      internet_cost: properties.internet_cost,
+    })
+    .from(properties)
+    .where(
+      and(
+        eq(properties.id, propertyId),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(propertyId, landlordId, landlordId)
-    .first<BillingSettingsRow>();
+    .limit(1);
 
   if (!row) {
     return null;
@@ -46,7 +40,7 @@ export async function findPropertyBillingSettings(
     property_id: Number(row.id),
     late_fee_amount: roundMoney(Number(row.late_fee_amount ?? 0)),
     late_fee_grace_days: Number(row.late_fee_grace_days ?? DEFAULT_GRACE_DAYS),
-    late_fee_enabled: Number(row.late_fee_enabled ?? 1) === 1 ? 1 : 0,
+    late_fee_enabled: row.late_fee_enabled ? 1 : 0,
     late_fee_type: row.late_fee_type === 'percent' ? 'percent' : 'fixed',
     late_fee_percent: Number(row.late_fee_percent ?? 0),
     electricity_cost: roundMoney(Number(row.electricity_cost ?? 0)),
@@ -56,43 +50,37 @@ export async function findPropertyBillingSettings(
 }
 
 export async function updatePropertyBillingSettings(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   landlordId: number,
   input: Partial<Omit<PropertyBillingSettings, 'property_id'>>
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE properties
-        SET late_fee_amount = COALESCE(?, late_fee_amount),
-            late_fee_grace_days = COALESCE(?, late_fee_grace_days),
-            late_fee_enabled = COALESCE(?, late_fee_enabled),
-            late_fee_type = COALESCE(?, late_fee_type),
-            late_fee_percent = COALESCE(?, late_fee_percent),
-            electricity_cost = COALESCE(?, electricity_cost),
-            water_cost = COALESCE(?, water_cost),
-            internet_cost = COALESCE(?, internet_cost),
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND deleted_at IS NULL
-          AND ${ACCESS_SCOPED_PROPERTY}
-      `
-    )
-    .bind(
-      input.late_fee_amount ?? null,
-      input.late_fee_grace_days ?? null,
-      input.late_fee_enabled === undefined ? null : input.late_fee_enabled ? 1 : 0,
-      input.late_fee_type ?? null,
-      input.late_fee_percent ?? null,
-      input.electricity_cost ?? null,
-      input.water_cost ?? null,
-      input.internet_cost ?? null,
-      propertyId,
-      landlordId,
-      landlordId
-    )
-    .run();
+  const updates: Record<string, unknown> = {
+    updated_at: sql`CURRENT_TIMESTAMP`,
+  };
 
-  return Number(result.meta.changes ?? 0);
+  if (input.late_fee_amount !== undefined) updates.late_fee_amount = input.late_fee_amount;
+  if (input.late_fee_grace_days !== undefined)
+    updates.late_fee_grace_days = input.late_fee_grace_days;
+  if (input.late_fee_enabled !== undefined)
+    updates.late_fee_enabled = Boolean(input.late_fee_enabled);
+  if (input.late_fee_type !== undefined) updates.late_fee_type = input.late_fee_type;
+  if (input.late_fee_percent !== undefined) updates.late_fee_percent = input.late_fee_percent;
+  if (input.electricity_cost !== undefined) updates.electricity_cost = input.electricity_cost;
+  if (input.water_cost !== undefined) updates.water_cost = input.water_cost;
+  if (input.internet_cost !== undefined) updates.internet_cost = input.internet_cost;
+
+  const rows = await db
+    .update(properties)
+    .set(updates)
+    .where(
+      and(
+        eq(properties.id, propertyId),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
+    )
+    .returning({ id: properties.id });
+
+  return rows.length;
 }

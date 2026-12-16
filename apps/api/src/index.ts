@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 
 import type { Env } from './env';
+import { createHyperdriveDb } from './db';
+import { attachRequestDb, detachRequestDb } from './lib/db';
 import { HttpError, jsonResponse, responseFromError } from './lib/http';
 import accountRoutes from './features/account/routes/account';
 import adminRoutes from './features/admin/routes/index';
@@ -83,6 +85,26 @@ app.use(
 const SIMULATION_ENVS = new Set(['local', 'test', 'development', 'dev']);
 
 app.use('*', async (c, next) => {
+  if (!c.env.TEST_DB && c.env.HYPERDRIVE?.connectionString) {
+    const { db, close } = createHyperdriveDb(c.env.HYPERDRIVE.connectionString);
+    attachRequestDb(c.env, db);
+    try {
+      await next();
+    } finally {
+      detachRequestDb(c.env);
+      try {
+        c.executionCtx.waitUntil(close());
+      } catch {
+        await close();
+      }
+    }
+    return;
+  }
+
+  await next();
+});
+
+app.use('*', async (c, next) => {
   if (!SIMULATION_ENVS.has(c.env.APP_ENV ?? '')) {
     const simulatesUser =
       Boolean(c.req.header('X-User-ID')) || new URL(c.req.url).searchParams.has('user_id');
@@ -132,13 +154,23 @@ app.onError((error, c) => {
  * The trigger is declared in `wrangler.jsonc` (`triggers.crons`).
  */
 async function handleScheduled(env: Env): Promise<void> {
-  if (!env.DB) {
+  if (env.TEST_DB) {
+    const result = await runBillingJob(env.TEST_DB);
+    console.log('payments billing run', JSON.stringify(result));
     return;
   }
 
-  const result = await runBillingJob(env.DB);
+  if (!env.HYPERDRIVE?.connectionString) {
+    return;
+  }
 
-  console.log('payments billing run', JSON.stringify(result));
+  const { db, close } = createHyperdriveDb(env.HYPERDRIVE.connectionString);
+  try {
+    const result = await runBillingJob(db);
+    console.log('payments billing run', JSON.stringify(result));
+  } finally {
+    await close();
+  }
 }
 
 /**

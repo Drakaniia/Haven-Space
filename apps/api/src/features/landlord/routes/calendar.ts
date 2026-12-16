@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { CALENDAR_EVENT_TYPES, CALENDAR_FAMILIES } from '@haven-space/contracts/calendar';
 import {
@@ -22,7 +22,7 @@ import { parsePositiveInt, requireLandlord } from './shared';
  * matching the ledger's scoping behaviour.
  */
 async function handleLandlordCalendar(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {

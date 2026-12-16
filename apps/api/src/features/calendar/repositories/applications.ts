@@ -1,86 +1,62 @@
-import { inWindow, manilaMidnight } from './helpers';
-import { LINKS } from './types';
+import { and, asc, eq, isNull, notInArray, sql } from 'drizzle-orm';
+
+import { applications, properties, rooms, users, type Database } from '../../../db';
 import { toDateOnly } from '../../payments/repositories/helpers';
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
-import { manilaDateOf, partyName, roomLabel, toIsoTimestamp } from './helpers';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
+import { inWindow, manilaMidnight, partyName, roomLabel, toIsoTimestamp } from './helpers';
+import { LINKS } from './types';
 import type { CalendarQuery } from './types';
 import type { CalendarEvent } from '@haven-space/contracts/calendar';
 
-interface ApplicationCalendarRow {
-  id: number;
-  boarder_id: number;
-  status: string;
-  created_at: string;
-  confirmed_at: string | null;
-  updated_at: string | null;
-  leave_request_status: string | null;
-  leave_request_date: string | null;
-  leave_request_reason: string | null;
-  intended_leave_date: string | null;
-  room_id: number;
-  room_title: string | null;
-  property_id: number;
-  property_title: string | null;
-  first_name: string | null;
-  last_name: string | null;
-}
-
 export async function listApplicationEvents(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   query: CalendarQuery,
   includeSettledReceived = false
 ): Promise<CalendarEvent[]> {
-  const clauses = [
-    'app.deleted_at IS NULL',
-    'pr.deleted_at IS NULL',
-    'r.deleted_at IS NULL',
-    'u.deleted_at IS NULL',
+  const conditions = [
+    isNull(applications.deleted_at),
+    isNull(properties.deleted_at),
+    isNull(rooms.deleted_at),
+    isNull(users.deleted_at),
     // Rejected and withdrawn applications are not operations dates (D21).
-    "app.status NOT IN ('rejected', 'cancelled')",
-    accessiblePropertyClause('pr'),
+    notInArray(applications.status, ['rejected', 'cancelled']),
+    accessiblePropertyCondition(landlordId),
   ];
-  const binds: unknown[] = [landlordId, landlordId];
 
   if (query.propertyId) {
-    clauses.push('pr.id = ?');
-    binds.push(query.propertyId);
+    conditions.push(eq(properties.id, query.propertyId));
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT
-          app.id,
-          app.boarder_id,
-          app.status,
-          app.created_at,
-          app.confirmed_at,
-          app.updated_at,
-          app.leave_request_status,
-          app.leave_request_date,
-          app.leave_request_reason,
-          app.intended_leave_date,
-          r.id AS room_id,
-          COALESCE(r.room_number, r.title) AS room_title,
-          pr.id AS property_id,
-          pr.title AS property_title,
-          u.first_name,
-          u.last_name
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties pr ON r.property_id = pr.id
-        JOIN users u ON app.boarder_id = u.id
-        WHERE ${clauses.join(' AND ')}
-        ORDER BY app.id ASC
-      `
-    )
-    .bind(...binds)
-    .all<ApplicationCalendarRow>();
+  const rows = await db
+    .select({
+      id: applications.id,
+      boarder_id: applications.boarder_id,
+      status: applications.status,
+      created_at: applications.created_at,
+      confirmed_at: applications.confirmed_at,
+      updated_at: applications.updated_at,
+      leave_request_status: applications.leave_request_status,
+      leave_request_date: applications.leave_request_date,
+      leave_request_reason: applications.leave_request_reason,
+      intended_leave_date: applications.intended_leave_date,
+      room_id: rooms.id,
+      room_title: sql<string | null>`COALESCE(${rooms.room_number}, ${rooms.title})`,
+      property_id: properties.id,
+      property_title: properties.title,
+      first_name: users.first_name,
+      last_name: users.last_name,
+    })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .innerJoin(properties, eq(rooms.property_id, properties.id))
+    .innerJoin(users, eq(applications.boarder_id, users.id))
+    .where(and(...conditions))
+    .orderBy(asc(applications.id));
 
   const events: CalendarEvent[] = [];
 
-  for (const row of result.results ?? []) {
+  for (const row of rows) {
     const subject = partyName(row.first_name, row.last_name) || `Boarder ${row.boarder_id}`;
     const shared = {
       subject,
@@ -105,9 +81,6 @@ export async function listApplicationEvents(
     const moveInDate = confirmedDate || createdDate;
     const leaveStatus = row.leave_request_status ?? 'none';
 
-    // The calendar only shows a pending application as "received"; the activity
-    // feed needs the original receipt date even after the application settles
-    // (spec `landlord-dashboard-redesign` §8.1).
     if (
       (row.status === 'pending' || includeSettledReceived) &&
       inWindow(createdDate, query.from, query.to)
@@ -124,8 +97,6 @@ export async function listApplicationEvents(
       });
     }
 
-    // No dedicated timestamp exists for `pending → accepted`, so `updated_at` is
-    // the only proxy and the event is labelled approximate (spec L2).
     if (
       ['accepted', 'confirmed', 'ended'].includes(row.status) &&
       inWindow(row.updated_at, query.from, query.to)
@@ -191,8 +162,6 @@ export async function listApplicationEvents(
 
     if (inWindow(row.intended_leave_date, query.from, query.to)) {
       const leaveDate = toDateOnly(row.intended_leave_date);
-      // An intended leave date that has passed without a decision is the most
-      // actionable thing on the page, so a pending request keeps its alarm tone.
       const status =
         row.status === 'ended' ? 'approved' : leaveStatus === 'none' ? 'pending' : leaveStatus;
 

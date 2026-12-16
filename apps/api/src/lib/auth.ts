@@ -1,5 +1,9 @@
+import type { Database } from '../db';
 import { HttpError } from './http';
-import { findAuthenticatedUserById, type AuthenticatedUserRow } from '../features/users/repositories';
+import {
+  findAuthenticatedUserById,
+  type AuthenticatedUserRow,
+} from '../features/users/repositories';
 
 type AuthInput = Headers | Request | string | null | undefined;
 
@@ -213,7 +217,7 @@ function authenticatedUserFromRow(row: AuthenticatedUserRow): AuthenticatedUser 
   };
 }
 
-async function userFromId(db: D1Database, userId: number): Promise<AuthenticatedUser> {
+async function userFromId(db: Database, userId: number): Promise<AuthenticatedUser> {
   const user = await findAuthenticatedUserById(db, userId);
 
   if (!user) {
@@ -228,7 +232,7 @@ async function userFromId(db: D1Database, userId: number): Promise<Authenticated
 }
 
 export async function authenticateUser(
-  db: D1Database,
+  db: Database,
   request: Request,
   secret?: string
 ): Promise<AuthenticatedUser> {
@@ -269,7 +273,7 @@ export async function authenticateUser(
 }
 
 export async function authorizeUser(
-  db: D1Database,
+  db: Database,
   request: Request,
   roles: AuthenticatedUser['role'][],
   secret?: string

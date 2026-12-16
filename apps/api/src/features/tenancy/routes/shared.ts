@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 
 import type { Env } from '../../../env';
 import { authenticateUser, type AuthenticatedUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse } from '../../../lib/http';
 import { isJsonRecord, type JsonRecord } from '../../../lib/validation';
 
@@ -57,7 +57,7 @@ export function validDateString(value: string): boolean {
 export async function requireLandlord(
   c: Context<{ Bindings: Env }>
 ): Promise<AuthenticatedUser | Response> {
-  const user = await authenticateUser(requireD1(c.env), c.req.raw, c.env.JWT_SECRET);
+  const user = await authenticateUser(requireDb(c.env), c.req.raw, c.env.JWT_SECRET);
 
   if (user.role !== 'landlord') {
     return errorResponse(403, 'Forbidden: You do not have permission to access this resource');

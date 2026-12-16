@@ -108,11 +108,11 @@ export interface CatalogRow {
   billing_model: string;
   price: number | string;
   unit_label: string;
-  is_metered: number;
-  is_included: number;
+  is_metered: boolean | number;
+  is_included: boolean | number;
   max_slots: number | null;
-  allow_boarder_request: number;
-  is_active: number;
+  allow_boarder_request: boolean | number;
+  is_active: boolean | number;
   active_slots: number | string;
   created_at: string;
 }
@@ -145,7 +145,7 @@ export interface UsageLogRow {
   paid_amenity_id: number;
   amenity_name: string;
   unit_label: string;
-  is_metered: number;
+  is_metered: boolean | number;
   application_id: number;
   property_id: number;
   boarder_id: number;

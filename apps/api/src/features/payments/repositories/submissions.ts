@@ -1,16 +1,10 @@
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
+import { and, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
+
+import { payments, paymentSubmissions, properties, rooms, users, type Database } from '../../../db';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 import { DEFAULT_GRACE_DAYS, roundMoney, toDateOnly } from './helpers';
 import { insertNotification } from './notify';
 import type { ChargeRow, SubmissionRow } from './types';
-
-/**
- * Submission writes (spec `payments-feature` §6.3).
- *
- * A boarder submission never moves money — it records a claim (method +
- * reference + optional receipt) and parks the charge in
- * `awaiting_verification`. Only the landlord's decision (or their own recording,
- * D29) settles the charge.
- */
 
 export interface SubmissionWithChargeRow extends SubmissionRow {
   application_id: number | null;
@@ -29,89 +23,70 @@ export interface CreateSubmissionInput {
   amount: number;
   submittedBy: number;
   method: string;
-  /** Free-text label for `payment_method = 'other'` (D12). */
   methodLabel?: string | null;
   reference: string;
   proofUrl?: string | null;
   notes?: string | null;
-  /** `pending` for a boarder claim, `verified` for a landlord recording (D29). */
   status?: string;
   verifiedBy?: number | null;
   verifiedAt?: string | null;
 }
 
-export async function hasPendingSubmission(db: D1Database, chargeId: number): Promise<boolean> {
-  const row = await db
-    .prepare(
-      `
-        SELECT 1 AS present
-        FROM payment_submissions
-        WHERE payment_id = ? AND status = 'pending'
-        LIMIT 1
-      `
+export async function hasPendingSubmission(db: Database, chargeId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: paymentSubmissions.id })
+    .from(paymentSubmissions)
+    .where(
+      and(eq(paymentSubmissions.payment_id, chargeId), eq(paymentSubmissions.status, 'pending'))
     )
-    .bind(chargeId)
-    .first<{ present: number }>();
+    .limit(1);
 
   return Boolean(row);
 }
 
 export async function createSubmission(
-  db: D1Database,
+  db: Database,
   input: CreateSubmissionInput
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO payment_submissions (
-          payment_id, submitted_by, amount, payment_method, payment_method_label,
-          reference_number, proof_url, notes, status, verified_by, verified_at,
-          created_at, updated_at
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-      `
-    )
-    .bind(
-      input.chargeId,
-      input.submittedBy,
-      roundMoney(input.amount),
-      input.method,
-      input.methodLabel ?? null,
-      input.reference,
-      input.proofUrl ?? null,
-      input.notes ?? null,
-      input.status ?? 'pending',
-      input.verifiedBy ?? null,
-      input.verifiedAt ?? null
-    )
-    .run();
+  const [row] = await db
+    .insert(paymentSubmissions)
+    .values({
+      payment_id: input.chargeId,
+      submitted_by: input.submittedBy,
+      amount: roundMoney(input.amount),
+      payment_method: input.method,
+      payment_method_label: input.methodLabel ?? null,
+      reference_number: input.reference,
+      proof_url: input.proofUrl ?? null,
+      notes: input.notes ?? null,
+      status: input.status ?? 'pending',
+      verified_by: input.verifiedBy ?? null,
+      verified_at: input.verifiedAt ?? null,
+    })
+    .returning({ id: paymentSubmissions.id });
 
-  return Number(result.meta.last_row_id ?? 0);
+  return Number(row?.id ?? 0);
 }
 
 export async function setChargeStatus(
-  db: D1Database,
+  db: Database,
   chargeId: number,
   status: string
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE payments
-        SET status = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(status, chargeId)
-    .run();
+    .update(payments)
+    .set({
+      status,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(payments.id, chargeId));
 }
 
 export async function settleCharge(
-  db: D1Database,
+  db: Database,
   chargeId: number,
   input: {
     paymentMethod: string;
-    /** Free-text label for `payment_method = 'other'` (D12). */
     methodLabel?: string | null;
     reference: string;
     paidDate: string;
@@ -119,119 +94,108 @@ export async function settleCharge(
   }
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE payments
-        SET status = 'paid',
-            payment_method = ?,
-            payment_method_label = COALESCE(?, payment_method_label),
-            reference_number = ?,
-            paid_date = ?,
-            notes = COALESCE(?, notes),
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(
-      input.paymentMethod,
-      input.methodLabel ?? null,
-      input.reference,
-      input.paidDate,
-      input.notes ?? null,
-      chargeId
-    )
-    .run();
+    .update(payments)
+    .set({
+      status: 'paid',
+      payment_method: input.paymentMethod,
+      payment_method_label:
+        input.methodLabel !== undefined && input.methodLabel !== null
+          ? input.methodLabel
+          : sql`${payments.payment_method_label}`,
+      reference_number: input.reference,
+      paid_date: input.paidDate,
+      notes:
+        input.notes !== undefined && input.notes !== null ? input.notes : sql`${payments.notes}`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(payments.id, chargeId));
 }
 
-const SUBMISSION_SELECT = `
-  ps.*,
-  TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS submitted_by_name,
-  pay.application_id AS application_id,
-  pay.boarder_id AS boarder_id,
-  pay.landlord_id AS landlord_id,
-  pay.amount AS charge_amount,
-  pay.due_date AS charge_due_date,
-  COALESCE(pay.charge_type, 'rent') AS charge_type,
-  pay.status AS charge_status,
-  pay.property_id AS property_id,
-  pr.title AS property_title
-`;
-
 export async function findSubmissionForLandlord(
-  db: D1Database,
+  db: Database,
   submissionId: number,
   landlordId: number
 ): Promise<SubmissionWithChargeRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT ${SUBMISSION_SELECT}
-        FROM payment_submissions ps
-        JOIN payments pay ON ps.payment_id = pay.id
-        JOIN properties pr ON pay.property_id = pr.id
-        LEFT JOIN users u ON ps.submitted_by = u.id
-        WHERE ps.id = ?
-          AND pr.deleted_at IS NULL
-          AND ${accessiblePropertyClause('pr')}
-      `
+  const [row] = await db
+    .select({
+      ...getTableColumns(paymentSubmissions),
+      submitted_by_name: sql<string>`TRIM(COALESCE(${users.first_name}, '') || ' ' || COALESCE(${users.last_name}, ''))`,
+      application_id: payments.application_id,
+      boarder_id: payments.boarder_id,
+      landlord_id: payments.landlord_id,
+      charge_amount: payments.amount,
+      charge_due_date: payments.due_date,
+      charge_type: sql<string>`COALESCE(${payments.charge_type}, 'rent')`,
+      charge_status: payments.status,
+      property_id: payments.property_id,
+      property_title: properties.title,
+    })
+    .from(paymentSubmissions)
+    .innerJoin(payments, eq(paymentSubmissions.payment_id, payments.id))
+    .innerJoin(properties, eq(payments.property_id, properties.id))
+    .leftJoin(users, eq(paymentSubmissions.submitted_by, users.id))
+    .where(
+      and(
+        eq(paymentSubmissions.id, submissionId),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(submissionId, landlordId, landlordId)
-    .first<SubmissionWithChargeRow>();
+    .limit(1);
+
+  return (row as unknown as SubmissionWithChargeRow) ?? null;
 }
 
 export async function updateSubmissionDecision(
-  db: D1Database,
+  db: Database,
   submissionId: number,
   decision: { status: 'verified' | 'rejected'; verifiedBy: number; rejectionReason?: string | null }
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE payment_submissions
-        SET status = ?,
-            verified_by = ?,
-            verified_at = CURRENT_TIMESTAMP,
-            rejection_reason = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(decision.status, decision.verifiedBy, decision.rejectionReason ?? null, submissionId)
-    .run();
+    .update(paymentSubmissions)
+    .set({
+      status: decision.status,
+      verified_by: decision.verifiedBy,
+      verified_at: sql`CURRENT_TIMESTAMP`,
+      rejection_reason: decision.rejectionReason ?? null,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(paymentSubmissions.id, submissionId));
 }
 
-/** A raw charge row the caller's landlord access allows them to write to. */
 export async function findChargeForLandlordWrite(
-  db: D1Database,
+  db: Database,
   chargeId: number,
   landlordId: number
 ): Promise<ChargeRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT
-          pay.*,
-          COALESCE(pr.late_fee_grace_days, ${DEFAULT_GRACE_DAYS}) AS grace_days,
-          COALESCE(pr.late_fee_amount, 0) AS late_fee_amount,
-          pr.title AS property_title,
-          COALESCE(r.room_number, r.title) AS room_title,
-          u.first_name AS boarder_first_name,
-          u.last_name AS boarder_last_name
-        FROM payments pay
-        JOIN properties pr ON pay.property_id = pr.id
-        LEFT JOIN rooms r ON pay.room_id = r.id
-        LEFT JOIN users u ON pay.boarder_id = u.id
-        WHERE pay.id = ?
-          AND pr.deleted_at IS NULL
-          AND ${accessiblePropertyClause('pr')}
-      `
+  const [row] = await db
+    .select({
+      ...getTableColumns(payments),
+      grace_days: sql<number>`COALESCE(${properties.late_fee_grace_days}, ${DEFAULT_GRACE_DAYS})`,
+      late_fee_amount: sql<number>`COALESCE(${properties.late_fee_amount}, 0)`,
+      property_title: properties.title,
+      room_title: sql<string | null>`COALESCE(${rooms.room_number}, ${rooms.title})`,
+      boarder_first_name: users.first_name,
+      boarder_last_name: users.last_name,
+    })
+    .from(payments)
+    .innerJoin(properties, eq(payments.property_id, properties.id))
+    .leftJoin(rooms, eq(payments.room_id, rooms.id))
+    .leftJoin(users, eq(payments.boarder_id, users.id))
+    .where(
+      and(
+        eq(payments.id, chargeId),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(chargeId, landlordId, landlordId)
-    .first<ChargeRow>();
+    .limit(1);
+
+  return (row as unknown as ChargeRow) ?? null;
 }
 
 export async function notifyLandlordOfSubmission(
-  db: D1Database,
+  db: Database,
   input: {
     landlordId: number;
     chargeId: number;
@@ -256,14 +220,13 @@ export async function notifyLandlordOfSubmission(
 }
 
 export async function notifyBoarderOfDecision(
-  db: D1Database,
+  db: Database,
   input: {
     boarderId: number;
     chargeId: number;
     total: number;
     approved: boolean;
     reason?: string | null;
-    /** Overrides the default `payment_verified`/`payment_rejected` type. */
     type?: string;
   }
 ): Promise<void> {

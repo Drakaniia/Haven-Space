@@ -7,196 +7,217 @@ import {
   createPropertyInvitationNotification,
   findActiveAccess,
 } from '../src/features/property-access/repositories';
-import {
-  createSqliteD1,
-  dbWithSeed,
-  createEnv,
-  adminRequest,
-  landlordRequest,
-} from './property-access.fixtures';
+import { dbWithSeed, createEnv, adminRequest, landlordRequest } from './property-access.fixtures';
 
 describe('landlord invitation routes', () => {
   it("lists the caller's invitations with property and owner info", async () => {
-    const sqlite = dbWithSeed();
-    const db = createSqliteD1(sqlite);
-    await createPropertyInvitation(db, { propertyId: 10, inviteeId: 4, invitedBy: 1 });
+    const { db, close } = await dbWithSeed();
 
-    const response = await landlordRequest(sqlite, '/api/landlord/invitations');
-    const body = (await response.json()) as {
-      data: {
-        invitations: Array<{
-          id: number;
-          property_id: number;
-          property_name: string;
-          owner_name: string;
-          status: string;
-        }>;
+    try {
+      await createPropertyInvitation(db, { propertyId: 10, inviteeId: 4, invitedBy: 1 });
+
+      const response = await landlordRequest(db, '/api/landlord/invitations');
+      const body = (await response.json()) as {
+        data: {
+          invitations: Array<{
+            id: number;
+            property_id: number;
+            property_name: string;
+            owner_name: string;
+            status: string;
+          }>;
+        };
       };
-    };
 
-    expect(response.status).toBe(200);
-    expect(body.data.invitations).toHaveLength(1);
-    expect(body.data.invitations[0]).toMatchObject({
-      property_id: 10,
-      property_name: 'Haven Space Boarding House',
-      owner_name: 'Lara Landlord One',
-      status: 'pending',
-    });
+      expect(response.status).toBe(200);
+      expect(body.data.invitations).toHaveLength(1);
+      expect(body.data.invitations[0]).toMatchObject({
+        property_id: 10,
+        property_name: 'Haven Space Boarding House',
+        owner_name: 'Lara Landlord One',
+        status: 'pending',
+      });
+    } finally {
+      await close();
+    }
   });
 
   it('accepts a pending invitation and grants access', async () => {
-    const sqlite = dbWithSeed();
-    const db = createSqliteD1(sqlite);
-    const invitationId = await createPropertyInvitation(db, {
-      propertyId: 10,
-      inviteeId: 4,
-      invitedBy: 1,
-    });
-    await createPropertyInvitationNotification(db, {
-      inviteeId: 4,
-      invitationId,
-      propertyId: 10,
-      propertyName: 'Haven Space Boarding House',
-      invitedByName: 'Ada Admin',
-    });
+    const { pg, db, close } = await dbWithSeed();
 
-    const response = await landlordRequest(
-      sqlite,
-      `/api/landlord/invitations/${invitationId}/accept`,
-      { method: 'POST' }
-    );
-    const body = (await response.json()) as {
-      message: string;
-      data: { access: { property_id: number; property_name: string; role: string } };
-    };
+    try {
+      const invitationId = await createPropertyInvitation(db, {
+        propertyId: 10,
+        inviteeId: 4,
+        invitedBy: 1,
+      });
+      await createPropertyInvitationNotification(db, {
+        inviteeId: 4,
+        invitationId,
+        propertyId: 10,
+        propertyName: 'Haven Space Boarding House',
+        invitedByName: 'Ada Admin',
+      });
 
-    expect(response.status).toBe(200);
-    expect(body).toEqual({
-      message: 'Invitation accepted',
-      data: {
-        access: {
-          property_id: 10,
-          property_name: 'Haven Space Boarding House',
-          role: 'shared',
+      const response = await landlordRequest(
+        db,
+        `/api/landlord/invitations/${invitationId}/accept`,
+        { method: 'POST' }
+      );
+      const body = (await response.json()) as {
+        message: string;
+        data: { access: { property_id: number; property_name: string; role: string } };
+      };
+
+      expect(response.status).toBe(200);
+      expect(body).toEqual({
+        message: 'Invitation accepted',
+        data: {
+          access: {
+            property_id: 10,
+            property_name: 'Haven Space Boarding House',
+            role: 'shared',
+          },
         },
-      },
-    });
+      });
 
-    const access = await findActiveAccess(db, 10, 4);
+      const access = await findActiveAccess(db, 10, 4);
 
-    expect(access).toMatchObject({ property_id: 10, landlord_id: 4, granted_by: 1 });
+      expect(access).toMatchObject({ property_id: 10, landlord_id: 4, granted_by: 1 });
 
-    const notificationCount = sqlite
-      .prepare(
-        'SELECT COUNT(*) AS count FROM notifications WHERE user_id = 4 AND deleted_at IS NULL'
-      )
-      .get() as { count: number };
+      const notificationCount = Number(
+        (
+          await pg.query<{ count: string }>(
+            'SELECT COUNT(*) AS count FROM notifications WHERE user_id = 4 AND deleted_at IS NULL'
+          )
+        ).rows[0].count
+      );
 
-    expect(notificationCount.count).toBe(0);
+      expect(notificationCount).toBe(0);
+    } finally {
+      await close();
+    }
   });
 
   it('rejects a pending invitation', async () => {
-    const sqlite = dbWithSeed();
-    const db = createSqliteD1(sqlite);
-    const invitationId = await createPropertyInvitation(db, {
-      propertyId: 10,
-      inviteeId: 4,
-      invitedBy: 1,
-    });
+    const { pg, db, close } = await dbWithSeed();
 
-    const response = await landlordRequest(
-      sqlite,
-      `/api/landlord/invitations/${invitationId}/reject`,
-      { method: 'POST' }
-    );
+    try {
+      const invitationId = await createPropertyInvitation(db, {
+        propertyId: 10,
+        inviteeId: 4,
+        invitedBy: 1,
+      });
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ message: 'Invitation rejected' });
-    expect(
-      (
-        sqlite
-          .prepare('SELECT status FROM property_invitations WHERE id = ?')
-          .get(invitationId) as { status: string }
-      ).status
-    ).toBe('rejected');
-    expect(await findActiveAccess(db, 10, 4)).toBeNull();
+      const response = await landlordRequest(
+        db,
+        `/api/landlord/invitations/${invitationId}/reject`,
+        { method: 'POST' }
+      );
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ message: 'Invitation rejected' });
+      expect(
+        (
+          await pg.query<{ status: string }>(
+            'SELECT status FROM property_invitations WHERE id = $1',
+            [invitationId]
+          )
+        ).rows[0].status
+      ).toBe('rejected');
+      expect(await findActiveAccess(db, 10, 4)).toBeNull();
+    } finally {
+      await close();
+    }
   });
 
   it('blocks accepting or rejecting invitations addressed to someone else', async () => {
-    const sqlite = dbWithSeed();
-    const db = createSqliteD1(sqlite);
-    const invitationId = await createPropertyInvitation(db, {
-      propertyId: 10,
-      inviteeId: 3,
-      invitedBy: 1,
-    });
+    const { db, close } = await dbWithSeed();
 
-    const accept = await landlordRequest(
-      sqlite,
-      `/api/landlord/invitations/${invitationId}/accept`,
-      { method: 'POST' }
-    );
+    try {
+      const invitationId = await createPropertyInvitation(db, {
+        propertyId: 10,
+        inviteeId: 3,
+        invitedBy: 1,
+      });
 
-    expect(accept.status).toBe(404);
-    expect(await accept.json()).toEqual({ error: 'Invitation not found' });
+      const accept = await landlordRequest(db, `/api/landlord/invitations/${invitationId}/accept`, {
+        method: 'POST',
+      });
 
-    const reject = await landlordRequest(
-      sqlite,
-      `/api/landlord/invitations/${invitationId}/reject`,
-      { method: 'POST' }
-    );
+      expect(accept.status).toBe(404);
+      expect(await accept.json()).toEqual({ error: 'Invitation not found' });
 
-    expect(reject.status).toBe(404);
+      const reject = await landlordRequest(db, `/api/landlord/invitations/${invitationId}/reject`, {
+        method: 'POST',
+      });
+
+      expect(reject.status).toBe(404);
+    } finally {
+      await close();
+    }
   });
 
   it('blocks acting on a non-pending invitation', async () => {
-    const sqlite = dbWithSeed();
-    const db = createSqliteD1(sqlite);
-    const invitationId = await createPropertyInvitation(db, {
-      propertyId: 10,
-      inviteeId: 4,
-      invitedBy: 1,
-    });
-    await acceptPropertyInvitation(db, { invitationId, grantedBy: 1 });
+    const { db, close } = await dbWithSeed();
 
-    const response = await landlordRequest(
-      sqlite,
-      `/api/landlord/invitations/${invitationId}/accept`,
-      { method: 'POST' }
-    );
+    try {
+      const invitationId = await createPropertyInvitation(db, {
+        propertyId: 10,
+        inviteeId: 4,
+        invitedBy: 1,
+      });
+      await acceptPropertyInvitation(db, { invitationId, grantedBy: 1 });
 
-    expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({
-      error: 'This invitation can no longer be accepted.',
-    });
+      const response = await landlordRequest(
+        db,
+        `/api/landlord/invitations/${invitationId}/accept`,
+        { method: 'POST' }
+      );
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        error: 'This invitation can no longer be accepted.',
+      });
+    } finally {
+      await close();
+    }
   });
 
   it('blocks unverified landlords from accepting', async () => {
-    const sqlite = dbWithSeed();
-    const db = createSqliteD1(sqlite);
-    const invitationId = await createPropertyInvitation(db, {
-      propertyId: 10,
-      inviteeId: 5,
-      invitedBy: 1,
-    });
+    const { db, close } = await dbWithSeed();
 
-    const response = await app.request(
-      `http://localhost/api/landlord/invitations/${invitationId}/accept`,
-      { method: 'POST', headers: { 'X-User-ID': '5' } },
-      createEnv(sqlite)
-    );
+    try {
+      const invitationId = await createPropertyInvitation(db, {
+        propertyId: 10,
+        inviteeId: 5,
+        invitedBy: 1,
+      });
 
-    expect(response.status).toBe(403);
+      const response = await app.request(
+        `http://localhost/api/landlord/invitations/${invitationId}/accept`,
+        { method: 'POST', headers: { 'X-User-ID': '5' } },
+        createEnv(db)
+      );
+
+      expect(response.status).toBe(403);
+    } finally {
+      await close();
+    }
   });
 
   it('denies non-landlord roles', async () => {
-    const sqlite = dbWithSeed();
+    const { db, close } = await dbWithSeed();
 
-    const response = await adminRequest(sqlite, '/api/landlord/invitations');
+    try {
+      const response = await adminRequest(db, '/api/landlord/invitations');
 
-    expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({
-      error: 'Forbidden: You do not have permission to access this resource',
-    });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        error: 'Forbidden: You do not have permission to access this resource',
+      });
+    } finally {
+      await close();
+    }
   });
 });

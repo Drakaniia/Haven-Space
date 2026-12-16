@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
 import { authenticateUser, authorizeUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import {
   countUnreadNotifications,
@@ -28,11 +28,11 @@ function parsePositiveId(value: string | undefined): number | null {
 }
 
 async function requireAnyUser(c: Context<{ Bindings: Env }>) {
-  return authenticateUser(requireD1(c.env), c.req.raw, c.env.JWT_SECRET);
+  return authenticateUser(requireDb(c.env), c.req.raw, c.env.JWT_SECRET);
 }
 
 notificationRoutes.get('/api/notifications', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAnyUser(c);
   // The bell is one of the reconciling reads (spec `approve-leave-request` §4.2).
   await finalizeDueLeaveRequests(
@@ -54,7 +54,7 @@ notificationRoutes.get('/api/notifications', async c => {
 });
 
 notificationRoutes.get('/api/notifications/unread-count', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAnyUser(c);
   await finalizeDueLeaveRequests(
     db,
@@ -69,7 +69,7 @@ notificationRoutes.get('/api/notifications/unread-count', async c => {
 });
 
 notificationRoutes.patch('/api/notifications/read-all', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAnyUser(c);
 
   await markAllNotificationsRead(db, user.user_id);
@@ -78,7 +78,7 @@ notificationRoutes.patch('/api/notifications/read-all', async c => {
 });
 
 notificationRoutes.patch('/api/notifications/:id/read', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAnyUser(c);
   const notificationId = parsePositiveId(c.req.param('id'));
 
@@ -96,7 +96,7 @@ notificationRoutes.patch('/api/notifications/:id/read', async c => {
 });
 
 notificationRoutes.delete('/api/notifications/:id', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAnyUser(c);
   const notificationId = parsePositiveId(c.req.param('id'));
 
@@ -114,14 +114,14 @@ notificationRoutes.delete('/api/notifications/:id', async c => {
 });
 
 notificationRoutes.get('/api/boarder/accepted-applications', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
 
   return jsonResponse({ data: await listAcceptedApplications(db, user.user_id) });
 });
 
 notificationRoutes.get('/api/boarder/has-accepted-applications', async c => {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
   const status = await getAcceptedApplicationStatus(db, user.user_id);
 

@@ -11,7 +11,7 @@ export interface TenancyRow {
   room_number: string | null;
   monthly_rent: number;
   deposit: number;
-  house_rules: string | null;
+  house_rules: unknown;
   leave_request_status: string | null;
   leave_request_date: string | null;
   leave_request_reason: string | null;
@@ -21,7 +21,7 @@ export interface TenancyRow {
   landlord_last_name: string;
   landlord_email: string | null;
   landlord_phone: string | null;
-  landlord_is_verified: number;
+  landlord_is_verified: boolean | number;
   property_electricity_cost: number | null;
   property_water_cost: number | null;
   property_internet_cost: number | null;

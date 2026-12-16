@@ -2,7 +2,7 @@ import { hash } from 'bcryptjs';
 import type { Context, Hono } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import {
@@ -17,7 +17,7 @@ import {
 import { isEmail, normalizeEmail, passwordResetTtlSeconds, resetCode, stringField } from './shared';
 
 async function handleForgotPassword(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const body = await readJsonObject(c.req.raw);
   const email = normalizeEmail(body.email);
 
@@ -71,7 +71,7 @@ async function handleForgotPassword(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleVerifyResetCode(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const body = await readJsonObject(c.req.raw);
   const email = normalizeEmail(body.email);
   const code = stringField(body, 'code');
@@ -113,7 +113,7 @@ async function handleVerifyResetCode(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleResendResetCode(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const body = await readJsonObject(c.req.raw);
   const email = normalizeEmail(body.email);
 
@@ -153,7 +153,7 @@ async function handleResendResetCode(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleResetPassword(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const body = await readJsonObject(c.req.raw);
   const email = normalizeEmail(body.email);
   const requestId = Number.parseInt(String(body.request_id ?? ''), 10);

@@ -1,3 +1,7 @@
+import { and, count, eq, isNull, sql } from 'drizzle-orm';
+
+import { applications, boarderProfiles, landlordProfiles, type Database } from '../../../db';
+
 export interface BoarderProfileRow {
   id: number;
   user_id: number;
@@ -8,7 +12,7 @@ export interface BoarderProfileRow {
   onboarding_completed_at: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
-  search_preferences: string | null;
+  search_preferences: unknown;
 }
 
 export interface LandlordProfile {
@@ -30,80 +34,50 @@ export interface LandlordProfile {
   updated_at: string;
 }
 
-export async function ensureLandlordProfile(db: D1Database, userId: number): Promise<void> {
+const boarderProfileColumns = {
+  id: boarderProfiles.id,
+  user_id: boarderProfiles.user_id,
+  bio: boarderProfiles.bio,
+  occupation: boarderProfiles.occupation,
+  move_in_date: boarderProfiles.move_in_date,
+  onboarding_dismissed_at: boarderProfiles.onboarding_dismissed_at,
+  onboarding_completed_at: boarderProfiles.onboarding_completed_at,
+  emergency_contact_name: boarderProfiles.emergency_contact_name,
+  emergency_contact_phone: boarderProfiles.emergency_contact_phone,
+  search_preferences: boarderProfiles.search_preferences,
+};
+
+export async function ensureLandlordProfile(db: Database, userId: number): Promise<void> {
   await db
-    .prepare(
-      `
-        INSERT INTO landlord_profiles (user_id)
-        VALUES (?)
-        ON CONFLICT(user_id) DO NOTHING
-      `
-    )
-    .bind(userId)
-    .run();
+    .insert(landlordProfiles)
+    .values({ user_id: userId })
+    .onConflictDoNothing({ target: landlordProfiles.user_id });
 }
 
 export async function ensureBoarderProfile(
-  db: D1Database,
+  db: Database,
   userId: number
 ): Promise<BoarderProfileRow> {
-  const existing = await db
-    .prepare(
-      `
-        SELECT
-          id,
-          user_id,
-          bio,
-          occupation,
-          move_in_date,
-          onboarding_dismissed_at,
-          onboarding_completed_at,
-          emergency_contact_name,
-          emergency_contact_phone,
-          search_preferences
-        FROM boarder_profiles
-        WHERE user_id = ?
-        LIMIT 1
-      `
-    )
-    .bind(userId)
-    .first<BoarderProfileRow>();
+  const [existing] = await db
+    .select(boarderProfileColumns)
+    .from(boarderProfiles)
+    .where(eq(boarderProfiles.user_id, userId))
+    .limit(1);
 
   if (existing) {
     return existing;
   }
 
   await db
-    .prepare(
-      `
-        INSERT INTO boarder_profiles (user_id)
-        VALUES (?)
-      `
-    )
-    .bind(userId)
-    .run();
+    .insert(boarderProfiles)
+    .values({ user_id: userId })
+    .onConflictDoNothing({ target: boarderProfiles.user_id });
 
-  const created = await db
-    .prepare(
-      `
-        SELECT
-          id,
-          user_id,
-          bio,
-          occupation,
-          move_in_date,
-          onboarding_dismissed_at,
-          onboarding_completed_at,
-          emergency_contact_name,
-          emergency_contact_phone,
-          search_preferences
-        FROM boarder_profiles
-        WHERE user_id = ?
-        LIMIT 1
-      `
-    )
-    .bind(userId)
-    .first<BoarderProfileRow>();
+  const [created] = await db
+    .select(boarderProfileColumns)
+    .from(boarderProfiles)
+    .where(eq(boarderProfiles.user_id, userId))
+    .limit(1);
 
   if (!created) {
     throw new Error('Failed to create boarder profile');
@@ -112,162 +86,107 @@ export async function ensureBoarderProfile(
   return created;
 }
 
-export async function hasAcceptedApplication(db: D1Database, userId: number): Promise<boolean> {
-  const row = await db
-    .prepare(
-      `
-        SELECT COUNT(*) AS count
-        FROM applications
-        WHERE boarder_id = ?
-          AND status = 'accepted'
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(userId)
-    .first<{ count: number }>();
+export async function hasAcceptedApplication(db: Database, userId: number): Promise<boolean> {
+  const [row] = await db
+    .select({ count: count() })
+    .from(applications)
+    .where(
+      and(
+        eq(applications.boarder_id, userId),
+        eq(applications.status, 'accepted'),
+        isNull(applications.deleted_at)
+      )
+    );
 
   return Number(row?.count ?? 0) > 0;
 }
 
 export async function updateBoarderOnboardingAction(
-  db: D1Database,
+  db: Database,
   userId: number,
   action: string
 ): Promise<void> {
   if (action === 'dismiss') {
     await db
-      .prepare(
-        `
-          UPDATE boarder_profiles
-          SET onboarding_dismissed_at = CURRENT_TIMESTAMP,
-              updated_at = CURRENT_TIMESTAMP
-          WHERE user_id = ?
-        `
-      )
-      .bind(userId)
-      .run();
+      .update(boarderProfiles)
+      .set({
+        onboarding_dismissed_at: sql`CURRENT_TIMESTAMP`,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(boarderProfiles.user_id, userId));
     return;
   }
 
   if (action === 'complete') {
     await db
-      .prepare(
-        `
-          UPDATE boarder_profiles
-          SET onboarding_completed_at = CURRENT_TIMESTAMP,
-              updated_at = CURRENT_TIMESTAMP
-          WHERE user_id = ?
-        `
-      )
-      .bind(userId)
-      .run();
+      .update(boarderProfiles)
+      .set({
+        onboarding_completed_at: sql`CURRENT_TIMESTAMP`,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(boarderProfiles.user_id, userId));
   }
 }
 
-const BOARDER_ONBOARDING_MAP: Record<string, string> = {
-  bio: 'bio',
-  occupation: 'occupation',
-  moveInDate: 'move_in_date',
-  emergencyContactName: 'emergency_contact_name',
-  emergencyContactPhone: 'emergency_contact_phone',
-  searchPreferences: 'search_preferences',
-};
-
-const LANDLORD_ONBOARDING_MAP: Record<string, string> = {
-  businessName: 'boarding_house_name',
-  description: 'boarding_house_description',
-  bio: 'business_bio',
-  contactNumber: 'contact_number',
-  city: 'city',
-  stripeConnectId: 'stripe_connect_id',
-  verificationStatus: 'verification_status',
-  totalRooms: 'total_rooms',
-  availableRooms: 'available_rooms',
-};
-
 export async function updateBoarderOnboardingData(
-  db: D1Database,
+  db: Database,
   userId: number,
   step: string,
   data: Record<string, unknown>
 ): Promise<void> {
-  const tableMap: Record<string, Record<string, string>> = {
-    profile: BOARDER_ONBOARDING_MAP,
-    preferences: BOARDER_ONBOARDING_MAP,
-  };
-  const columnMap = tableMap[step];
-  if (!columnMap) return;
+  if (step !== 'profile' && step !== 'preferences') return;
 
-  const assignments: string[] = [];
-  const values: unknown[] = [];
-
-  for (const [key, column] of Object.entries(columnMap)) {
-    const value = data[key];
-    if (value === undefined) continue;
-    if (typeof value === 'object' && value !== null) {
-      assignments.push(`${column} = ?`);
-      values.push(JSON.stringify(value));
-    } else {
-      assignments.push(`${column} = ?`);
-      values.push(value);
-    }
+  const patch: Record<string, unknown> = {};
+  if (data.bio !== undefined) patch.bio = data.bio;
+  if (data.occupation !== undefined) patch.occupation = data.occupation;
+  if (data.moveInDate !== undefined) patch.move_in_date = data.moveInDate;
+  if (data.emergencyContactName !== undefined) {
+    patch.emergency_contact_name = data.emergencyContactName;
+  }
+  if (data.emergencyContactPhone !== undefined) {
+    patch.emergency_contact_phone = data.emergencyContactPhone;
+  }
+  if (data.searchPreferences !== undefined) {
+    patch.search_preferences = data.searchPreferences;
   }
 
-  if (assignments.length === 0) return;
+  if (Object.keys(patch).length === 0) return;
 
-  values.push(userId);
   await db
-    .prepare(
-      `
-        UPDATE boarder_profiles
-        SET ${assignments.join(', ')}, updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ?
-      `
-    )
-    .bind(...values)
-    .run();
+    .update(boarderProfiles)
+    .set({
+      ...patch,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(boarderProfiles.user_id, userId));
 }
 
 export async function updateLandlordOnboardingData(
-  db: D1Database,
+  db: Database,
   userId: number,
   step: string,
   data: Record<string, unknown>
 ): Promise<void> {
-  const tableMap: Record<string, Record<string, string>> = {
-    profile: LANDLORD_ONBOARDING_MAP,
-    property: LANDLORD_ONBOARDING_MAP,
-    verification: LANDLORD_ONBOARDING_MAP,
-  };
-  const columnMap = tableMap[step];
-  if (!columnMap) return;
+  if (step !== 'profile' && step !== 'property' && step !== 'verification') return;
 
-  const assignments: string[] = [];
-  const values: unknown[] = [];
+  const patch: Record<string, unknown> = {};
+  if (data.businessName !== undefined) patch.boarding_house_name = data.businessName;
+  if (data.description !== undefined) patch.boarding_house_description = data.description;
+  if (data.bio !== undefined) patch.business_bio = data.bio;
+  if (data.contactNumber !== undefined) patch.contact_number = data.contactNumber;
+  if (data.city !== undefined) patch.city = data.city;
+  if (data.stripeConnectId !== undefined) patch.stripe_connect_id = data.stripeConnectId;
+  if (data.verificationStatus !== undefined) patch.verification_status = data.verificationStatus;
+  if (data.totalRooms !== undefined) patch.total_rooms = data.totalRooms;
+  if (data.availableRooms !== undefined) patch.available_rooms = data.availableRooms;
 
-  for (const [key, column] of Object.entries(columnMap)) {
-    const value = data[key];
-    if (value === undefined) continue;
-    if (typeof value === 'object' && value !== null) {
-      assignments.push(`${column} = ?`);
-      values.push(JSON.stringify(value));
-    } else {
-      assignments.push(`${column} = ?`);
-      values.push(value);
-    }
-  }
+  if (Object.keys(patch).length === 0) return;
 
-  if (assignments.length === 0) return;
-
-  values.push(userId);
   await db
-    .prepare(
-      `
-        UPDATE landlord_profiles
-        SET ${assignments.join(', ')}, updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ?
-      `
-    )
-    .bind(...values)
-    .run();
+    .update(landlordProfiles)
+    .set({
+      ...patch,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(landlordProfiles.user_id, userId));
 }

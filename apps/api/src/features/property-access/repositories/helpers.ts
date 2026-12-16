@@ -1,36 +1,41 @@
-import type { D1Result } from '@cloudflare/workers-types';
-export function accessiblePropertyClause(alias?: string): string {
-  const ownerColumn = alias ? `${alias}.landlord_id` : 'landlord_id';
-  const idColumn = alias ? `${alias}.id` : 'id';
+import { sql, type SQL } from 'drizzle-orm';
 
-  return `(
-    ${ownerColumn} = ?
-    OR ${idColumn} IN (
+import { properties } from '../../../db';
+
+/**
+ * Drizzle SQL condition that is true when a property is owned by `landlordId`
+ * or has an active shared-access row in `property_access`.
+ */
+export function accessiblePropertyCondition(landlordId: number, propertyAlias?: string): SQL {
+  if (propertyAlias) {
+    const ownerCol = sql.raw(`${propertyAlias}.landlord_id`);
+    const idCol = sql.raw(`${propertyAlias}.id`);
+    return sql`(
+      ${ownerCol} = ${landlordId}
+      OR ${idCol} IN (
+        SELECT pa.property_id
+        FROM property_access pa
+        WHERE pa.landlord_id = ${landlordId} AND pa.removed_at IS NULL
+      )
+    )`;
+  }
+
+  return sql`(
+    ${properties.landlord_id} = ${landlordId}
+    OR ${properties.id} IN (
       SELECT pa.property_id
       FROM property_access pa
-      WHERE pa.landlord_id = ? AND pa.removed_at IS NULL
+      WHERE pa.landlord_id = ${landlordId} AND pa.removed_at IS NULL
     )
   )`;
 }
 
-export function insertedId(result: D1Result, label: string): number {
-  const id = Number(result.meta.last_row_id);
+export function requireInsertedId(row: { id: number } | undefined, label: string): number {
+  const id = Number(row?.id);
 
   if (!Number.isFinite(id) || id <= 0) {
     throw new Error(`${label} insert did not return an ID`);
   }
 
   return id;
-}
-
-export function firstWhere<T>(
-  db: D1Database,
-  sql: string,
-  binds: unknown[],
-  label: string
-): Promise<T | null> {
-  return db
-    .prepare(sql)
-    .bind(...binds)
-    .first<T>();
 }

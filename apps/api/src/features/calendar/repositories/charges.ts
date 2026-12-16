@@ -1,70 +1,57 @@
-import { manilaMidnight } from './helpers';
-import { LINKS } from './types';
-import type { CalendarFamily, CalendarParty } from '@haven-space/contracts/calendar';
-import {
-  DEFAULT_GRACE_DAYS,
-  addDays,
-  daysBetween,
-  isDueSoon,
-  roundMoney,
-  toDateOnly,
-} from '../../payments/repositories/helpers';
+import { and, asc, eq, getTableColumns, isNull, ne, sql } from 'drizzle-orm';
+
+import { payments, properties, rooms, users, type Database } from '../../../db';
+import { DEFAULT_GRACE_DAYS, isDueSoon, toDateOnly } from '../../payments/repositories/helpers';
 import { formatCharge, type ChargeRow } from '../../payments/repositories/types';
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
-import { manilaDateOf, partyName, roomLabel, toIsoTimestamp, inWindow } from './helpers';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
+import { inWindow, manilaMidnight, toIsoTimestamp } from './helpers';
+import { LINKS } from './types';
 import type { CalendarQuery } from './types';
-import type { CalendarEvent } from '@haven-space/contracts/calendar';
-
-/* ------------------------------------------------------------- queries ------- */
-
-const CHARGE_CALENDAR_SELECT = `
-  pay.*,
-  pr.title AS property_title,
-  COALESCE(pr.late_fee_grace_days, ${DEFAULT_GRACE_DAYS}) AS grace_days,
-  COALESCE(r.room_number, r.title) AS room_title,
-  u.first_name AS boarder_first_name,
-  u.last_name AS boarder_last_name
-`;
+import type { CalendarEvent, CalendarFamily, CalendarParty } from '@haven-space/contracts/calendar';
 
 export async function listChargeEvents(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   query: CalendarQuery,
   referenceDate: string
 ): Promise<CalendarEvent[]> {
-  const clauses = [
-    'pr.deleted_at IS NULL',
-    accessiblePropertyClause('pr'),
-    "pay.status <> 'cancelled'",
-    `((pay.due_date >= ? AND pay.due_date < ?) OR (pay.paid_date IS NOT NULL AND pay.paid_date >= ? AND pay.paid_date < ?))`,
+  const conditions = [
+    isNull(properties.deleted_at),
+    accessiblePropertyCondition(landlordId),
+    ne(payments.status, 'cancelled'),
+    sql`(
+      (${payments.due_date} >= ${query.from} AND ${payments.due_date} < ${query.to})
+      OR (
+        ${payments.paid_date} IS NOT NULL
+        AND to_char(${payments.paid_date} AT TIME ZONE 'UTC', 'YYYY-MM-DD') >= ${query.from}
+        AND to_char(${payments.paid_date} AT TIME ZONE 'UTC', 'YYYY-MM-DD') < ${query.to}
+      )
+    )`,
   ];
-  const binds: unknown[] = [landlordId, landlordId, query.from, query.to, query.from, query.to];
 
   if (query.propertyId) {
-    clauses.push('pay.property_id = ?');
-    binds.push(query.propertyId);
+    conditions.push(eq(payments.property_id, query.propertyId));
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT ${CHARGE_CALENDAR_SELECT}
-        FROM payments pay
-        JOIN properties pr ON pay.property_id = pr.id
-        LEFT JOIN rooms r ON pay.room_id = r.id
-        LEFT JOIN users u ON pay.boarder_id = u.id
-        WHERE ${clauses.join(' AND ')}
-        ORDER BY pay.due_date ASC, pay.id ASC
-      `
-    )
-    .bind(...binds)
-    .all<ChargeRow>();
+  const rows = await db
+    .select({
+      ...getTableColumns(payments),
+      property_title: properties.title,
+      grace_days: sql<number>`COALESCE(${properties.late_fee_grace_days}, ${DEFAULT_GRACE_DAYS})`,
+      room_title: sql<string | null>`COALESCE(${rooms.room_number}, ${rooms.title})`,
+      boarder_first_name: users.first_name,
+      boarder_last_name: users.last_name,
+    })
+    .from(payments)
+    .innerJoin(properties, eq(payments.property_id, properties.id))
+    .leftJoin(rooms, eq(payments.room_id, rooms.id))
+    .leftJoin(users, eq(payments.boarder_id, users.id))
+    .where(and(...conditions))
+    .orderBy(asc(payments.due_date), asc(payments.id));
 
   const events: CalendarEvent[] = [];
 
-  for (const row of result.results ?? []) {
-    // The ledger's own derivation — the calendar and `/landlord/payments` can
-    // never disagree about whether a charge is overdue (spec §3.4/D6).
+  for (const row of rows as unknown as ChargeRow[]) {
     const charge = formatCharge(row, referenceDate, []);
     const subject = charge.boarder_name ?? `Boarder ${charge.boarder_id}`;
     const boarder: CalendarParty | null = charge.boarder_name

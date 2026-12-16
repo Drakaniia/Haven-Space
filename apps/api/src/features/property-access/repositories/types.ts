@@ -30,7 +30,7 @@ export interface InviteeLandlordRow {
   last_name: string;
   email: string;
   role: string;
-  is_verified: number;
+  is_verified: boolean;
   account_status: string;
 }
 

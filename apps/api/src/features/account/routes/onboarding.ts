@@ -2,7 +2,7 @@ import type { Context, Hono } from 'hono';
 
 import type { Env } from '../../../env';
 import { authenticateUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { isJsonRecord, readJsonObject } from '../../../lib/validation';
 import { z } from 'zod';
@@ -17,7 +17,7 @@ import {
 import { stringField } from './shared';
 
 async function handleOnboardingStatus(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authenticateUser(db, c.req.raw, c.env.JWT_SECRET);
 
   if (user.role !== 'boarder') {
@@ -49,7 +49,7 @@ async function handleOnboardingStatus(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleUpdateOnboarding(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authenticateUser(db, c.req.raw, c.env.JWT_SECRET);
 
   if (user.role !== 'boarder') {
@@ -109,7 +109,7 @@ const LANDLORD_ONBOARDING_SCHEMA = z.object({
   verificationStatus: z.string().optional(),
 });
 async function handleOnboardingDataUpdate(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authenticateUser(db, c.req.raw, c.env.JWT_SECRET);
 
   if (user.role !== 'boarder' && user.role !== 'landlord') {

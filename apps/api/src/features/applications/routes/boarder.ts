@@ -1,9 +1,10 @@
 import type { Context } from 'hono';
 
+import type { Database } from '../../../db';
 import type { Env } from '../../../env';
 import { canTransition } from '../application-status';
 import { authorizeUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import {
   cancelOtherBoarderApplications,
@@ -31,7 +32,7 @@ import {
 } from './shared';
 
 export async function handleListBoarderApplications(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
   const applications = await listBoarderApplications(db, user.user_id);
 
@@ -39,7 +40,7 @@ export async function handleListBoarderApplications(c: Context<{ Bindings: Env }
 }
 
 export async function handleCreateApplication(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
   const body = await readApplicationJson(c.req.raw);
 
@@ -130,7 +131,7 @@ export async function handleCreateApplication(c: Context<{ Bindings: Env }>) {
 }
 
 export async function handleWithdrawApplication(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
   const applicationId = parseRouteId(c.req.param('id'));
 
@@ -175,7 +176,7 @@ export async function handleWithdrawApplication(c: Context<{ Bindings: Env }>) {
  * A joint application (issue #101) lives or dies as a pair: the landlord never
  * sees half of it. Withdraws the remaining live members and tells them why.
  */
-async function withdrawJointPartners(db: D1Database, proposalId: number, reason: string) {
+async function withdrawJointPartners(db: Database, proposalId: number, reason: string) {
   for (const member of await listLinkedApplications(db, proposalId)) {
     if (!canTransition(member.status, 'cancelled')) {
       continue;
@@ -193,7 +194,7 @@ async function withdrawJointPartners(db: D1Database, proposalId: number, reason:
 }
 
 export async function handleConfirmBooking(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authorizeUser(db, c.req.raw, ['boarder'], c.env.JWT_SECRET);
   const applicationId = parseRouteId(c.req.param('id'));
   const body = await readApplicationJson(c.req.raw);

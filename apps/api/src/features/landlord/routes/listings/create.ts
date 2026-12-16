@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 
 import type { Env } from '../../../../env';
-import { requireD1 } from '../../../../lib/d1';
+import { requireDb } from '../../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../../lib/http';
 import { readJsonObject } from '../../../../lib/validation';
 import {
@@ -22,7 +22,7 @@ import {
 import { listingRooms, minStayFromBody, requiredFieldErrors } from './drafts';
 
 export async function handleCreateListing(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {
@@ -85,7 +85,7 @@ export async function handleCreateListing(c: Context<{ Bindings: Env }>) {
     deposit: propertyDeposit,
     advance: stringValue(body, 'propertyAdvance', '1 month') || '1 month',
     minStay: minStayFromBody(body, '1 month or longer'),
-    houseRules: JSON.stringify([]),
+    houseRules: [],
     genderPreference: stringValue(body, 'genderPreference', 'any') || 'any',
     propertyRules: stringValue(body, 'propertyRules'),
   });
@@ -141,7 +141,7 @@ export async function handleCreateListing(c: Context<{ Bindings: Env }>) {
 }
 
 export async function handleCreateLandlordPropertyAlias(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {

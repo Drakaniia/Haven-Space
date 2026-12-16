@@ -1,87 +1,66 @@
-import type { D1Database } from '@cloudflare/workers-types';
-import type {
-  AccessHistoryEventType,
-  AccessHistoryEvent,
-  PropertyInvitationRow,
-  PropertyAccessRow,
-} from './types.js';
+import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm';
+
+import { notifications, propertyAccess, propertyInvitations, type Database } from '../../../db';
+import type { AccessHistoryEvent } from './types.js';
 
 export async function listPropertyAccessHistory(
-  db: D1Database,
+  db: Database,
   input: { propertyId?: number; landlordId?: number }
 ): Promise<AccessHistoryEvent[]> {
-  const invitationConditions = ['pi.deleted_at IS NULL'];
-  const invitationBinds: unknown[] = [];
-
+  const invitationConds: SQL[] = [isNull(propertyInvitations.deleted_at)];
   if (input.propertyId) {
-    invitationConditions.push('pi.property_id = ?');
-    invitationBinds.push(input.propertyId);
+    invitationConds.push(eq(propertyInvitations.property_id, input.propertyId));
   }
-
   if (input.landlordId) {
-    invitationConditions.push('pi.invitee_id = ?');
-    invitationBinds.push(input.landlordId);
+    invitationConds.push(eq(propertyInvitations.invitee_id, input.landlordId));
   }
 
   const invitationRows = await db
-    .prepare(
-      `
-        SELECT
-          pi.id,
-          pi.property_id,
-          pi.invitee_id,
-          pi.invited_by,
-          pi.status,
-          pi.accepted_at,
-          pi.rejected_at,
-          pi.revoked_at,
-          pi.revoked_by,
-          pi.created_at
-        FROM property_invitations pi
-        WHERE ${invitationConditions.join(' AND ')}
-        ORDER BY pi.created_at ASC
-      `
-    )
-    .bind(...invitationBinds)
-    .all<PropertyInvitationRow>();
+    .select({
+      id: propertyInvitations.id,
+      property_id: propertyInvitations.property_id,
+      invitee_id: propertyInvitations.invitee_id,
+      invited_by: propertyInvitations.invited_by,
+      status: propertyInvitations.status,
+      accepted_at: propertyInvitations.accepted_at,
+      rejected_at: propertyInvitations.rejected_at,
+      revoked_at: propertyInvitations.revoked_at,
+      revoked_by: propertyInvitations.revoked_by,
+      created_at: propertyInvitations.created_at,
+    })
+    .from(propertyInvitations)
+    .where(and(...invitationConds))
+    .orderBy(asc(propertyInvitations.created_at));
 
-  const accessConditions: string[] = [];
-  const accessBinds: unknown[] = [];
-
+  const accessConds: SQL[] = [];
   if (input.propertyId) {
-    accessConditions.push('pa.property_id = ?');
-    accessBinds.push(input.propertyId);
+    accessConds.push(eq(propertyAccess.property_id, input.propertyId));
   }
-
   if (input.landlordId) {
-    accessConditions.push('pa.landlord_id = ?');
-    accessBinds.push(input.landlordId);
+    accessConds.push(eq(propertyAccess.landlord_id, input.landlordId));
   }
 
-  const accessWhere = accessConditions.length > 0 ? `WHERE ${accessConditions.join(' AND ')}` : '';
-  const accessRows = await db
-    .prepare(
-      `
-        SELECT
-          pa.id,
-          pa.property_id,
-          pa.landlord_id,
-          pa.granted_by,
-          pa.invitation_id,
-          pa.granted_at,
-          pa.removed_at,
-          pa.removed_by
-        FROM property_access pa
-        ${accessWhere}
-        ORDER BY pa.granted_at ASC
-      `
-    )
-    .bind(...accessBinds)
-    .all<PropertyAccessRow>();
+  const accessQuery = db
+    .select({
+      id: propertyAccess.id,
+      property_id: propertyAccess.property_id,
+      landlord_id: propertyAccess.landlord_id,
+      granted_by: propertyAccess.granted_by,
+      invitation_id: propertyAccess.invitation_id,
+      granted_at: propertyAccess.granted_at,
+      removed_at: propertyAccess.removed_at,
+      removed_by: propertyAccess.removed_by,
+    })
+    .from(propertyAccess);
+
+  const accessRows =
+    accessConds.length > 0
+      ? await accessQuery.where(and(...accessConds)).orderBy(asc(propertyAccess.granted_at))
+      : await accessQuery.orderBy(asc(propertyAccess.granted_at));
 
   const events: AccessHistoryEvent[] = [];
 
-  for (const row of invitationRows.results ?? []) {
+  for (const row of invitationRows) {
     events.push({
       type: 'invitation_sent',
       invitation_id: Number(row.id),
@@ -129,7 +108,7 @@ export async function listPropertyAccessHistory(
     }
   }
 
-  for (const row of accessRows.results ?? []) {
+  for (const row of accessRows) {
     events.push({
       type: 'access_granted',
       invitation_id: row.invitation_id === null ? null : Number(row.invitation_id),
@@ -157,7 +136,7 @@ export async function listPropertyAccessHistory(
 }
 
 export async function createPropertyInvitationNotification(
-  db: D1Database,
+  db: Database,
   input: {
     inviteeId: number;
     invitationId: number;
@@ -166,49 +145,43 @@ export async function createPropertyInvitationNotification(
     invitedByName: string;
   }
 ): Promise<void> {
-  await db
-    .prepare(
-      `
-        INSERT INTO notifications (user_id, type, title, message, metadata)
-        VALUES (?, 'property_invitation', 'Property access invitation', ?, ?)
-      `
-    )
-    .bind(
-      input.inviteeId,
-      `${input.invitedByName} invited you to manage "${input.propertyName}".`,
-      JSON.stringify({
-        invitation_id: input.invitationId,
-        property_id: input.propertyId,
-        property_name: input.propertyName,
-        invited_by_name: input.invitedByName,
-      })
-    )
-    .run();
+  await db.insert(notifications).values({
+    user_id: input.inviteeId,
+    type: 'property_invitation',
+    title: 'Property access invitation',
+    message: `${input.invitedByName} invited you to manage "${input.propertyName}".`,
+    metadata: {
+      invitation_id: input.invitationId,
+      property_id: input.propertyId,
+      property_name: input.propertyName,
+      invited_by_name: input.invitedByName,
+    },
+  });
 }
 
 export async function deleteInvitationNotifications(
-  db: D1Database,
+  db: Database,
   inviteeId: number,
   invitationId: number
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE notifications
-        SET deleted_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ?
-          AND type = 'property_invitation'
-          AND deleted_at IS NULL
-          AND json_extract(metadata, '$.invitation_id') = ?
-      `
-    )
-    .bind(inviteeId, invitationId)
-    .run();
+    .update(notifications)
+    .set({
+      deleted_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(notifications.user_id, inviteeId),
+        eq(notifications.type, 'property_invitation'),
+        isNull(notifications.deleted_at),
+        sql`(${notifications.metadata}->>'invitation_id')::int = ${invitationId}`
+      )
+    );
 }
 
 export async function createPropertyAccessRemovedNotification(
-  db: D1Database,
+  db: Database,
   input: {
     landlordId: number;
     propertyId: number;
@@ -220,25 +193,23 @@ export async function createPropertyAccessRemovedNotification(
   const actor = input.removedByName?.trim() || undefined;
   const reason = input.reason?.trim() || undefined;
   const message = actor
-    ? `${actor} removed your access to "${input.propertyName}". Your rooms, tenants and payments stay with the property.${reason ? ` Reason: ${reason}` : ''}`
+    ? `${actor} removed your access to "${
+        input.propertyName
+      }". Your rooms, tenants and payments stay with the property.${
+        reason ? ` Reason: ${reason}` : ''
+      }`
     : `Your access to "${input.propertyName}" has been removed.`;
 
-  await db
-    .prepare(
-      `
-        INSERT INTO notifications (user_id, type, title, message, metadata)
-        VALUES (?, 'property_access_removed', 'Access removed', ?, ?)
-      `
-    )
-    .bind(
-      input.landlordId,
-      message,
-      JSON.stringify({
-        property_id: input.propertyId,
-        property_name: input.propertyName,
-        ...(actor ? { removed_by_name: actor } : {}),
-        ...(reason ? { reason } : {}),
-      })
-    )
-    .run();
+  await db.insert(notifications).values({
+    user_id: input.landlordId,
+    type: 'property_access_removed',
+    title: 'Access removed',
+    message,
+    metadata: {
+      property_id: input.propertyId,
+      property_name: input.propertyName,
+      ...(actor ? { removed_by_name: actor } : {}),
+      ...(reason ? { reason } : {}),
+    },
+  });
 }

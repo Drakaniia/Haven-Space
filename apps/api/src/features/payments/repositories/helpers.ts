@@ -101,7 +101,10 @@ export function toDateOnly(value: string | null | undefined): string {
 }
 
 /** Resolves a SQL UTC timestamp or date string into an Asia/Manila `YYYY-MM-DD` date. */
-export function manilaDateFromSql(value: string | null | undefined, now: Date = new Date()): string {
+export function manilaDateFromSql(
+  value: string | null | undefined,
+  now: Date = new Date()
+): string {
   const raw = (value ?? '').trim();
 
   if (!raw) {
@@ -113,7 +116,12 @@ export function manilaDateFromSql(value: string | null | undefined, now: Date = 
   }
 
   const iso = raw.includes('T') ? raw : raw.replace(' ', 'T');
-  const parsed = new Date(iso.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`);
+  const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso)
+    ? iso
+    : /[+-]\d{2}$/.test(iso)
+    ? `${iso}:00`
+    : `${iso}Z`;
+  const parsed = new Date(normalized);
 
   return Number.isNaN(parsed.getTime()) ? manilaToday(now) : manilaToday(parsed);
 }

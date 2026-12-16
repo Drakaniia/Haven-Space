@@ -1,7 +1,8 @@
 import type { Context } from 'hono';
 
+import type { Database } from '../../../../db';
 import type { Env } from '../../../../env';
-import { requireD1 } from '../../../../lib/d1';
+import { requireDb } from '../../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../../lib/http';
 import { deleteUploadThingFileByUrl } from '../../../../lib/uploadthing';
 import { readJsonObject, type JsonRecord } from '../../../../lib/validation';
@@ -37,7 +38,7 @@ import {
 import { minStayFromBody, normalizeListingStatus, updateRoomTitle } from './drafts';
 
 async function updateListingAddressIfNeeded(
-  db: D1Database,
+  db: Database,
   body: JsonRecord,
   property: LandlordPropertyUpdateRow
 ): Promise<void> {
@@ -88,7 +89,7 @@ async function updateListingAddressIfNeeded(
 }
 
 async function updateListingAmenitiesIfNeeded(
-  db: D1Database,
+  db: Database,
   body: JsonRecord,
   propertyId: number
 ): Promise<void> {
@@ -108,7 +109,7 @@ async function updateListingAmenitiesIfNeeded(
 }
 
 async function updateListingRoomsIfNeeded(
-  db: D1Database,
+  db: Database,
   body: JsonRecord,
   property: LandlordPropertyUpdateRow,
   landlordId: number
@@ -170,7 +171,7 @@ async function updateListingRoomsIfNeeded(
 
 async function updateListingPhotosIfNeeded(
   env: Env,
-  db: D1Database,
+  db: Database,
   body: JsonRecord,
   propertyId: number
 ): Promise<void> {
@@ -217,7 +218,7 @@ async function updateListingPhotosIfNeeded(
 }
 
 export async function handleUpdateListing(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {

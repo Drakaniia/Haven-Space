@@ -1,3 +1,6 @@
+import { eq, sql } from 'drizzle-orm';
+
+import { paidAmenities, tenancyAmenities, type Database } from '../../../db';
 import {
   assertSlotCapacity,
   findCatalogItem,
@@ -9,28 +12,23 @@ import { roundMoney } from './helpers';
 import { insertNotification } from './notify';
 
 export async function rejectTenancyAmenity(
-  db: D1Database,
+  db: Database,
   subscriptionId: number,
   landlordId: number,
   reason?: string | null
 ): Promise<TenancyAmenityDto> {
-  const row = await db
-    .prepare(
-      `
-        SELECT ta.id, ta.property_id, ta.boarder_id, ta.status, pa.name AS amenity_name
-        FROM tenancy_amenities ta
-        JOIN paid_amenities pa ON ta.paid_amenity_id = pa.id
-        WHERE ta.id = ?
-      `
-    )
-    .bind(subscriptionId)
-    .first<{
-      id: number;
-      property_id: number;
-      boarder_id: number;
-      status: string;
-      amenity_name: string;
-    }>();
+  const [row] = await db
+    .select({
+      id: tenancyAmenities.id,
+      property_id: tenancyAmenities.property_id,
+      boarder_id: tenancyAmenities.boarder_id,
+      status: tenancyAmenities.status,
+      amenity_name: paidAmenities.name,
+    })
+    .from(tenancyAmenities)
+    .innerJoin(paidAmenities, eq(tenancyAmenities.paid_amenity_id, paidAmenities.id))
+    .where(eq(tenancyAmenities.id, subscriptionId))
+    .limit(1);
 
   if (!row || !(await findLandlordOwnedProperty(db, Number(row.property_id), landlordId))) {
     throw new AmenityRuleError(404, 'not_found', 'Request not found');
@@ -41,19 +39,15 @@ export async function rejectTenancyAmenity(
   }
 
   await db
-    .prepare(
-      `
-        UPDATE tenancy_amenities
-        SET status = 'rejected',
-            rejection_reason = ?,
-            approved_by = ?,
-            approved_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(reason || null, landlordId, subscriptionId)
-    .run();
+    .update(tenancyAmenities)
+    .set({
+      status: 'rejected',
+      rejection_reason: reason || null,
+      approved_by: landlordId,
+      approved_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(tenancyAmenities.id, subscriptionId));
 
   await insertNotification(db, {
     userId: Number(row.boarder_id),
@@ -65,28 +59,22 @@ export async function rejectTenancyAmenity(
     metadata: { tenancy_amenity_id: subscriptionId },
   });
 
-  const rows = await listSubscriptions(db, 'ta.id = ?', [subscriptionId]);
+  const rows = await listSubscriptions(db, eq(tenancyAmenities.id, subscriptionId));
 
   return rows[0];
 }
 
 export async function updateTenancyAmenity(
-  db: D1Database,
+  db: Database,
   subscriptionId: number,
   landlordId: number,
   patch: { unit_price_snapshot?: number; quantity?: number }
 ): Promise<TenancyAmenityDto> {
-  const row = await db
-    .prepare('SELECT * FROM tenancy_amenities WHERE id = ?')
-    .bind(subscriptionId)
-    .first<{
-      id: number;
-      paid_amenity_id: number;
-      property_id: number;
-      status: string;
-      quantity: number;
-      unit_price_snapshot: number | string;
-    }>();
+  const [row] = await db
+    .select()
+    .from(tenancyAmenities)
+    .where(eq(tenancyAmenities.id, subscriptionId))
+    .limit(1);
 
   if (!row || !(await findLandlordOwnedProperty(db, Number(row.property_id), landlordId))) {
     throw new AmenityRuleError(404, 'not_found', 'Subscription not found');
@@ -121,30 +109,34 @@ export async function updateTenancyAmenity(
       : roundMoney(Number(row.unit_price_snapshot));
 
   await db
-    .prepare(
-      `
-        UPDATE tenancy_amenities
-        SET quantity = ?, unit_price_snapshot = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(nextQty, nextPrice, subscriptionId)
-    .run();
+    .update(tenancyAmenities)
+    .set({
+      quantity: nextQty,
+      unit_price_snapshot: nextPrice,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(tenancyAmenities.id, subscriptionId));
 
-  const rows = await listSubscriptions(db, 'ta.id = ?', [subscriptionId]);
+  const rows = await listSubscriptions(db, eq(tenancyAmenities.id, subscriptionId));
 
   return rows[0];
 }
 
 export async function cancelTenancyAmenity(
-  db: D1Database,
+  db: Database,
   subscriptionId: number,
   actor: { role: 'landlord' | 'boarder'; userId: number }
 ): Promise<TenancyAmenityDto> {
-  const row = await db
-    .prepare('SELECT id, property_id, boarder_id, status FROM tenancy_amenities WHERE id = ?')
-    .bind(subscriptionId)
-    .first<{ id: number; property_id: number; boarder_id: number; status: string }>();
+  const [row] = await db
+    .select({
+      id: tenancyAmenities.id,
+      property_id: tenancyAmenities.property_id,
+      boarder_id: tenancyAmenities.boarder_id,
+      status: tenancyAmenities.status,
+    })
+    .from(tenancyAmenities)
+    .where(eq(tenancyAmenities.id, subscriptionId))
+    .limit(1);
 
   if (!row) {
     throw new AmenityRuleError(404, 'not_found', 'Subscription not found');
@@ -166,19 +158,15 @@ export async function cancelTenancyAmenity(
   }
 
   await db
-    .prepare(
-      `
-        UPDATE tenancy_amenities
-        SET status = 'cancelled',
-            cancelled_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(subscriptionId)
-    .run();
+    .update(tenancyAmenities)
+    .set({
+      status: 'cancelled',
+      cancelled_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(tenancyAmenities.id, subscriptionId));
 
-  const rows = await listSubscriptions(db, 'ta.id = ?', [subscriptionId]);
+  const rows = await listSubscriptions(db, eq(tenancyAmenities.id, subscriptionId));
 
   return rows[0];
 }

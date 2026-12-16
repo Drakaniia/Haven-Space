@@ -1,3 +1,7 @@
+import { and, between, eq, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+
+import { addresses, properties, type Database } from '../../../db';
+
 export interface SimilarPropertyReferenceRow {
   price: number;
   city: string | null;
@@ -19,29 +23,28 @@ export interface SimilarPropertyRow {
 }
 
 export async function listSimilarPublicListings(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   limit: number
 ): Promise<SimilarPropertyRow[] | null> {
-  const currentProperty = await db
-    .prepare(
-      `
-        SELECT
-          p.price,
-          a.city,
-          a.province,
-          p.landlord_id
-        FROM properties p
-        LEFT JOIN addresses a ON p.address_id = a.id
-        WHERE p.id = ?
-          AND p.deleted_at IS NULL
-          AND p.listing_moderation_status = 'published'
-          AND p.status IN ('available', 'active')
-        LIMIT 1
-      `
+  const [currentProperty] = await db
+    .select({
+      price: properties.price,
+      city: addresses.city,
+      province: addresses.province,
+      landlord_id: properties.landlord_id,
+    })
+    .from(properties)
+    .leftJoin(addresses, eq(properties.address_id, addresses.id))
+    .where(
+      and(
+        eq(properties.id, propertyId),
+        isNull(properties.deleted_at),
+        eq(properties.listing_moderation_status, 'published'),
+        inArray(properties.status, ['available', 'active'])
+      )
     )
-    .bind(propertyId)
-    .first<SimilarPropertyReferenceRow>();
+    .limit(1);
 
   if (!currentProperty) {
     return null;
@@ -51,55 +54,54 @@ export async function listSimilarPublicListings(
   const minPrice = price * 0.4;
   const maxPrice = price * 2.5;
 
-  const result = await db
-    .prepare(
-      `
-        SELECT
-          p.id,
-          p.title,
-          p.description,
-          p.price,
-          a.address_line_1 as address,
-          a.city,
-          a.province,
-          0 as rating,
-          0 as review_count,
-          (
-            SELECT photo_url
-            FROM property_photos
-            WHERE property_id = p.id
-              AND is_cover = 1
-            LIMIT 1
-          ) as cover_image
-        FROM properties p
-        LEFT JOIN addresses a ON p.address_id = a.id
-        WHERE p.id != ?
-          AND p.deleted_at IS NULL
-          AND p.listing_moderation_status = 'published'
-          AND p.status IN ('available', 'active')
-          AND p.price BETWEEN ? AND ?
-          AND (
-            a.city = ? OR
-            a.province = ?
-          )
-        ORDER BY
-          CASE WHEN a.city = ? THEN 0 ELSE 1 END,
-          rating DESC,
-          ABS(p.price - ?) ASC
-        LIMIT ?
-      `
-    )
-    .bind(
-      propertyId,
-      minPrice,
-      maxPrice,
-      currentProperty.city,
-      currentProperty.province,
-      currentProperty.city,
-      price,
-      limit
-    )
-    .all<SimilarPropertyRow>();
+  const locationConditions: SQL[] = [];
+  if (currentProperty.city !== null) {
+    locationConditions.push(eq(addresses.city, currentProperty.city));
+  }
+  if (currentProperty.province !== null) {
+    locationConditions.push(eq(addresses.province, currentProperty.province));
+  }
 
-  return result.results ?? [];
+  if (locationConditions.length === 0) {
+    return [];
+  }
+
+  const cityPriority =
+    currentProperty.city !== null
+      ? sql`CASE WHEN ${addresses.city} = ${currentProperty.city} THEN 0 ELSE 1 END`
+      : sql`1`;
+
+  return await db
+    .select({
+      id: properties.id,
+      title: properties.title,
+      description: properties.description,
+      price: properties.price,
+      address: addresses.address_line_1,
+      city: addresses.city,
+      province: addresses.province,
+      rating: sql<number>`0`,
+      review_count: sql<number>`0`,
+      cover_image: sql<string | null>`(
+        SELECT photo_url
+        FROM property_photos
+        WHERE property_id = ${properties.id}
+          AND is_cover = true
+        LIMIT 1
+      )`,
+    })
+    .from(properties)
+    .leftJoin(addresses, eq(properties.address_id, addresses.id))
+    .where(
+      and(
+        ne(properties.id, propertyId),
+        isNull(properties.deleted_at),
+        eq(properties.listing_moderation_status, 'published'),
+        inArray(properties.status, ['available', 'active']),
+        between(properties.price, minPrice, maxPrice),
+        or(...locationConditions)
+      )
+    )
+    .orderBy(cityPriority, sql`ABS(${properties.price} - ${price}) ASC`)
+    .limit(limit);
 }

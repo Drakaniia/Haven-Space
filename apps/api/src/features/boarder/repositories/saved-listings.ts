@@ -1,3 +1,7 @@
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+
+import { addresses, properties, rooms, savedListings, users, type Database } from '../../../db';
+
 export interface SavedListingRow {
   saved_listing_id: number;
   saved_at: string;
@@ -37,117 +41,115 @@ export interface SaveableRoomRow {
 }
 
 export async function listSavedListingsForBoarder(
-  db: D1Database,
+  db: Database,
   boarderId: number
 ): Promise<SavedListingRow[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT
-          sl.id as saved_listing_id,
-          sl.saved_at,
-          p.id as property_id,
-          p.title as property_title,
-          p.description as property_description,
-          a.address_line_1 as address,
-          a.latitude,
-          a.longitude,
-          p.price as property_price,
-          p.status as property_status,
-          (
-            SELECT photo_url
-            FROM property_photos
-            WHERE property_id = p.id
-              AND is_cover = 1
-            LIMIT 1
-          ) as cover_image,
-          r.id as room_id,
-          r.title as room_title,
-          r.price as room_price,
-          r.status as room_status,
-          trim(u.first_name || ' ' || u.last_name) as landlord_name,
-          u.email as landlord_email
-        FROM saved_listings sl
-        INNER JOIN properties p ON sl.property_id = p.id
-        INNER JOIN addresses a ON p.address_id = a.id
-        INNER JOIN users u ON p.landlord_id = u.id
-        LEFT JOIN rooms r ON sl.room_id = r.id
-        WHERE sl.boarder_id = ?
-          AND sl.deleted_at IS NULL
-          AND p.deleted_at IS NULL
-          -- Available only (edit-listing-property-info D17/R13): a saved listing
-          -- the landlord has since unpublished or left as a draft must disappear.
-          AND p.status IN ('available', 'active')
-          AND p.listing_moderation_status = 'published'
-        ORDER BY sl.saved_at DESC
-      `
+  return await db
+    .select({
+      saved_listing_id: savedListings.id,
+      saved_at: savedListings.saved_at,
+      property_id: properties.id,
+      property_title: properties.title,
+      property_description: properties.description,
+      address: addresses.address_line_1,
+      latitude: addresses.latitude,
+      longitude: addresses.longitude,
+      property_price: properties.price,
+      property_status: properties.status,
+      cover_image: sql<string | null>`(
+        SELECT photo_url
+        FROM property_photos
+        WHERE property_id = ${properties.id}
+          AND is_cover = true
+        LIMIT 1
+      )`,
+      room_id: rooms.id,
+      room_title: rooms.title,
+      room_price: rooms.price,
+      room_status: rooms.status,
+      landlord_name: sql<string>`trim(${users.first_name} || ' ' || ${users.last_name})`,
+      landlord_email: users.email,
+    })
+    .from(savedListings)
+    .innerJoin(properties, eq(savedListings.property_id, properties.id))
+    .innerJoin(addresses, eq(properties.address_id, addresses.id))
+    .innerJoin(users, eq(properties.landlord_id, users.id))
+    .leftJoin(rooms, eq(savedListings.room_id, rooms.id))
+    .where(
+      and(
+        eq(savedListings.boarder_id, boarderId),
+        isNull(savedListings.deleted_at),
+        isNull(properties.deleted_at),
+        // Available only (edit-listing-property-info D17/R13): a saved listing
+        // the landlord has since unpublished or left as a draft must disappear.
+        inArray(properties.status, ['available', 'active']),
+        eq(properties.listing_moderation_status, 'published')
+      )
     )
-    .bind(boarderId)
-    .all<SavedListingRow>();
-
-  return result.results ?? [];
+    .orderBy(desc(savedListings.saved_at));
 }
 
 export async function findSavedListingStatus(
-  db: D1Database,
+  db: Database,
   boarderId: number,
   propertyId: number
 ): Promise<SavedListingStatusRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id, saved_at
-        FROM saved_listings
-        WHERE boarder_id = ?
-          AND property_id = ?
-          AND deleted_at IS NULL
-        LIMIT 1
-      `
+  const [row] = await db
+    .select({
+      id: savedListings.id,
+      saved_at: savedListings.saved_at,
+    })
+    .from(savedListings)
+    .where(
+      and(
+        eq(savedListings.boarder_id, boarderId),
+        eq(savedListings.property_id, propertyId),
+        isNull(savedListings.deleted_at)
+      )
     )
-    .bind(boarderId, propertyId)
-    .first<SavedListingStatusRow>();
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function findSaveableProperty(
-  db: D1Database,
+  db: Database,
   propertyId: number
 ): Promise<SaveablePropertyRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id, title, status, listing_moderation_status
-        FROM properties
-        WHERE id = ?
-          AND deleted_at IS NULL
-        LIMIT 1
-      `
-    )
-    .bind(propertyId)
-    .first<SaveablePropertyRow>();
+  const [row] = await db
+    .select({
+      id: properties.id,
+      title: properties.title,
+      status: properties.status,
+      listing_moderation_status: properties.listing_moderation_status,
+    })
+    .from(properties)
+    .where(and(eq(properties.id, propertyId), isNull(properties.deleted_at)))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function findRoomForProperty(
-  db: D1Database,
+  db: Database,
   roomId: number,
   propertyId: number
 ): Promise<SaveableRoomRow | null> {
-  return await db
-    .prepare(
-      `
-        SELECT id, title, status
-        FROM rooms
-        WHERE id = ?
-          AND property_id = ?
-          AND deleted_at IS NULL
-        LIMIT 1
-      `
-    )
-    .bind(roomId, propertyId)
-    .first<SaveableRoomRow>();
+  const [row] = await db
+    .select({
+      id: rooms.id,
+      title: rooms.title,
+      status: rooms.status,
+    })
+    .from(rooms)
+    .where(and(eq(rooms.id, roomId), eq(rooms.property_id, propertyId), isNull(rooms.deleted_at)))
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function createSavedListing(
-  db: D1Database,
+  db: Database,
   boarderId: number,
   propertyId: number,
   roomId: number | null
@@ -157,69 +159,60 @@ export async function createSavedListing(
   // saved_listings carries UNIQUE(boarder_id, property_id) but deletes are soft
   // (deleted_at), so re-saving an unsaved listing must revive the old row — a
   // plain INSERT would violate the unique index and surface as a 500.
-  const revived = await db
-    .prepare(
-      `
-        UPDATE saved_listings
-        SET room_id = ?, saved_at = ?, deleted_at = NULL
-        WHERE boarder_id = ?
-          AND property_id = ?
-          AND deleted_at IS NOT NULL
-      `
-    )
-    .bind(roomId, savedAt, boarderId, propertyId)
-    .run();
-
-  if ((revived.meta.changes ?? 0) > 0) {
-    const row = await db
-      .prepare(
-        `
-          SELECT id
-          FROM saved_listings
-          WHERE boarder_id = ? AND property_id = ?
-          LIMIT 1
-        `
+  const [revived] = await db
+    .update(savedListings)
+    .set({
+      room_id: roomId,
+      saved_at: savedAt,
+      deleted_at: null,
+    })
+    .where(
+      and(
+        eq(savedListings.boarder_id, boarderId),
+        eq(savedListings.property_id, propertyId),
+        isNotNull(savedListings.deleted_at)
       )
-      .bind(boarderId, propertyId)
-      .first<{ id: number }>();
+    )
+    .returning({ id: savedListings.id });
 
+  if (revived) {
     return {
-      id: Number(row?.id ?? 0),
+      id: Number(revived.id),
       savedAt,
     };
   }
 
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO saved_listings (boarder_id, property_id, room_id, saved_at)
-        VALUES (?, ?, ?, ?)
-      `
-    )
-    .bind(boarderId, propertyId, roomId, savedAt)
-    .run();
+  const [inserted] = await db
+    .insert(savedListings)
+    .values({
+      boarder_id: boarderId,
+      property_id: propertyId,
+      room_id: roomId,
+      saved_at: savedAt,
+    })
+    .returning({ id: savedListings.id });
 
   return {
-    id: Number(result.meta.last_row_id ?? 0),
+    id: Number(inserted?.id ?? 0),
     savedAt,
   };
 }
 
 export async function softDeleteSavedListing(
-  db: D1Database,
+  db: Database,
   boarderId: number,
   propertyId: number
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE saved_listings
-        SET deleted_at = ?
-        WHERE boarder_id = ?
-          AND property_id = ?
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(new Date().toISOString().replace('T', ' ').slice(0, 19), boarderId, propertyId)
-    .run();
+    .update(savedListings)
+    .set({
+      deleted_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
+    })
+    .where(
+      and(
+        eq(savedListings.boarder_id, boarderId),
+        eq(savedListings.property_id, propertyId),
+        isNull(savedListings.deleted_at)
+      )
+    );
 }

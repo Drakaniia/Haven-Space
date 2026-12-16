@@ -1,4 +1,7 @@
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
+import { and, asc, eq, gt, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+
+import { applications, payments, rooms, type Database } from '../../../db';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 import { addMonthsClamped, previousDay, roundMoney, toDateOnly } from './helpers';
 
 export interface CreateManualChargeInput {
@@ -15,35 +18,27 @@ export interface CreateManualChargeInput {
 }
 
 export async function createManualCharge(
-  db: D1Database,
+  db: Database,
   input: CreateManualChargeInput
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO payments (
-          boarder_id, landlord_id, room_id, property_id, application_id,
-          charge_type, description, amount, due_date, status, created_by,
-          created_at, updated_at
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-      `
-    )
-    .bind(
-      input.boarderId,
-      input.landlordId,
-      input.roomId,
-      input.propertyId,
-      input.applicationId,
-      input.chargeType,
-      input.description,
-      roundMoney(input.amount),
-      toDateOnly(input.dueDate),
-      input.createdBy
-    )
-    .run();
+  const [row] = await db
+    .insert(payments)
+    .values({
+      boarder_id: input.boarderId,
+      landlord_id: input.landlordId,
+      room_id: input.roomId,
+      property_id: input.propertyId,
+      application_id: input.applicationId,
+      charge_type: input.chargeType,
+      description: input.description,
+      amount: roundMoney(input.amount),
+      due_date: toDateOnly(input.dueDate),
+      status: 'pending',
+      created_by: input.createdBy,
+    })
+    .returning({ id: payments.id });
 
-  return Number(result.meta.last_row_id ?? 0);
+  return Number(row?.id ?? 0);
 }
 
 export interface PropertyBillInput {
@@ -54,62 +49,53 @@ export interface PropertyBillInput {
   notes: string | null;
   amount: number;
   dueDate: string;
-  /** `YYYY-MM` the bill covers, if any. */
   period: string | null;
-  /** Empty = every room with a tenant. */
   roomIds: number[];
-  /** `each`: every tenant pays `amount`; `split`: `amount` is shared evenly. */
   arrangement: 'each' | 'split';
 }
 
 export interface PropertyBillResult {
   created: number;
-  /** Tenants who already had this bill (same name + due date) — not charged twice. */
   skipped: number;
   per_boarder: number;
   boarder_ids: number[];
 }
 
-/**
- * An additional bill (electricity, water, internet, maintenance...) fanned out to
- * the tenants it applies to: current tenancies in the chosen rooms whose stay
- * reaches the due date. One manual charge per tenant, keyed so re-posting the same
- * bill never charges anyone twice; rent records are untouched.
- */
 export async function createPropertyBill(
-  db: D1Database,
+  db: Database,
   input: PropertyBillInput
 ): Promise<PropertyBillResult> {
-  const roomFilter =
-    input.roomIds.length > 0 ? `AND r.id IN (${input.roomIds.map(() => '?').join(', ')})` : '';
-  const tenants = await db
-    .prepare(
-      `
-        SELECT app.id AS application_id, app.boarder_id, app.room_id
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        WHERE r.property_id = ?
-          AND app.status = 'confirmed'
-          AND app.deleted_at IS NULL
-          AND COALESCE(app.confirmed_at, app.created_at) <= ? || ' 23:59:59'
-          AND NOT (
-            app.leave_request_status = 'approved'
-            AND app.intended_leave_date IS NOT NULL
-            AND app.intended_leave_date < ?
-          )
-          ${roomFilter}
-        ORDER BY app.id
-      `
-    )
-    .bind(input.propertyId, input.dueDate, input.dueDate, ...input.roomIds)
-    .all<{ application_id: number; boarder_id: number; room_id: number }>();
-  const rows = tenants.results ?? [];
+  const conditions: SQL[] = [
+    eq(rooms.property_id, input.propertyId),
+    eq(applications.status, 'confirmed'),
+    isNull(applications.deleted_at),
+    sql`COALESCE(${applications.confirmed_at}, ${applications.created_at}) <= (${input.dueDate} || 'T23:59:59Z')::timestamptz`,
+    sql`NOT (
+      ${applications.leave_request_status} = 'approved'
+      AND ${applications.intended_leave_date} IS NOT NULL
+      AND ${applications.intended_leave_date} < ${input.dueDate}
+    )`,
+  ];
+
+  if (input.roomIds.length > 0) {
+    conditions.push(inArray(rooms.id, input.roomIds));
+  }
+
+  const rows = await db
+    .select({
+      application_id: applications.id,
+      boarder_id: applications.boarder_id,
+      room_id: applications.room_id,
+    })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .where(and(...conditions))
+    .orderBy(asc(applications.id));
 
   if (rows.length === 0) {
     return { created: 0, skipped: 0, per_boarder: 0, boarder_ids: [] };
   }
 
-  // ponytail: an even split rounds to centavos; a 1-centavo remainder is dropped.
   const perBoarder = roundMoney(
     input.arrangement === 'split' ? input.amount / rows.length : input.amount
   );
@@ -120,36 +106,29 @@ export async function createPropertyBill(
   const charged: number[] = [];
 
   for (const row of rows) {
-    const result = await db
-      .prepare(
-        `
-          INSERT OR IGNORE INTO payments (
-            boarder_id, landlord_id, room_id, property_id, application_id,
-            charge_type, description, notes, amount, due_date, period_start, period_end,
-            status, generation_key, created_by, created_at, updated_at
-          )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-        `
-      )
-      .bind(
-        Number(row.boarder_id),
-        input.landlordId,
-        Number(row.room_id),
-        input.propertyId,
-        Number(row.application_id),
-        input.chargeType,
-        input.name.trim(),
-        input.notes,
-        perBoarder,
-        input.dueDate,
-        periodStart,
-        periodEnd ? previousDay(periodEnd) : null,
-        `bill:${Number(row.application_id)}:${billKey}`,
-        input.landlordId
-      )
-      .run();
+    const inserted = await db
+      .insert(payments)
+      .values({
+        boarder_id: Number(row.boarder_id),
+        landlord_id: input.landlordId,
+        room_id: Number(row.room_id),
+        property_id: input.propertyId,
+        application_id: Number(row.application_id),
+        charge_type: input.chargeType,
+        description: input.name.trim(),
+        notes: input.notes,
+        amount: perBoarder,
+        due_date: input.dueDate,
+        period_start: periodStart,
+        period_end: periodEnd ? previousDay(periodEnd) : null,
+        status: 'pending',
+        generation_key: `bill:${Number(row.application_id)}:${billKey}`,
+        created_by: input.landlordId,
+      })
+      .onConflictDoNothing()
+      .returning({ id: payments.id });
 
-    if (Number(result.meta.changes ?? 0) > 0) {
+    if (inserted.length > 0) {
       created += 1;
       charged.push(Number(row.boarder_id));
     }
@@ -163,7 +142,6 @@ export async function createPropertyBill(
   };
 }
 
-/** Tenant-visible charge fields a landlord may correct while it is still open. */
 export interface UpdateChargeInput {
   amount?: number;
   dueDate?: string;
@@ -171,93 +149,89 @@ export interface UpdateChargeInput {
 }
 
 export async function updateCharge(
-  db: D1Database,
+  db: Database,
   chargeId: number,
   landlordId: number,
   input: UpdateChargeInput
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE payments
-        SET amount = COALESCE(?, amount),
-            due_date = COALESCE(?, due_date),
-            description = COALESCE(?, description),
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND status IN ('pending', 'awaiting_verification', 'overdue')
-          AND property_id IN (
-            SELECT p.id FROM properties p
-            WHERE p.deleted_at IS NULL AND ${accessiblePropertyClause('p')}
-          )
-      `
-    )
-    .bind(
-      input.amount === undefined ? null : roundMoney(input.amount),
-      input.dueDate === undefined ? null : toDateOnly(input.dueDate),
-      input.description ?? null,
-      chargeId,
-      landlordId,
-      landlordId
-    )
-    .run();
+  const updates: Record<string, unknown> = {
+    updated_at: sql`CURRENT_TIMESTAMP`,
+  };
 
-  return Number(result.meta.changes ?? 0);
+  if (input.amount !== undefined) updates.amount = roundMoney(input.amount);
+  if (input.dueDate !== undefined) updates.due_date = toDateOnly(input.dueDate);
+  if (input.description !== undefined) updates.description = input.description;
+
+  const rows = await db
+    .update(payments)
+    .set(updates)
+    .where(
+      and(
+        eq(payments.id, chargeId),
+        inArray(payments.status, ['pending', 'awaiting_verification', 'overdue']),
+        sql`${payments.property_id} IN (
+          SELECT p.id FROM properties p
+          WHERE p.deleted_at IS NULL AND ${accessiblePropertyCondition(landlordId, 'p')}
+        )`
+      )
+    )
+    .returning({ id: payments.id });
+
+  return rows.length;
 }
 
 export async function cancelCharge(
-  db: D1Database,
+  db: Database,
   chargeId: number,
   landlordId: number
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE payments
-        SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND status IN ('pending', 'awaiting_verification', 'overdue')
-          AND property_id IN (
-            SELECT p.id FROM properties p
-            WHERE p.deleted_at IS NULL AND ${accessiblePropertyClause('p')}
-          )
-      `
+  const rows = await db
+    .update(payments)
+    .set({
+      status: 'cancelled',
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(payments.id, chargeId),
+        inArray(payments.status, ['pending', 'awaiting_verification', 'overdue']),
+        sql`${payments.property_id} IN (
+          SELECT p.id FROM properties p
+          WHERE p.deleted_at IS NULL AND ${accessiblePropertyCondition(landlordId, 'p')}
+        )`
+      )
     )
-    .bind(chargeId, landlordId, landlordId)
-    .run();
+    .returning({ id: payments.id });
 
-  return Number(result.meta.changes ?? 0);
+  return rows.length;
 }
 
-/**
- * Cancels rent the billing horizon pre-generated for after a tenant's move-out,
- * so leaving never leaves phantom charges behind. A cycle with a claim waiting
- * on the landlord is left for them to decide.
- */
 export async function cancelRentAfter(
-  db: D1Database,
+  db: Database,
   applicationId: number,
   moveOutDate: string
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE payments
-        SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-        WHERE application_id = ?
-          AND charge_type = 'rent'
-          AND due_date > ?
-          AND status IN ('pending', 'overdue')
-          AND NOT EXISTS (
-            SELECT 1 FROM payment_submissions ps
-            WHERE ps.payment_id = payments.id AND ps.status = 'pending'
-          )
-      `
+  const rows = await db
+    .update(payments)
+    .set({
+      status: 'cancelled',
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(payments.application_id, applicationId),
+        eq(payments.charge_type, 'rent'),
+        gt(payments.due_date, toDateOnly(moveOutDate)),
+        inArray(payments.status, ['pending', 'overdue']),
+        sql`NOT EXISTS (
+          SELECT 1 FROM payment_submissions ps
+          WHERE ps.payment_id = ${payments.id} AND ps.status = 'pending'
+        )`
+      )
     )
-    .bind(applicationId, toDateOnly(moveOutDate))
-    .run();
+    .returning({ id: payments.id });
 
-  return Number(result.meta.changes ?? 0);
+  return rows.length;
 }
 
 export interface DepositResolutionInput {
@@ -267,62 +241,58 @@ export interface DepositResolutionInput {
 }
 
 export async function resolveDeposit(
-  db: D1Database,
+  db: Database,
   chargeId: number,
   landlordId: number,
   input: DepositResolutionInput
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE payments
-        SET deposit_resolution = ?,
-            deposit_resolution_amount = ?,
-            deposit_resolution_reason = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND charge_type = 'deposit'
-          AND property_id IN (
-            SELECT p.id FROM properties p
-            WHERE p.deleted_at IS NULL AND ${accessiblePropertyClause('p')}
-          )
-      `
+  const rows = await db
+    .update(payments)
+    .set({
+      deposit_resolution: input.resolution,
+      deposit_resolution_amount: roundMoney(input.amount),
+      deposit_resolution_reason: input.reason,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(payments.id, chargeId),
+        eq(payments.charge_type, 'deposit'),
+        sql`${payments.property_id} IN (
+          SELECT p.id FROM properties p
+          WHERE p.deleted_at IS NULL AND ${accessiblePropertyCondition(landlordId, 'p')}
+        )`
+      )
     )
-    .bind(
-      input.resolution,
-      roundMoney(input.amount),
-      input.reason,
-      chargeId,
-      landlordId,
-      landlordId
-    )
-    .run();
+    .returning({ id: payments.id });
 
-  return Number(result.meta.changes ?? 0);
+  return rows.length;
 }
 
 export async function setApplicationAdvanceAmount(
-  db: D1Database,
+  db: Database,
   applicationId: number,
   landlordId: number,
   amount: number
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE applications
-        SET advance_amount = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND deleted_at IS NULL
-          AND room_id IN (
-            SELECT r.id FROM rooms r
-            JOIN properties p ON r.property_id = p.id
-            WHERE p.deleted_at IS NULL AND ${accessiblePropertyClause('p')}
-          )
-      `
+  const rows = await db
+    .update(applications)
+    .set({
+      advance_amount: roundMoney(amount),
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(applications.id, applicationId),
+        isNull(applications.deleted_at),
+        sql`${applications.room_id} IN (
+          SELECT r.id FROM rooms r
+          JOIN properties p ON r.property_id = p.id
+          WHERE p.deleted_at IS NULL AND ${accessiblePropertyCondition(landlordId, 'p')}
+        )`
+      )
     )
-    .bind(roundMoney(amount), applicationId, landlordId, landlordId)
-    .run();
+    .returning({ id: applications.id });
 
-  return Number(result.meta.changes ?? 0);
+  return rows.length;
 }

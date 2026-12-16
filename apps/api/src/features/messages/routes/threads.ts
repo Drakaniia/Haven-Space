@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { HttpError, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import {
@@ -37,7 +37,7 @@ import {
 export function registerThreadRoutes(routes: Hono<{ Bindings: Env }>) {
   /** `GET /api/messages/unread-count` — the nav badge (R9). */
   routes.get('/api/messages/unread-count', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireMessagingUser(c);
 
     return jsonResponse({
@@ -49,7 +49,7 @@ export function registerThreadRoutes(routes: Hono<{ Bindings: Env }>) {
 
   /** `GET /api/messages/threads` — the caller's inbox (R2). */
   routes.get('/api/messages/threads', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireMessagingUser(c);
     const threads = await listMessageThreadsForUser(db, { userId: user.user_id });
 
@@ -67,7 +67,7 @@ export function registerThreadRoutes(routes: Hono<{ Bindings: Env }>) {
    * application link to that boarder and consume no boarder allowance.
    */
   routes.post('/api/messages/threads', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireMessagingUser(c);
     const body = await readJsonObject(c.req.raw);
     const propertyId = positiveInt(body.property_id);
@@ -168,7 +168,7 @@ export function registerThreadRoutes(routes: Hono<{ Bindings: Env }>) {
 
   /** `GET /api/messages/threads/:id` — header context plus a 50-message page (D24). */
   routes.get('/api/messages/threads/:id', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireMessagingUser(c);
     const threadId = positiveInt(c.req.param('id'));
 

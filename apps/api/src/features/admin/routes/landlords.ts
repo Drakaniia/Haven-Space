@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import { insertAdminAuditLog } from '../repositories/admin-audit-log';
@@ -18,7 +18,7 @@ import {
 import { formatUserName, parsePositiveInt, requireAdmin } from './shared';
 
 async function handleAdminLandlords(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {
@@ -68,7 +68,7 @@ function isLandlordVerificationAction(value: string): value is LandlordVerificat
  * landlord without changing the bundle status.
  */
 async function handleUpdateAdminLandlord(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {

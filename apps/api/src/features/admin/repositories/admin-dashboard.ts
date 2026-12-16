@@ -1,4 +1,6 @@
-import { listPropertyCoverPhotos } from '../../landlord/repositories/landlord-properties/properties-photos.js';
+import { and, count, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+
 import type {
   AdminApplicationRow,
   AdminApplicationStats,
@@ -6,6 +8,17 @@ import type {
   AdminSummary,
   AdminUserRow,
 } from '@haven-space/contracts/admin';
+
+import {
+  addresses,
+  applications,
+  platformSettings,
+  properties,
+  rooms,
+  users,
+  type Database,
+} from '../../../db';
+import { listPropertyCoverPhotos } from '../../landlord/repositories/landlord-properties/properties-photos.js';
 
 function toNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : Number(value ?? 0) || 0;
@@ -27,66 +40,40 @@ export function normalizeOffset(value: string | undefined): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
-export async function getAdminSummary(db: D1Database): Promise<AdminSummary> {
-  const userCounts = await db
-    .prepare(
-      `
-        SELECT
-          COUNT(*) AS total,
-          COALESCE(SUM(CASE WHEN role = 'boarder' THEN 1 ELSE 0 END), 0) AS boarder,
-          COALESCE(SUM(CASE WHEN role = 'landlord' THEN 1 ELSE 0 END), 0) AS landlord,
-          COALESCE(SUM(CASE WHEN role = 'admin' THEN 1 ELSE 0 END), 0) AS admin
-        FROM users
-        WHERE deleted_at IS NULL
-      `
-    )
-    .bind()
-    .first<{ total: number; boarder: number; landlord: number; admin: number }>();
-  const pendingLandlords = await db
-    .prepare(
-      `
-        SELECT COUNT(*) AS pending
-        FROM users
-        WHERE role = 'landlord'
-          AND is_verified = 0
-          AND deleted_at IS NULL
-      `
-    )
-    .bind()
-    .first<{ pending: number }>();
-  const propertyCounts = await db
-    .prepare(
-      `
-        SELECT
-          COUNT(*) AS total,
-          COALESCE(SUM(CASE WHEN listing_moderation_status = 'pending_review' THEN 1 ELSE 0 END), 0) AS pending_moderation
-        FROM properties
-        WHERE deleted_at IS NULL
-      `
-    )
-    .bind()
-    .first<{ total: number; pending_moderation: number }>();
-  const applicationCounts = await db
-    .prepare(
-      `
-        SELECT COUNT(*) AS total
-        FROM applications
-        WHERE deleted_at IS NULL
-      `
-    )
-    .bind()
-    .first<{ total: number }>();
-  const platformFee = await db
-    .prepare(
-      `
-        SELECT setting_value
-        FROM platform_settings
-        WHERE setting_key = 'platform_fee_percent'
-        LIMIT 1
-      `
-    )
-    .bind()
-    .first<{ setting_value: string }>();
+export async function getAdminSummary(db: Database): Promise<AdminSummary> {
+  const [userCounts] = await db
+    .select({
+      total: count(),
+      boarder: sql<number>`COALESCE(SUM(CASE WHEN ${users.role} = 'boarder' THEN 1 ELSE 0 END), 0)`,
+      landlord: sql<number>`COALESCE(SUM(CASE WHEN ${users.role} = 'landlord' THEN 1 ELSE 0 END), 0)`,
+      admin: sql<number>`COALESCE(SUM(CASE WHEN ${users.role} = 'admin' THEN 1 ELSE 0 END), 0)`,
+    })
+    .from(users)
+    .where(isNull(users.deleted_at));
+
+  const [pendingLandlords] = await db
+    .select({ pending: count() })
+    .from(users)
+    .where(and(eq(users.role, 'landlord'), eq(users.is_verified, false), isNull(users.deleted_at)));
+
+  const [propertyCounts] = await db
+    .select({
+      total: count(),
+      pending_moderation: sql<number>`COALESCE(SUM(CASE WHEN ${properties.listing_moderation_status} = 'pending_review' THEN 1 ELSE 0 END), 0)`,
+    })
+    .from(properties)
+    .where(isNull(properties.deleted_at));
+
+  const [applicationCounts] = await db
+    .select({ total: count() })
+    .from(applications)
+    .where(isNull(applications.deleted_at));
+
+  const [platformFee] = await db
+    .select({ setting_value: platformSettings.setting_value })
+    .from(platformSettings)
+    .where(eq(platformSettings.setting_key, 'platform_fee_percent'))
+    .limit(1);
 
   return {
     counts: {
@@ -108,47 +95,57 @@ export async function getAdminSummary(db: D1Database): Promise<AdminSummary> {
 }
 
 export async function listAdminUsers(
-  db: D1Database,
+  db: Database,
   input: { limit?: string; offset?: string; query?: string; role?: string }
 ): Promise<{ data: AdminUserRow[]; meta: { total: number; limit: number; offset: number } }> {
   const limit = normalizeLimit(input.limit);
   const offset = normalizeOffset(input.offset);
-  const conditions = ['deleted_at IS NULL'];
-  const binds: unknown[] = [];
+  const conditions: SQL[] = [isNull(users.deleted_at)];
 
   if (input.query?.trim()) {
-    conditions.push('(first_name LIKE ? OR last_name LIKE ? OR email LIKE ?)');
     const term = `%${input.query.trim()}%`;
-    binds.push(term, term, term);
+    const match = or(
+      ilike(users.first_name, term),
+      ilike(users.last_name, term),
+      ilike(users.email, term)
+    );
+    if (match) {
+      conditions.push(match);
+    }
   }
 
   if (input.role?.trim()) {
-    conditions.push('role = ?');
-    binds.push(input.role.trim());
+    conditions.push(eq(users.role, input.role.trim()));
   }
 
-  const where = conditions.join(' AND ');
-  const total = await db
-    .prepare(`SELECT COUNT(*) AS total FROM users WHERE ${where}`)
-    .bind(...binds)
-    .first<{ total: number }>();
+  const where = and(...conditions);
+
+  const [totalRow] = await db.select({ total: count() }).from(users).where(where);
+
   const rows = await db
-    .prepare(
-      `
-        SELECT id, first_name, last_name, email, role, is_verified, account_status, created_at
-        FROM users
-        WHERE ${where}
-        ORDER BY created_at DESC
-        LIMIT ? OFFSET ?
-      `
-    )
-    .bind(...binds, limit, offset)
-    .all<AdminUserRow>();
+    .select({
+      id: users.id,
+      first_name: users.first_name,
+      last_name: users.last_name,
+      email: users.email,
+      role: users.role,
+      is_verified: users.is_verified,
+      account_status: users.account_status,
+      created_at: users.created_at,
+    })
+    .from(users)
+    .where(where)
+    .orderBy(desc(users.created_at))
+    .limit(limit)
+    .offset(offset);
 
   return {
-    data: rows.results,
+    data: rows.map(row => ({
+      ...row,
+      is_verified: row.is_verified ? 1 : 0,
+    })),
     meta: {
-      total: toNumber(total?.total),
+      total: toNumber(totalRow?.total),
       limit,
       offset,
     },
@@ -156,157 +153,155 @@ export async function listAdminUsers(
 }
 
 export async function updateAdminUserStatus(
-  db: D1Database,
+  db: Database,
   userId: number,
   accountStatus: string
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE users
-        SET account_status = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ? AND deleted_at IS NULL
-      `
-    )
-    .bind(accountStatus, userId)
-    .run();
+  const updated = await db
+    .update(users)
+    .set({
+      account_status: accountStatus,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(and(eq(users.id, userId), isNull(users.deleted_at)))
+    .returning({ id: users.id });
 
-  return result.meta.changes ?? 0;
+  return updated.length;
 }
 
 export async function listAdminProperties(
-  db: D1Database,
+  db: Database,
   moderationStatus: string | null
 ): Promise<AdminPropertyRow[]> {
-  // One statement for both queues — the moderation filter is the only difference.
-  // `? IS NULL OR` keeps the unfiltered branch without duplicating the SELECT.
-  //
   // The card facts (rooms, occupancy, revenue, address, created date) and the
   // batched cover-photo lookup are `landlord-properties-card-layout` D21; the
   // added keys are purely additive for existing consumers.
+  const conditions: SQL[] = [isNull(properties.deleted_at)];
+
+  if (moderationStatus !== null) {
+    conditions.push(eq(properties.listing_moderation_status, moderationStatus));
+  }
+
   const rows = await db
-    .prepare(
-      `
-        SELECT
-          p.id,
-          p.title,
-          p.price,
-          p.listing_moderation_status,
-          p.created_at,
-          a.address_line_1 AS address,
-          a.city,
-          a.province,
-          u.first_name AS landlord_first,
-          u.last_name AS landlord_last,
-          u.email AS landlord_email,
-          COUNT(DISTINCT r.id) AS rooms_count,
-          COALESCE(SUM(CASE WHEN r.status = 'occupied' THEN 1 ELSE 0 END), 0) AS occupied_rooms,
-          COALESCE(SUM(CASE WHEN r.status = 'occupied' THEN r.price ELSE 0 END), 0) AS monthly_revenue
-        FROM properties p
-        JOIN users u ON p.landlord_id = u.id
-        LEFT JOIN addresses a ON p.address_id = a.id
-        LEFT JOIN rooms r ON p.id = r.property_id
-          AND r.deleted_at IS NULL
-        WHERE p.deleted_at IS NULL
-          AND (? IS NULL OR p.listing_moderation_status = ?)
-        GROUP BY p.id
-        ORDER BY p.created_at DESC
-        LIMIT 100
-      `
-    )
-    .bind(moderationStatus, moderationStatus)
-    .all<AdminPropertyRow>();
-  const properties = rows.results ?? [];
+    .select({
+      id: properties.id,
+      title: properties.title,
+      price: properties.price,
+      listing_moderation_status: properties.listing_moderation_status,
+      created_at: properties.created_at,
+      address: addresses.address_line_1,
+      city: addresses.city,
+      province: addresses.province,
+      landlord_first: users.first_name,
+      landlord_last: users.last_name,
+      landlord_email: users.email,
+      rooms_count: sql<number>`COUNT(DISTINCT ${rooms.id})`,
+      occupied_rooms: sql<number>`COALESCE(SUM(CASE WHEN ${rooms.status} = 'occupied' THEN 1 ELSE 0 END), 0)`,
+      monthly_revenue: sql<number>`COALESCE(SUM(CASE WHEN ${rooms.status} = 'occupied' THEN ${rooms.price} ELSE 0 END), 0)`,
+    })
+    .from(properties)
+    .innerJoin(users, eq(properties.landlord_id, users.id))
+    .leftJoin(addresses, eq(properties.address_id, addresses.id))
+    .leftJoin(rooms, and(eq(properties.id, rooms.property_id), isNull(rooms.deleted_at)))
+    .where(and(...conditions))
+    .groupBy(properties.id, addresses.id, users.id)
+    .orderBy(desc(properties.created_at))
+    .limit(100);
+
   const covers = await listPropertyCoverPhotos(
     db,
-    properties.map(property => Number(property.id))
+    rows.map(property => Number(property.id))
   );
 
-  return properties.map(property => ({
-    ...property,
+  return rows.map(property => ({
+    id: toNumber(property.id),
+    title: property.title,
+    price: toNumber(property.price),
+    listing_moderation_status: property.listing_moderation_status,
+    created_at: property.created_at,
+    address: property.address ?? null,
+    city: property.city ?? null,
+    province: property.province ?? null,
+    landlord_first: property.landlord_first,
+    landlord_last: property.landlord_last,
+    landlord_email: property.landlord_email,
+    rooms_count: toNumber(property.rooms_count),
+    occupied_rooms: toNumber(property.occupied_rooms),
+    monthly_revenue: toNumber(property.monthly_revenue),
     cover_photo: covers.get(Number(property.id)) ?? null,
   }));
 }
 
 export async function updateAdminPropertyModeration(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   moderationStatus: string
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE properties
-        SET listing_moderation_status = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ? AND deleted_at IS NULL
-      `
-    )
-    .bind(moderationStatus, propertyId)
-    .run();
+  const updated = await db
+    .update(properties)
+    .set({
+      listing_moderation_status: moderationStatus,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(and(eq(properties.id, propertyId), isNull(properties.deleted_at)))
+    .returning({ id: properties.id });
 
-  return result.meta.changes ?? 0;
+  return updated.length;
 }
 
-export async function getAdminApplications(db: D1Database): Promise<{
+export async function getAdminApplications(db: Database): Promise<{
   stats: AdminApplicationStats;
   applications: AdminApplicationRow[];
 }> {
-  const statsRow = await db
-    .prepare(
-      `
-        SELECT
-          COUNT(*) AS total,
-          COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending,
-          COALESCE(SUM(CASE WHEN status IN ('approved', 'accepted', 'confirmed') THEN 1 ELSE 0 END), 0) AS approved,
-          COALESCE(SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END), 0) AS rejected
-        FROM applications
-        WHERE deleted_at IS NULL
-      `
-    )
-    .bind()
-    .first<{ total: number; pending: number; approved: number; rejected: number }>();
+  const [statsRow] = await db
+    .select({
+      total: count(),
+      pending: sql<number>`COALESCE(SUM(CASE WHEN ${applications.status} = 'pending' THEN 1 ELSE 0 END), 0)`,
+      approved: sql<number>`COALESCE(SUM(CASE WHEN ${applications.status} IN ('approved', 'accepted', 'confirmed') THEN 1 ELSE 0 END), 0)`,
+      rejected: sql<number>`COALESCE(SUM(CASE WHEN ${applications.status} = 'rejected' THEN 1 ELSE 0 END), 0)`,
+    })
+    .from(applications)
+    .where(isNull(applications.deleted_at));
+
   const byStatusRows = await db
-    .prepare(
-      `
-        SELECT status, COUNT(*) AS count
-        FROM applications
-        WHERE deleted_at IS NULL
-        GROUP BY status
-      `
-    )
-    .bind()
-    .all<{ status: string; count: number }>();
+    .select({
+      status: applications.status,
+      count: count(),
+    })
+    .from(applications)
+    .where(isNull(applications.deleted_at))
+    .groupBy(applications.status);
+
+  const boarderUsers = alias(users, 'bf');
+  const landlordUsers = alias(users, 'lf');
+
   const applicationRows = await db
-    .prepare(
-      `
-        SELECT
-          a.id,
-          a.status,
-          a.created_at,
-          bf.first_name AS boarder_first,
-          bf.last_name AS boarder_last,
-          bf.email AS boarder_email,
-          lf.id AS landlord_id,
-          lf.first_name AS landlord_first,
-          lf.last_name AS landlord_last,
-          r.title AS room_title
-        FROM applications a
-        JOIN users bf ON a.boarder_id = bf.id
-        JOIN rooms r ON a.room_id = r.id
-        JOIN properties p ON r.property_id = p.id
-        JOIN users lf ON p.landlord_id = lf.id
-        WHERE a.deleted_at IS NULL
-        ORDER BY a.created_at DESC
-        LIMIT 100
-      `
-    )
-    .bind()
-    .all<AdminApplicationRow>();
+    .select({
+      id: applications.id,
+      status: applications.status,
+      created_at: applications.created_at,
+      boarder_first: boarderUsers.first_name,
+      boarder_last: boarderUsers.last_name,
+      boarder_email: boarderUsers.email,
+      landlord_id: landlordUsers.id,
+      landlord_first: landlordUsers.first_name,
+      landlord_last: landlordUsers.last_name,
+      room_title: rooms.title,
+    })
+    .from(applications)
+    .innerJoin(boarderUsers, eq(applications.boarder_id, boarderUsers.id))
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .innerJoin(properties, eq(rooms.property_id, properties.id))
+    .innerJoin(landlordUsers, eq(properties.landlord_id, landlordUsers.id))
+    .where(isNull(applications.deleted_at))
+    .orderBy(desc(applications.created_at))
+    .limit(100);
+
   const total = toNumber(statsRow?.total);
   const processed = toNumber(statsRow?.approved) + toNumber(statsRow?.rejected);
   const byStatus: Record<string, number> = {};
 
-  for (const row of byStatusRows.results) {
+  for (const row of byStatusRows) {
     byStatus[row.status] = toNumber(row.count);
   }
 
@@ -319,25 +314,23 @@ export async function getAdminApplications(db: D1Database): Promise<{
       processed_rate_percent: total > 0 ? Math.round((processed / total) * 1000) / 10 : 0,
       by_status: byStatus,
     },
-    applications: applicationRows.results,
+    applications: applicationRows,
   };
 }
 
 export async function updateAdminApplicationStatus(
-  db: D1Database,
+  db: Database,
   applicationId: number,
   status: string
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE applications
-        SET status = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ? AND deleted_at IS NULL
-      `
-    )
-    .bind(status, applicationId)
-    .run();
+  const updated = await db
+    .update(applications)
+    .set({
+      status,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(and(eq(applications.id, applicationId), isNull(applications.deleted_at)))
+    .returning({ id: applications.id });
 
-  return result.meta.changes ?? 0;
+  return updated.length;
 }

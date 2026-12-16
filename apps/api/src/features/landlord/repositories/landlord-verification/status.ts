@@ -1,3 +1,6 @@
+import { sql } from 'drizzle-orm';
+
+import { landlordProfiles, type Database } from '../../../../db';
 import type { VerificationStatus } from './types';
 
 /**
@@ -6,7 +9,7 @@ import type { VerificationStatus } from './types';
  * `pending`/`submitted` clear it.
  */
 export async function setVerificationStatus(
-  db: D1Database,
+  db: Database,
   userId: number,
   input: { status: VerificationStatus; note?: string | null; reviewedBy?: number | null }
 ): Promise<void> {
@@ -14,45 +17,47 @@ export async function setVerificationStatus(
 
   if (reviewed) {
     await db
-      .prepare(
-        `
-          INSERT INTO landlord_profiles (
-            user_id, verification_status, verification_note,
-            verification_reviewed_at, verification_reviewed_by
-          )
-          VALUES (?, ?, ?, CURRENT_TIMESTAMP, ?)
-          ON CONFLICT(user_id) DO UPDATE SET
-            verification_status = excluded.verification_status,
-            verification_note = excluded.verification_note,
-            verification_reviewed_at = CURRENT_TIMESTAMP,
-            verification_reviewed_by = excluded.verification_reviewed_by,
-            updated_at = CURRENT_TIMESTAMP
-        `
-      )
-      .bind(userId, input.status, input.note ?? null, input.reviewedBy ?? null)
-      .run();
+      .insert(landlordProfiles)
+      .values({
+        user_id: userId,
+        verification_status: input.status,
+        verification_note: input.note ?? null,
+        verification_reviewed_at: sql`NOW()`,
+        verification_reviewed_by: input.reviewedBy ?? null,
+      })
+      .onConflictDoUpdate({
+        target: landlordProfiles.user_id,
+        set: {
+          verification_status: input.status,
+          verification_note: input.note ?? null,
+          verification_reviewed_at: sql`NOW()`,
+          verification_reviewed_by: input.reviewedBy ?? null,
+          updated_at: sql`NOW()`,
+        },
+      });
 
     return;
   }
 
   await db
-    .prepare(
-      `
-        INSERT INTO landlord_profiles (
-          user_id, verification_status, verification_note,
-          verification_reviewed_at, verification_reviewed_by
-        )
-        VALUES (?, ?, ?, NULL, NULL)
-        ON CONFLICT(user_id) DO UPDATE SET
-          verification_status = excluded.verification_status,
-          verification_note = excluded.verification_note,
-          verification_reviewed_at = NULL,
-          verification_reviewed_by = NULL,
-          updated_at = CURRENT_TIMESTAMP
-      `
-    )
-    .bind(userId, input.status, input.note ?? null)
-    .run();
+    .insert(landlordProfiles)
+    .values({
+      user_id: userId,
+      verification_status: input.status,
+      verification_note: input.note ?? null,
+      verification_reviewed_at: null,
+      verification_reviewed_by: null,
+    })
+    .onConflictDoUpdate({
+      target: landlordProfiles.user_id,
+      set: {
+        verification_status: input.status,
+        verification_note: input.note ?? null,
+        verification_reviewed_at: null,
+        verification_reviewed_by: null,
+        updated_at: sql`NOW()`,
+      },
+    });
 }
 
 /**
@@ -60,20 +65,22 @@ export async function setVerificationStatus(
  * documents", which nudges the landlord without discarding a prior rejection.
  */
 export async function setVerificationNote(
-  db: D1Database,
+  db: Database,
   userId: number,
   note: string | null
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        INSERT INTO landlord_profiles (user_id, verification_status, verification_note)
-        VALUES (?, 'pending', ?)
-        ON CONFLICT(user_id) DO UPDATE SET
-          verification_note = excluded.verification_note,
-          updated_at = CURRENT_TIMESTAMP
-      `
-    )
-    .bind(userId, note)
-    .run();
+    .insert(landlordProfiles)
+    .values({
+      user_id: userId,
+      verification_status: 'pending',
+      verification_note: note,
+    })
+    .onConflictDoUpdate({
+      target: landlordProfiles.user_id,
+      set: {
+        verification_note: note,
+        updated_at: sql`NOW()`,
+      },
+    });
 }

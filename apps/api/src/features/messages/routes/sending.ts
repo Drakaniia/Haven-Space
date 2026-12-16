@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { HttpError, jsonResponse } from '../../../lib/http';
 import { uploadFilesToUploadThing } from '../../../lib/uploadthing';
 import { readJsonObject } from '../../../lib/validation';
@@ -37,7 +37,7 @@ import {
 export function registerSendingRoutes(routes: Hono<{ Bindings: Env }>) {
   /** `POST /api/messages/threads/:id/messages` — send (R3/R4/R6/R10/R13). */
   routes.post('/api/messages/threads/:id/messages', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireMessagingUser(c);
     const threadId = positiveInt(c.req.param('id'));
 

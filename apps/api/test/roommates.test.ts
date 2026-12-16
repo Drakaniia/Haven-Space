@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { computeMatch, type MatchProfile } from '../src/features/roommates/roommate-match';
 import {
@@ -8,7 +8,10 @@ import {
   createProfile,
   json,
   setup,
+  teardown,
 } from './roommates.fixtures';
+
+afterEach(teardown);
 
 /** Roommate Finder (issue #101): profiles, matching, requests, safety, messaging, joint apply. */
 
@@ -52,7 +55,7 @@ describe('compatibility scoring', () => {
 
 describe('roommate profiles', () => {
   it('creates, updates, and deactivates a profile; rejects bad input and minors', async () => {
-    const { env } = setup();
+    const { env } = await setup();
     expect((await call(env, 'GET', '/api/roommates/profile', '2')).status).toBe(200);
     await createProfile(env, '2');
     await createProfile(env, '2', { budget_max: 7000 });
@@ -83,7 +86,7 @@ describe('roommate profiles', () => {
   });
 
   it('keeps landlords and admins out', async () => {
-    const { env } = setup();
+    const { env } = await setup();
     expect((await call(env, 'GET', '/api/roommates/profile', '3')).status).toBe(403);
     expect((await call(env, 'PUT', '/api/roommates/profile', '1', baseProfile)).status).toBe(403);
   });
@@ -91,7 +94,7 @@ describe('roommate profiles', () => {
 
 describe('discovery', () => {
   it('lists compatible, discoverable, active profiles only, with a score and no contact data', async () => {
-    const { env } = setup();
+    const { env } = await setup();
     await createProfile(env, '2');
     await createProfile(env, '4', { display_name: 'Bea', social: 'outgoing' });
     await createProfile(env, '5', {
@@ -115,14 +118,14 @@ describe('discovery', () => {
   });
 
   it('requires the viewer to have a profile', async () => {
-    const { env } = setup();
+    const { env } = await setup();
     expect((await call(env, 'GET', '/api/roommates/discover', '2')).status).toBe(409);
   });
 });
 
 describe('requests and connections', () => {
   it('runs send → notify → accept → connected, and blocks self/duplicate requests', async () => {
-    const { env, sqlite } = setup();
+    const { env, pg } = await setup();
     await createProfile(env, '2');
     await createProfile(env, '4', { display_name: 'Bea' });
 
@@ -138,7 +141,8 @@ describe('requests and connections', () => {
       (await call(env, 'POST', '/api/roommates/requests', '4', { receiver_id: 2 })).status
     ).toBe(409);
 
-    const notes = sqlite.query('SELECT type FROM notifications WHERE user_id = 4').all() as any[];
+    const notes = (await pg.query('SELECT type FROM notifications WHERE user_id = 4'))
+      .rows as any[];
     expect(notes.map(n => n.type)).toEqual(['roommate_request']);
 
     const id = (await json(sent)).data.id;
@@ -151,14 +155,13 @@ describe('requests and connections', () => {
       const connections = await json(await call(env, 'GET', '/api/roommates/connections', user));
       expect(connections.data).toHaveLength(1);
     }
-    const accepted = sqlite
-      .query('SELECT type FROM notifications WHERE user_id = 2')
-      .all() as any[];
+    const accepted = (await pg.query('SELECT type FROM notifications WHERE user_id = 2'))
+      .rows as any[];
     expect(accepted.map(n => n.type)).toEqual(['roommate_accepted']);
   });
 
   it('lets the sender cancel and the receiver reject, then allows a fresh request', async () => {
-    const { env } = setup();
+    const { env } = await setup();
     await createProfile(env, '2');
     await createProfile(env, '4', { display_name: 'Bea' });
     const first = await json(
@@ -183,7 +186,7 @@ describe('requests and connections', () => {
   });
 
   it('refuses requests to inactive or ineligible profiles', async () => {
-    const { env } = setup();
+    const { env } = await setup();
     await createProfile(env, '2');
     await createProfile(env, '4', { display_name: 'Bea' });
     await createProfile(env, '5', {
@@ -201,7 +204,7 @@ describe('requests and connections', () => {
   });
 
   it('disconnects, notifies the other roommate, and closes the thread for sending', async () => {
-    const { env, sqlite } = setup();
+    const { env, pg } = await setup();
     const id = await connectAnaAndBea(env);
     const thread = await json(
       await call(env, 'POST', `/api/roommates/connections/${id}/thread`, '2')
@@ -228,9 +231,11 @@ describe('requests and connections', () => {
     ).toBe(1);
 
     expect((await call(env, 'DELETE', `/api/roommates/connections/${id}`, '2')).status).toBe(200);
-    const ended = sqlite
-      .query("SELECT type FROM notifications WHERE user_id = 4 AND type = 'roommate_disconnected'")
-      .all();
+    const ended = (
+      await pg.query(
+        "SELECT type FROM notifications WHERE user_id = 4 AND type = 'roommate_disconnected'"
+      )
+    ).rows;
     expect(ended).toHaveLength(1);
     const blocked = await call(
       env,
@@ -248,7 +253,7 @@ describe('requests and connections', () => {
   });
 
   it('keeps an outsider out of a roommate thread', async () => {
-    const { env } = setup();
+    const { env } = await setup();
     const id = await connectAnaAndBea(env);
     const thread = await json(
       await call(env, 'POST', `/api/roommates/connections/${id}/thread`, '2')

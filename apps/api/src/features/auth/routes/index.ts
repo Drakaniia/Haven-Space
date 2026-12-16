@@ -1,10 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from '../../../env';
-import {
-  handleGoogleAuthorize,
-  handleGoogleCallback,
-  handleGoogleComplete,
-} from './google.js';
+import { handleGoogleAuthorize, handleGoogleCallback, handleGoogleComplete } from './google.js';
 import { handleCheckEmail, handleLogin, handleMe, handleRegister } from './password.js';
 
 const authRoutes = new Hono<{ Bindings: Env }>();

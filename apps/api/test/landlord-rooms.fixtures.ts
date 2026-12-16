@@ -1,44 +1,11 @@
+import type { PGlite } from '@electric-sql/pglite';
+
+import type { Database } from '../src/db';
 import type { Env, UploadThingDeleteFiles, UploadThingUploadFiles } from '../src/env';
-import type {
-  LandlordRoomPhotoRow,
-  LandlordRoomPropertyRow,
-  LandlordRoomRow,
-} from '../src/features/landlord/repositories/landlord-rooms';
+import { createTestDb, type TestDbContext } from './pg';
 
-interface D1Response {
-  first?: unknown;
-  all?: unknown[];
-  run?: unknown;
-}
-
-function createSequenceDb(responses: D1Response[], capturedBinds: unknown[][] = []): D1Database {
-  const responseQueue = [...responses];
-
-  return {
-    prepare: () =>
-      ({
-        bind: (...values: unknown[]) => {
-          capturedBinds.push(values);
-          const response = responseQueue.shift() ?? {};
-
-          return {
-            first: async () => response.first ?? null,
-            all: async () => ({ results: response.all ?? [] }),
-            run: async () =>
-              response.run ?? {
-                success: true,
-                meta: { last_row_id: 0, changes: 0 },
-                results: [],
-              },
-          };
-        },
-      } as unknown as D1PreparedStatement),
-  } as unknown as D1Database;
-}
-
-export function createSequenceEnv(
-  responses: D1Response[],
-  capturedBinds: unknown[][] = [],
+export function createRoomsEnv(
+  db: Database,
   uploadFiles?: UploadThingUploadFiles,
   deleteFiles?: UploadThingDeleteFiles
 ): Env {
@@ -47,7 +14,7 @@ export function createSequenceEnv(
     APP_ORIGIN: 'http://localhost',
     JWT_SECRET: 'test-secret',
     UPLOADTHING_TOKEN: 'test-token',
-    DB: createSequenceDb(responses, capturedBinds),
+    TEST_DB: db,
     UPLOADTHING_DELETE_FILES: deleteFiles ?? (async () => {}),
     UPLOADTHING_UPLOAD_FILES:
       uploadFiles ??
@@ -75,65 +42,44 @@ export function formDataWithRoomPhoto(
   return formData;
 }
 
-export const landlordUser = {
-  id: 3,
-  role: 'landlord',
-  is_verified: 1,
-  email_verified: 1,
-  account_status: 'active',
-};
+export async function createRoomsTestDb(options?: {
+  uploadFiles?: UploadThingUploadFiles;
+  deleteFiles?: UploadThingDeleteFiles;
+  withPhotos?: boolean;
+}): Promise<TestDbContext & { env: Env }> {
+  const ctx = await createTestDb();
+  await seedRoomsBase(ctx.pg, options?.withPhotos ?? false);
+  return {
+    ...ctx,
+    env: createRoomsEnv(ctx.db, options?.uploadFiles, options?.deleteFiles),
+  };
+}
 
-export const boarderUser = {
-  id: 7,
-  role: 'boarder',
-  is_verified: 1,
-  email_verified: 1,
-  account_status: 'active',
-};
+async function seedRoomsBase(pg: PGlite, withPhotos: boolean): Promise<void> {
+  await pg.exec(`
+    INSERT INTO users (id, first_name, last_name, email, role, is_verified, email_verified, account_status)
+    VALUES
+      (3, 'Lara', 'Landlord', 'lara@example.com', 'landlord', true, true, 'active'),
+      (7, 'Bea', 'Boarder', 'boarder@example.com', 'boarder', true, true, 'active');
 
-export const propertyRow: LandlordRoomPropertyRow = {
-  id: 10,
-  title: 'Pine House',
-  status: 'available',
-};
+    INSERT INTO properties (id, landlord_id, title, price, status, listing_moderation_status)
+    VALUES (10, 3, 'Pine House', 4500, 'available', 'published');
 
-export const roomA: LandlordRoomRow = {
-  id: 11,
-  property_id: 10,
-  landlord_id: 3,
-  title: 'Room A',
-  room_number: 'A1',
-  room_type: 'single',
-  description: 'Sunny room',
-  price: 4500,
-  deposit: 500,
-  status: 'available',
-  capacity: 1,
-  occupied: 0,
-  size: 12.5,
-  created_at: '2026-05-01 10:00:00',
-  updated_at: '2026-05-02 10:00:00',
-};
+    INSERT INTO rooms (
+      id, property_id, landlord_id, title, room_number, room_type, description,
+      price, deposit, status, capacity, occupied, size, created_at, updated_at
+    )
+    VALUES
+      (11, 10, 3, 'Room A', 'A1', 'single', 'Sunny room', 4500, 500, 'available', 1, 0, 12.5, '2026-05-01 10:00:00+00', '2026-05-02 10:00:00+00'),
+      (12, 10, 3, 'Room B', 'B1', 'shared', NULL, 5000, 0, 'occupied', 2, 0, NULL, '2026-05-03 10:00:00+00', '2026-05-04 10:00:00+00');
+  `);
 
-export const roomB: LandlordRoomRow = {
-  id: 12,
-  property_id: 10,
-  landlord_id: 3,
-  title: 'Room B',
-  room_number: 'B1',
-  room_type: 'shared',
-  description: null,
-  price: 5000,
-  deposit: 0,
-  status: 'occupied',
-  capacity: 2,
-  occupied: 0,
-  size: null,
-  created_at: '2026-05-03 10:00:00',
-  updated_at: '2026-05-04 10:00:00',
-};
-
-export const roomPhotos: LandlordRoomPhotoRow[] = [
-  { id: 101, room_id: 11, photo_url: '/storage/rooms/11/cover.jpg', is_cover: 1, display_order: 0 },
-  { id: 102, room_id: 11, photo_url: '/storage/rooms/11/side.jpg', is_cover: 0, display_order: 1 },
-];
+  if (withPhotos) {
+    await pg.exec(`
+      INSERT INTO room_photos (id, room_id, photo_url, is_cover, display_order)
+      VALUES
+        (101, 11, '/storage/rooms/11/cover.jpg', true, 0),
+        (102, 11, '/storage/rooms/11/side.jpg', false, 1);
+    `);
+  }
+}

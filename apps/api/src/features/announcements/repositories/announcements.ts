@@ -1,4 +1,15 @@
-import { accessiblePropertyClause } from '../../property-access/repositories';
+import { and, asc, desc, eq, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
+
+import {
+  announcementProperties,
+  announcements,
+  applications,
+  properties,
+  rooms,
+  users,
+  type Database,
+} from '../../../db';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 
 export interface AnnouncementRow {
   id: number;
@@ -56,12 +67,6 @@ export interface BoarderAnnouncementItem {
   created_at: string;
 }
 
-// SQL fragment: true when the announcement row referenced by `announcementRef`
-// (an alias for SELECT queries, or the `announcements` table name for
-// UPDATE/DELETE — SQLite forbids aliases there) is manageable by the landlord:
-// they created it, or it targets a property they own/share, or it is a global
-// (untargeted) announcement from a landlord whose property they can access.
-// Consumes five `?` binds, all bound to the landlord id.
 /**
  * The "can this landlord manage this announcement" predicate: their own
  * announcements, ones targeted at a property they can access, or the global ones
@@ -70,29 +75,37 @@ export interface BoarderAnnouncementItem {
  * Exported so the calendar aggregates exactly the announcements the
  * announcements page would list for them (spec `landlord-calendar` §3.1).
  */
-export function manageableAnnouncementClause(announcementRef: string): string {
-  return `(
-    ${announcementRef}.landlord_id = ?
+export function manageableAnnouncementCondition(
+  landlordId: number,
+  announcementAlias?: string
+): SQL {
+  const ownerCol = announcementAlias
+    ? sql.raw(`${announcementAlias}.landlord_id`)
+    : announcements.landlord_id;
+  const idCol = announcementAlias ? sql.raw(`${announcementAlias}.id`) : announcements.id;
+
+  return sql`(
+    ${ownerCol} = ${landlordId}
     OR EXISTS (
       SELECT 1
       FROM announcement_properties ap
       JOIN properties p ON ap.property_id = p.id
-      WHERE ap.announcement_id = ${announcementRef}.id
+      WHERE ap.announcement_id = ${idCol}
         AND p.deleted_at IS NULL
-        AND ${accessiblePropertyClause('p')}
+        AND ${accessiblePropertyCondition(landlordId, 'p')}
     )
     OR (
       NOT EXISTS (
         SELECT 1
         FROM announcement_properties ap_any
-        WHERE ap_any.announcement_id = ${announcementRef}.id
+        WHERE ap_any.announcement_id = ${idCol}
       )
       AND EXISTS (
         SELECT 1
         FROM properties p_global
-        WHERE p_global.landlord_id = ${announcementRef}.landlord_id
+        WHERE p_global.landlord_id = ${ownerCol}
           AND p_global.deleted_at IS NULL
-          AND ${accessiblePropertyClause('p_global')}
+          AND ${accessiblePropertyCondition(landlordId, 'p_global')}
       )
     )
   )`;
@@ -102,10 +115,6 @@ function numeric(value: number | string | null | undefined): number {
   const parsed = Number(value ?? 0);
 
   return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function placeholders(values: unknown[]): string {
-  return values.map(() => '?').join(', ');
 }
 
 export function todayDateString(date = new Date()): string {
@@ -158,27 +167,28 @@ export function formatBoarderAnnouncement(row: BoarderAnnouncementRow): BoarderA
 }
 
 export async function listLandlordAnnouncements(
-  db: D1Database,
+  db: Database,
   landlordId: number
 ): Promise<AnnouncementRow[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT DISTINCT ann.id, ann.title, ann.description, ann.category, ann.priority, ann.publish_date, ann.view_count, ann.created_at, ann.updated_at
-        FROM announcements ann
-        WHERE ann.deleted_at IS NULL
-          AND ${manageableAnnouncementClause('ann')}
-        ORDER BY ann.publish_date DESC, ann.created_at DESC
-      `
-    )
-    .bind(landlordId, landlordId, landlordId, landlordId, landlordId)
-    .all<AnnouncementRow>();
-
-  return result.results ?? [];
+  return await db
+    .selectDistinct({
+      id: announcements.id,
+      title: announcements.title,
+      description: announcements.description,
+      category: announcements.category,
+      priority: announcements.priority,
+      publish_date: announcements.publish_date,
+      view_count: announcements.view_count,
+      created_at: announcements.created_at,
+      updated_at: announcements.updated_at,
+    })
+    .from(announcements)
+    .where(and(isNull(announcements.deleted_at), manageableAnnouncementCondition(landlordId)))
+    .orderBy(desc(announcements.publish_date), desc(announcements.created_at));
 }
 
 export async function listAnnouncementTargets(
-  db: D1Database,
+  db: Database,
   announcementIds: number[]
 ): Promise<Map<number, AnnouncementTargetProperty[]>> {
   const targetMap = new Map<number, AnnouncementTargetProperty[]>();
@@ -187,20 +197,18 @@ export async function listAnnouncementTargets(
     return targetMap;
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT ap.announcement_id, p.id, p.title
-        FROM announcement_properties ap
-        JOIN properties p ON ap.property_id = p.id
-        WHERE ap.announcement_id IN (${placeholders(announcementIds)})
-        ORDER BY p.title ASC
-      `
-    )
-    .bind(...announcementIds)
-    .all<AnnouncementPropertyRow>();
+  const rows = await db
+    .select({
+      announcement_id: announcementProperties.announcement_id,
+      id: properties.id,
+      title: properties.title,
+    })
+    .from(announcementProperties)
+    .innerJoin(properties, eq(announcementProperties.property_id, properties.id))
+    .where(inArray(announcementProperties.announcement_id, announcementIds))
+    .orderBy(asc(properties.title));
 
-  for (const row of result.results ?? []) {
+  for (const row of rows) {
     const announcementId = Number(row.announcement_id);
     const targets = targetMap.get(announcementId) ?? [];
     targets.push({
@@ -214,85 +222,86 @@ export async function listAnnouncementTargets(
 }
 
 export async function listBoarderAnnouncements(
-  db: D1Database,
+  db: Database,
   boarderId: number
 ): Promise<BoarderAnnouncementItem[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT DISTINCT
-          ann.id,
-          ann.title,
-          ann.description,
-          ann.category,
-          ann.priority,
-          ann.publish_date,
-          ann.view_count,
-          ann.created_at,
-          ann.updated_at,
-          u.first_name,
-          u.last_name
-        FROM announcements ann
-        LEFT JOIN users u ON ann.landlord_id = u.id
-        WHERE ann.deleted_at IS NULL
-          AND ann.publish_date <= date('now')
-          AND ann.landlord_id IN (
-            SELECT DISTINCT p.landlord_id
-            FROM applications app
-            JOIN rooms r ON app.room_id = r.id
-            JOIN properties p ON r.property_id = p.id
-            WHERE app.boarder_id = ?
+  const today = todayDateString();
+
+  const rows = await db
+    .selectDistinct({
+      id: announcements.id,
+      title: announcements.title,
+      description: announcements.description,
+      category: announcements.category,
+      priority: announcements.priority,
+      publish_date: announcements.publish_date,
+      view_count: announcements.view_count,
+      created_at: announcements.created_at,
+      updated_at: announcements.updated_at,
+      first_name: users.first_name,
+      last_name: users.last_name,
+    })
+    .from(announcements)
+    .leftJoin(users, eq(announcements.landlord_id, users.id))
+    .where(
+      and(
+        isNull(announcements.deleted_at),
+        lte(announcements.publish_date, today),
+        sql`${announcements.landlord_id} IN (
+          SELECT DISTINCT p.landlord_id
+          FROM applications app
+          JOIN rooms r ON app.room_id = r.id
+          JOIN properties p ON r.property_id = p.id
+          WHERE app.boarder_id = ${boarderId}
+            AND app.status IN ('accepted', 'confirmed')
+            AND app.deleted_at IS NULL
+        )`,
+        sql`(
+          NOT EXISTS (
+            SELECT 1
+            FROM announcement_properties ap_all
+            WHERE ap_all.announcement_id = ${announcements.id}
+          )
+          OR EXISTS (
+            SELECT 1
+            FROM announcement_properties ap
+            JOIN rooms r ON ap.property_id = r.property_id
+            JOIN applications app ON app.room_id = r.id
+            WHERE ap.announcement_id = ${announcements.id}
+              AND app.boarder_id = ${boarderId}
               AND app.status IN ('accepted', 'confirmed')
               AND app.deleted_at IS NULL
           )
-          AND (
-            NOT EXISTS (
-              SELECT 1
-              FROM announcement_properties ap_all
-              WHERE ap_all.announcement_id = ann.id
-            )
-            OR EXISTS (
-              SELECT 1
-              FROM announcement_properties ap
-              JOIN rooms r ON ap.property_id = r.property_id
-              JOIN applications app ON app.room_id = r.id
-              WHERE ap.announcement_id = ann.id
-                AND app.boarder_id = ?
-                AND app.status IN ('accepted', 'confirmed')
-                AND app.deleted_at IS NULL
-            )
-          )
-        ORDER BY ann.publish_date DESC, ann.created_at DESC
-      `
+        )`
+      )
     )
-    .bind(boarderId, boarderId)
-    .all<BoarderAnnouncementRow>();
+    .orderBy(desc(announcements.publish_date), desc(announcements.created_at));
 
-  return (result.results ?? []).map(formatBoarderAnnouncement);
+  return rows.map(formatBoarderAnnouncement);
 }
 
 export async function findLandlordAnnouncement(
-  db: D1Database,
+  db: Database,
   announcementId: number,
   landlordId: number
 ): Promise<{ id: number } | null> {
-  return await db
-    .prepare(
-      `
-        SELECT ann.id
-        FROM announcements ann
-        WHERE ann.id = ?
-          AND ann.deleted_at IS NULL
-          AND ${manageableAnnouncementClause('ann')}
-        LIMIT 1
-      `
+  const [row] = await db
+    .select({ id: announcements.id })
+    .from(announcements)
+    .where(
+      and(
+        eq(announcements.id, announcementId),
+        isNull(announcements.deleted_at),
+        manageableAnnouncementCondition(landlordId)
+      )
     )
-    .bind(announcementId, landlordId, landlordId, landlordId, landlordId, landlordId)
-    .first<{ id: number }>();
+    .limit(1);
+
+  return row ?? null;
 }
 
 export async function listAccessiblePropertyIds(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   propertyIds: number[]
 ): Promise<number[]> {
@@ -300,51 +309,42 @@ export async function listAccessiblePropertyIds(
     return [];
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT id
-        FROM properties
-        WHERE deleted_at IS NULL
-          AND id IN (${placeholders(propertyIds)})
-          AND ${accessiblePropertyClause()}
-      `
-    )
-    .bind(...propertyIds, landlordId, landlordId)
-    .all<{ id: number }>();
+  const rows = await db
+    .select({ id: properties.id })
+    .from(properties)
+    .where(
+      and(
+        isNull(properties.deleted_at),
+        inArray(properties.id, propertyIds),
+        accessiblePropertyCondition(landlordId)
+      )
+    );
 
-  return (result.results ?? []).map(row => Number(row.id));
+  return rows.map(row => Number(row.id));
 }
 
 export async function listAnnouncementBoarders(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   propertyIds: number[] | null
 ): Promise<number[]> {
-  const propertyFilter =
-    propertyIds && propertyIds.length > 0
-      ? `AND r.property_id IN (${placeholders(propertyIds)})`
-      : '';
-  const binds =
-    propertyIds && propertyIds.length > 0
-      ? [landlordId, landlordId, ...propertyIds]
-      : [landlordId, landlordId];
-  const result = await db
-    .prepare(
-      `
-        SELECT DISTINCT app.boarder_id
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties p ON r.property_id = p.id
-        WHERE p.deleted_at IS NULL
-          AND ${accessiblePropertyClause('p')}
-          ${propertyFilter}
-          AND app.status IN ('accepted', 'confirmed')
-          AND app.deleted_at IS NULL
-      `
-    )
-    .bind(...binds)
-    .all<{ boarder_id: number }>();
+  const conditions = [
+    isNull(properties.deleted_at),
+    accessiblePropertyCondition(landlordId),
+    inArray(applications.status, ['accepted', 'confirmed']),
+    isNull(applications.deleted_at),
+  ];
 
-  return (result.results ?? []).map(row => Number(row.boarder_id));
+  if (propertyIds && propertyIds.length > 0) {
+    conditions.push(inArray(rooms.property_id, propertyIds));
+  }
+
+  const rows = await db
+    .selectDistinct({ boarder_id: applications.boarder_id })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .innerJoin(properties, eq(rooms.property_id, properties.id))
+    .where(and(...conditions));
+
+  return rows.map(row => Number(row.boarder_id));
 }

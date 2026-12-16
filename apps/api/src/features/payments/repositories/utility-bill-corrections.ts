@@ -1,15 +1,9 @@
-/**
- * Utility bill corrections (issue #100): change a published bill without rewriting
- * paid history.
- */
+import { and, eq, inArray, sql } from 'drizzle-orm';
+
+import { payments, utilityBills, type Database } from '../../../db';
 import { centsToPesos, pesosToCents, reconcileShare } from './utility-bill-math';
 import { insertNotification } from './notify';
-import {
-  OPEN,
-  insertShareStatement,
-  rebuildSnapshot,
-  snapshotStatements,
-} from './utility-bill-writes';
+import { OPEN, insertShareCharge, rebuildSnapshot, replaceSnapshot } from './utility-bill-writes';
 import {
   UtilityBillError,
   listBillTenants,
@@ -43,13 +37,8 @@ export interface ShareChange {
   blocked: boolean;
 }
 
-/**
- * Correct a published bill. With `dryRun` only the per-tenant diff comes back, so the
- * landlord confirms exactly what changes. Paid charges are never rewritten: a raise
- * becomes an extra charge, a cut on a paid share becomes a refund due.
- */
 export async function changePublishedBill(
-  db: D1Database,
+  db: Database,
   bill: UtilityBillRow,
   input: BillChangeInput,
   actorId: number,
@@ -127,63 +116,69 @@ export async function changePublishedBill(
     );
   }
 
-  await db.batch([
-    db
-      .prepare(
-        `
-          UPDATE utility_bills
-          SET title = ?, description = ?, category = ?, image_url = ?, due_date = ?,
-              total_cents = ?, allocation_method = ?, updated_at = CURRENT_TIMESTAMP
-          WHERE id = ? AND status = 'published'
-        `
-      )
-      .bind(
-        next.title,
-        next.description,
-        next.category,
-        next.image_url,
-        next.due_date,
-        next.total_cents,
-        next.allocation_method,
-        bill.id
-      ),
-    ...snapshotStatements(db, bill.id, rows),
-    // Title and due date follow onto every still-open share.
-    db
-      .prepare(
-        `
-          UPDATE payments SET description = ?, due_date = ?, updated_at = CURRENT_TIMESTAMP
-          WHERE utility_bill_id = ? AND status IN ('pending', 'awaiting_verification', 'overdue')
-        `
-      )
-      .bind(next.title, next.due_date, bill.id),
-    ...plans.flatMap(({ row, plan, change }) => [
-      ...plan.updates.map(update =>
-        db
-          .prepare('UPDATE payments SET amount = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
-          .bind(centsToPesos(update.amountCents), update.id)
-      ),
-      ...plan.cancels.map(id =>
-        db
-          .prepare(
-            "UPDATE payments SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE id = ?"
-          )
-          .bind(id)
-      ),
-      ...(plan.createCents > 0
-        ? [
-            insertShareStatement(
-              db,
-              next,
-              row,
-              plan.createCents,
-              change.action === 'extra_charge' ? `${next.title} (adjustment)` : next.title,
-              actorId
-            ),
-          ]
-        : []),
-    ]),
-  ]);
+  await db.transaction(async tx => {
+    const txDb = tx as unknown as Database;
+    await tx
+      .update(utilityBills)
+      .set({
+        title: next.title,
+        description: next.description,
+        category: next.category,
+        image_url: next.image_url,
+        due_date: next.due_date,
+        total_cents: next.total_cents,
+        allocation_method: next.allocation_method,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(and(eq(utilityBills.id, bill.id), eq(utilityBills.status, 'published')));
+
+    await replaceSnapshot(txDb, bill.id, rows);
+
+    await tx
+      .update(payments)
+      .set({
+        description: next.title,
+        due_date: next.due_date,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(
+        and(
+          eq(payments.utility_bill_id, bill.id),
+          inArray(payments.status, ['pending', 'awaiting_verification', 'overdue'])
+        )
+      );
+
+    for (const { row, plan, change } of plans) {
+      for (const update of plan.updates) {
+        await tx
+          .update(payments)
+          .set({
+            amount: centsToPesos(update.amountCents),
+            updated_at: sql`CURRENT_TIMESTAMP`,
+          })
+          .where(eq(payments.id, update.id));
+      }
+      for (const id of plan.cancels) {
+        await tx
+          .update(payments)
+          .set({
+            status: 'cancelled',
+            updated_at: sql`CURRENT_TIMESTAMP`,
+          })
+          .where(eq(payments.id, id));
+      }
+      if (plan.createCents > 0) {
+        await insertShareCharge(
+          txDb,
+          next,
+          row,
+          plan.createCents,
+          change.action === 'extra_charge' ? `${next.title} (adjustment)` : next.title,
+          actorId
+        );
+      }
+    }
+  });
 
   for (const change of changes) {
     if (change.action === 'none' && change.before === change.after) {

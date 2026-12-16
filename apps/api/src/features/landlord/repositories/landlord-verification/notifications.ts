@@ -1,5 +1,7 @@
+import { notifications, type Database } from '../../../../db';
+
 export async function createLandlordVerificationNotification(
-  db: D1Database,
+  db: Database,
   input: {
     landlordId: number;
     landlordName: string;
@@ -30,23 +32,15 @@ export async function createLandlordVerificationNotification(
   } as const;
   const template = templates[input.decision];
 
-  await db
-    .prepare(
-      `
-        INSERT INTO notifications (user_id, type, title, message, metadata)
-        VALUES (?, ?, ?, ?, ?)
-      `
-    )
-    .bind(
-      input.landlordId,
-      template.type,
-      template.title,
-      template.message,
-      JSON.stringify({
-        landlord_id: input.landlordId,
-        decision: input.decision,
-        reason: input.reason ?? null,
-      })
-    )
-    .run();
+  await db.insert(notifications).values({
+    user_id: input.landlordId,
+    type: template.type,
+    title: template.title,
+    message: template.message,
+    metadata: {
+      landlord_id: input.landlordId,
+      decision: input.decision,
+      reason: input.reason ?? null,
+    },
+  });
 }

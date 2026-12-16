@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { HttpError, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import {
@@ -34,7 +34,7 @@ function targetUserId(value: unknown, selfId: number): number {
 /** Block and report (issue #101 §10). */
 export function registerSafetyRoutes(routes: Hono<{ Bindings: Env }>) {
   routes.get('/api/roommates/blocks', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
 
     return jsonResponse({ data: await listRoommateBlocks(db, user.user_id) });
@@ -45,7 +45,7 @@ export function registerSafetyRoutes(routes: Hono<{ Bindings: Env }>) {
    * ends a live connection, silently: the blocked person is not notified.
    */
   routes.post('/api/roommates/blocks', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const body = await readJsonObject(c.req.raw);
     const blockedId = targetUserId(body.user_id, user.user_id);
@@ -63,7 +63,7 @@ export function registerSafetyRoutes(routes: Hono<{ Bindings: Env }>) {
   });
 
   routes.delete('/api/roommates/blocks/:userId', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const blockedId = requireRouteId(c.req.param('userId'));
 
@@ -73,7 +73,7 @@ export function registerSafetyRoutes(routes: Hono<{ Bindings: Env }>) {
   });
 
   routes.post('/api/roommates/reports', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const body = await readJsonObject(c.req.raw);
     const reportedId = targetUserId(body.user_id, user.user_id);

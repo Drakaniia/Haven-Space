@@ -1,20 +1,34 @@
-import { describe, expect, it } from 'vitest';
-import { Database } from './sqlite';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import app from '../src/index';
 import {
   adminHeaders,
   createEnv,
-  runMigrations,
+  createTestDb,
   seedAdminDashboardData,
 } from './admin-dashboard.fixtures';
 
+const cleanups: Array<() => Promise<void>> = [];
+
+afterEach(async () => {
+  while (cleanups.length > 0) {
+    const close = cleanups.pop();
+    if (close) {
+      await close();
+    }
+  }
+});
+
+async function setupAdminDb() {
+  const ctx = await createTestDb();
+  cleanups.push(ctx.close);
+  await seedAdminDashboardData(ctx.pg);
+  return { ...ctx, env: createEnv(ctx.db) };
+}
+
 describe('admin dashboard routes', () => {
   it('returns summary and applications data with the PHP response shape', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    seedAdminDashboardData(sqlite);
-    const env = createEnv(sqlite);
+    const { env } = await setupAdminDb();
 
     const summary = await app.request(
       'http://localhost/api/admin/summary',
@@ -82,10 +96,7 @@ describe('admin dashboard routes', () => {
   });
 
   it('lists and updates admin-managed users', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    seedAdminDashboardData(sqlite);
-    const env = createEnv(sqlite);
+    const { pg, env } = await setupAdminDb();
 
     const list = await app.request(
       'http://localhost/api/admin/users?role=landlord&q=lara',
@@ -122,18 +133,14 @@ describe('admin dashboard routes', () => {
       message: 'User status updated successfully',
       data: { updated: [3], failed: [], skippedSelf: false },
     });
-    expect(
-      sqlite.prepare('SELECT account_status FROM users WHERE id = 3').get() as {
-        account_status: string;
-      }
-    ).toEqual({ account_status: 'suspended' });
+    const statusRow = await pg.query<{ account_status: string }>(
+      'SELECT account_status FROM users WHERE id = 3'
+    );
+    expect(statusRow.rows[0]).toEqual({ account_status: 'suspended' });
   });
 
   it('lists and updates property moderation queues', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    seedAdminDashboardData(sqlite);
-    const env = createEnv(sqlite);
+    const { pg, env } = await setupAdminDb();
 
     const list = await app.request(
       'http://localhost/api/admin/properties?moderation=pending_review',
@@ -151,7 +158,7 @@ describe('admin dashboard routes', () => {
         title: 'Pending House',
         listing_moderation_status: 'pending_review',
         // Card facts ride along with the queue (`landlord-properties-card-layout` D21).
-        created_at: '2026-05-04 08:00:00',
+        created_at: expect.stringContaining('2026-05-04'),
         address: null,
         city: null,
         province: null,
@@ -177,20 +184,16 @@ describe('admin dashboard routes', () => {
       message: 'Property moderation status updated successfully',
       data: { updated: [10], failed: [] },
     });
-    expect(
-      sqlite.prepare('SELECT listing_moderation_status FROM properties WHERE id = 10').get() as {
-        listing_moderation_status: string;
-      }
-    ).toEqual({ listing_moderation_status: 'published' });
+    const modRow = await pg.query<{ listing_moderation_status: string }>(
+      'SELECT listing_moderation_status FROM properties WHERE id = 10'
+    );
+    expect(modRow.rows[0]).toEqual({ listing_moderation_status: 'published' });
   });
 
   it('enriches the moderation queue with occupancy, revenue, address and cover photo', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    seedAdminDashboardData(sqlite);
-    const env = createEnv(sqlite);
+    const { pg, env } = await setupAdminDb();
 
-    sqlite.exec(`
+    await pg.exec(`
       UPDATE rooms SET status = 'occupied' WHERE id = 100;
 
       INSERT INTO addresses (id, address_line_1, city, province)
@@ -200,8 +203,8 @@ describe('admin dashboard routes', () => {
 
       INSERT INTO property_photos (property_id, photo_url, is_cover, display_order)
       VALUES
-        (10, '/storage/properties/10/side.jpg', 0, 1),
-        (10, '/storage/properties/10/cover.jpg', 1, 0);
+        (10, '/storage/properties/10/side.jpg', false, 1),
+        (10, '/storage/properties/10/cover.jpg', true, 0);
     `);
 
     // `moderation=all` is the queue the admin console itself requests; a bare
@@ -216,7 +219,7 @@ describe('admin dashboard routes', () => {
     expect(response.status).toBe(200);
     expect(body.data.find(row => row.id === 10)).toEqual(
       expect.objectContaining({
-        created_at: '2026-05-04 08:00:00',
+        created_at: expect.stringContaining('2026-05-04'),
         address: '4140 Parker Rd',
         city: 'Allentown',
         province: 'New Mexico',
@@ -233,12 +236,11 @@ describe('admin dashboard routes', () => {
   });
 
   it('returns a read-only per-room view with capacity and occupancy', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    seedAdminDashboardData(sqlite);
-    const env = createEnv(sqlite);
+    const { pg, env } = await setupAdminDb();
 
-    sqlite.exec("UPDATE rooms SET capacity = 4, occupied = 2, room_type = 'shared' WHERE id = 100");
+    await pg.exec(
+      "UPDATE rooms SET capacity = 4, occupied = 2, room_type = 'shared' WHERE id = 100"
+    );
 
     const response = await app.request(
       'http://localhost/api/admin/properties/rooms?id=10',
@@ -277,10 +279,7 @@ describe('admin dashboard routes', () => {
   });
 
   it('returns and updates platform settings', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    seedAdminDashboardData(sqlite);
-    const env = createEnv(sqlite);
+    const { pg, env } = await setupAdminDb();
 
     const settings = await app.request(
       'http://localhost/api/admin/settings',
@@ -313,18 +312,15 @@ describe('admin dashboard routes', () => {
 
     expect(update.status).toBe(200);
     expect(await update.json()).toEqual({ message: 'Settings updated successfully' });
-    expect(
-      sqlite
-        .prepare(
-          `
-            SELECT setting_key, setting_value
-            FROM platform_settings
-            WHERE setting_key IN ('maintenance_message', 'notify_admin_new_landlord')
-            ORDER BY setting_key
-          `
-        )
-        .all()
-    ).toEqual([
+    const rows = await pg.query<{ setting_key: string; setting_value: string }>(
+      `
+        SELECT setting_key, setting_value
+        FROM platform_settings
+        WHERE setting_key IN ('maintenance_message', 'notify_admin_new_landlord')
+        ORDER BY setting_key
+      `
+    );
+    expect(rows.rows).toEqual([
       { setting_key: 'maintenance_message', setting_value: 'Maintenance tonight' },
       { setting_key: 'notify_admin_new_landlord', setting_value: '1' },
     ]);
@@ -332,14 +328,12 @@ describe('admin dashboard routes', () => {
 
   // Regression (BUG-10 / W5-A9): the audit table was write-only — no route served it,
   it('requires admin role for admin dashboard routes', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    seedAdminDashboardData(sqlite);
+    const { env } = await setupAdminDb();
 
     const response = await app.request(
       'http://localhost/api/admin/summary',
       { headers: { 'X-User-ID': '2' } },
-      createEnv(sqlite)
+      env
     );
 
     expect(response.status).toBe(403);

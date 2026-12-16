@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 
 import type { Env } from '../../../env';
 import { authenticateUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import type { JsonRecord } from '../../../lib/validation';
 
 export function parsePositiveInt(value: string | undefined): number | null {
@@ -28,7 +28,7 @@ export function formatUserName(
 }
 
 export async function requireAdmin(c: Context<{ Bindings: Env }>) {
-  const user = await authenticateUser(requireD1(c.env), c.req.raw, c.env.JWT_SECRET);
+  const user = await authenticateUser(requireDb(c.env), c.req.raw, c.env.JWT_SECRET);
 
   if (user.role !== 'admin') {
     return null;

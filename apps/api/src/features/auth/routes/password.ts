@@ -1,7 +1,7 @@
 import { compare, hash } from 'bcryptjs';
 import type { Context } from 'hono';
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject, type JsonRecord } from '../../../lib/validation';
 import {
@@ -39,7 +39,7 @@ export async function handleCheckEmail(c: Context<{ Bindings: Env }>) {
     return errorResponse(400, 'Invalid email format');
   }
 
-  const user = await findAuthUserByEmail(requireD1(c.env), email);
+  const user = await findAuthUserByEmail(requireDb(c.env), email);
 
   if (!user) {
     return jsonResponse({
@@ -55,7 +55,7 @@ export async function handleCheckEmail(c: Context<{ Bindings: Env }>) {
 }
 
 export async function handleRegister(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const body = await readJsonObject(c.req.raw);
   const firstName = stringField(body, 'firstName');
   const lastName = stringField(body, 'lastName');
@@ -160,7 +160,7 @@ export async function handleRegister(c: Context<{ Bindings: Env }>) {
 }
 
 export async function handleLogin(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const body = await readJsonObject(c.req.raw);
   const email = normalizeEmail(body.email);
   const password = stringField(body, 'password');
@@ -221,7 +221,7 @@ export async function handleLogin(c: Context<{ Bindings: Env }>) {
 }
 
 export async function handleMe(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const authUser = await authenticateUser(db, c.req.raw, c.env.JWT_SECRET);
   const user = await findUserAccountById(db, authUser.user_id);
 

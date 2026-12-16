@@ -1,3 +1,6 @@
+import { eq, sql } from 'drizzle-orm';
+
+import { tenancyAmenities, type Database } from '../../../db';
 import type { AmenityBillingModel } from '@haven-space/contracts/payments';
 import {
   anchorDayForTenancy,
@@ -20,7 +23,7 @@ import { addDays, manilaToday, roundMoney } from './helpers';
 import { insertNotification } from './notify';
 
 async function activateSubscriptionAndBill(
-  db: D1Database,
+  db: Database,
   opts: {
     subscriptionId: number;
     catalog: CatalogRow;
@@ -42,21 +45,17 @@ async function activateSubscriptionAndBill(
     const nextBill = nextClampedMonthlyBillDate(anchorDay, today);
 
     await db
-      .prepare(
-        `
-          UPDATE tenancy_amenities
-          SET status = 'active',
-              anchor_day = ?,
-              next_bill_date = ?,
-              last_billed_date = ?,
-              approved_by = ?,
-              approved_at = CURRENT_TIMESTAMP,
-              updated_at = CURRENT_TIMESTAMP
-          WHERE id = ?
-        `
-      )
-      .bind(anchorDay, nextBill, today, opts.actorId, opts.subscriptionId)
-      .run();
+      .update(tenancyAmenities)
+      .set({
+        status: 'active',
+        anchor_day: anchorDay,
+        next_bill_date: nextBill,
+        last_billed_date: today,
+        approved_by: opts.actorId,
+        approved_at: sql`CURRENT_TIMESTAMP`,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(tenancyAmenities.id, opts.subscriptionId));
 
     if (total > 0) {
       await insertAmenityCharge(db, {
@@ -76,18 +75,14 @@ async function activateSubscriptionAndBill(
     }
   } else {
     await db
-      .prepare(
-        `
-          UPDATE tenancy_amenities
-          SET status = 'completed',
-              approved_by = ?,
-              approved_at = CURRENT_TIMESTAMP,
-              updated_at = CURRENT_TIMESTAMP
-          WHERE id = ?
-        `
-      )
-      .bind(opts.actorId, opts.subscriptionId)
-      .run();
+      .update(tenancyAmenities)
+      .set({
+        status: 'completed',
+        approved_by: opts.actorId,
+        approved_at: sql`CURRENT_TIMESTAMP`,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(tenancyAmenities.id, opts.subscriptionId));
 
     if (total > 0) {
       await insertAmenityCharge(db, {
@@ -127,13 +122,13 @@ async function activateSubscriptionAndBill(
     },
   });
 
-  const rows = await listSubscriptions(db, 'ta.id = ?', [opts.subscriptionId]);
+  const rows = await listSubscriptions(db, eq(tenancyAmenities.id, opts.subscriptionId));
 
   return rows[0];
 }
 
 export async function assignTenancyAmenity(
-  db: D1Database,
+  db: Database,
   propertyId: number,
   amenityId: number,
   landlordId: number,
@@ -177,33 +172,25 @@ export async function assignTenancyAmenity(
 
   const unitPrice = roundMoney(Number(catalog.price ?? 0));
   const dueDate = input.due_date ?? addDays(manilaToday(), 3);
-  const insert = await db
-    .prepare(
-      `
-        INSERT INTO tenancy_amenities (
-          paid_amenity_id, application_id, property_id, boarder_id, room_id,
-          status, quantity, unit_price_snapshot, billing_model_snapshot, notes,
-          requested_by, created_at, updated_at
-        )
-        VALUES (?, ?, ?, ?, ?, 'pending_approval', ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-      `
-    )
-    .bind(
-      amenityId,
-      tenancy.application_id,
-      propertyId,
-      tenancy.boarder_id,
-      tenancy.room_id,
+  const [inserted] = await db
+    .insert(tenancyAmenities)
+    .values({
+      paid_amenity_id: amenityId,
+      application_id: tenancy.application_id,
+      property_id: propertyId,
+      boarder_id: tenancy.boarder_id,
+      room_id: tenancy.room_id,
+      status: 'pending_approval',
       quantity,
-      unitPrice,
-      catalog.billing_model,
-      input.notes ?? null,
-      landlordId
-    )
-    .run();
+      unit_price_snapshot: unitPrice,
+      billing_model_snapshot: catalog.billing_model,
+      notes: input.notes ?? null,
+      requested_by: landlordId,
+    })
+    .returning({ id: tenancyAmenities.id });
 
   return await activateSubscriptionAndBill(db, {
-    subscriptionId: Number(insert.meta.last_row_id),
+    subscriptionId: Number(inserted.id),
     catalog,
     tenancy,
     quantity,
@@ -215,23 +202,16 @@ export async function assignTenancyAmenity(
 }
 
 export async function approveTenancyAmenity(
-  db: D1Database,
+  db: Database,
   subscriptionId: number,
   landlordId: number,
   dueDateOverride?: string | null
 ): Promise<TenancyAmenityDto> {
-  const row = await db
-    .prepare('SELECT * FROM tenancy_amenities WHERE id = ?')
-    .bind(subscriptionId)
-    .first<{
-      id: number;
-      paid_amenity_id: number;
-      application_id: number;
-      property_id: number;
-      status: string;
-      quantity: number;
-      unit_price_snapshot: number | string;
-    }>();
+  const [row] = await db
+    .select()
+    .from(tenancyAmenities)
+    .where(eq(tenancyAmenities.id, subscriptionId))
+    .limit(1);
 
   if (!row) {
     throw new AmenityRuleError(404, 'not_found', 'Request not found');
@@ -274,7 +254,7 @@ export async function approveTenancyAmenity(
 }
 
 export async function requestBoarderAmenity(
-  db: D1Database,
+  db: Database,
   amenityId: number,
   boarderId: number,
   input: { quantity?: number; notes?: string | null }
@@ -290,12 +270,12 @@ export async function requestBoarderAmenity(
   if (
     !catalog ||
     Number(catalog.property_id) !== Number(tenancy.property_id) ||
-    Number(catalog.is_active) !== 1
+    !Boolean(catalog.is_active)
   ) {
     throw new AmenityRuleError(404, 'not_found', 'Amenity not available');
   }
 
-  if (Number(catalog.allow_boarder_request) !== 1) {
+  if (!Boolean(catalog.allow_boarder_request)) {
     throw new AmenityRuleError(
       403,
       'requests_disabled',
@@ -317,32 +297,24 @@ export async function requestBoarderAmenity(
   );
 
   const unitPrice = roundMoney(Number(catalog.price ?? 0));
-  const insert = await db
-    .prepare(
-      `
-        INSERT INTO tenancy_amenities (
-          paid_amenity_id, application_id, property_id, boarder_id, room_id,
-          status, quantity, unit_price_snapshot, billing_model_snapshot, notes,
-          requested_by, created_at, updated_at
-        )
-        VALUES (?, ?, ?, ?, ?, 'pending_approval', ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-      `
-    )
-    .bind(
-      amenityId,
-      tenancy.application_id,
-      tenancy.property_id,
-      boarderId,
-      tenancy.room_id,
+  const [inserted] = await db
+    .insert(tenancyAmenities)
+    .values({
+      paid_amenity_id: amenityId,
+      application_id: tenancy.application_id,
+      property_id: tenancy.property_id,
+      boarder_id: boarderId,
+      room_id: tenancy.room_id,
+      status: 'pending_approval',
       quantity,
-      unitPrice,
-      catalog.billing_model,
-      input.notes ?? null,
-      boarderId
-    )
-    .run();
+      unit_price_snapshot: unitPrice,
+      billing_model_snapshot: catalog.billing_model,
+      notes: input.notes ?? null,
+      requested_by: boarderId,
+    })
+    .returning({ id: tenancyAmenities.id });
 
-  const subscriptionId = Number(insert.meta.last_row_id);
+  const subscriptionId = Number(inserted.id);
   const total = roundMoney(unitPrice * quantity);
 
   await insertNotification(db, {
@@ -355,7 +327,7 @@ export async function requestBoarderAmenity(
     metadata: { tenancy_amenity_id: subscriptionId, property_id: Number(tenancy.property_id) },
   });
 
-  const rows = await listSubscriptions(db, 'ta.id = ?', [subscriptionId]);
+  const rows = await listSubscriptions(db, eq(tenancyAmenities.id, subscriptionId));
 
   return rows[0];
 }

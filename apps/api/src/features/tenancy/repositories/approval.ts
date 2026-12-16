@@ -1,3 +1,6 @@
+import { and, eq, isNull, sql } from 'drizzle-orm';
+
+import { applications, notifications, users, type Database } from '../../../db';
 import { freeRoom } from '../../applications/repositories/application-writes';
 import { cancelTenancyAmenitiesForApplications } from '../../payments/repositories/amenities';
 import { formatLongDate } from './helpers';
@@ -20,32 +23,24 @@ import {
  * deleted account (spec `approve-leave-request` §4.8).
  */
 export async function approvePendingLeaveRequest(
-  db: D1Database,
+  db: Database,
   applicationId: number,
   roomId: number,
   approver: { id: number; name: string }
 ): Promise<{ approvedAt: string | null }> {
-  await db
-    .prepare(
-      `
-        UPDATE applications
-        SET leave_request_status = 'approved',
-            approved_at = CURRENT_TIMESTAMP,
-            approved_by = ?,
-            approved_by_name = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(approver.id, approver.name, applicationId)
-    .run();
+  const [row] = await db
+    .update(applications)
+    .set({
+      leave_request_status: 'approved',
+      approved_at: sql`CURRENT_TIMESTAMP`,
+      approved_by: approver.id,
+      approved_by_name: approver.name,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(applications.id, applicationId))
+    .returning({ approved_at: applications.approved_at });
 
   await freeRoom(db, roomId);
-
-  const row = await db
-    .prepare('SELECT approved_at FROM applications WHERE id = ?')
-    .bind(applicationId)
-    .first<{ approved_at: string | null }>();
 
   return { approvedAt: row?.approved_at ?? null };
 }
@@ -57,42 +52,39 @@ export async function approvePendingLeaveRequest(
  * second tab, or a tenancy that was already ended/removed.
  */
 export async function endApprovedLeaveNow(
-  db: D1Database,
+  db: Database,
   applicationId: number,
   boarderId: number
 ): Promise<boolean> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE applications
-        SET status = 'ended',
-            deleted_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND boarder_id = ?
-          AND status = 'confirmed'
-          AND deleted_at IS NULL
-          AND leave_request_status = 'approved'
-      `
+  const updated = await db
+    .update(applications)
+    .set({
+      status: 'ended',
+      deleted_at: sql`CURRENT_TIMESTAMP`,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(
+      and(
+        eq(applications.id, applicationId),
+        eq(applications.boarder_id, boarderId),
+        eq(applications.status, 'confirmed'),
+        isNull(applications.deleted_at),
+        eq(applications.leave_request_status, 'approved')
+      )
     )
-    .bind(applicationId, boarderId)
-    .run();
+    .returning({ id: applications.id });
 
-  if (Number(result.meta?.changes ?? 0) === 0) {
+  if (updated.length === 0) {
     return false;
   }
 
   await db
-    .prepare(
-      `
-        UPDATE users
-        SET boarder_status = 'new',
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `
-    )
-    .bind(boarderId)
-    .run();
+    .update(users)
+    .set({
+      boarder_status: 'new',
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(eq(users.id, boarderId));
 
   await cancelTenancyAmenitiesForApplications(db, [applicationId]);
 
@@ -106,7 +98,7 @@ export async function endApprovedLeaveNow(
  * only after the state change has been written.
  */
 export async function notifyBoarderOfLeaveApproval(
-  db: D1Database,
+  db: Database,
   input: {
     applicationId: number;
     boarderId: number;
@@ -145,25 +137,18 @@ export async function notifyBoarderOfLeaveApproval(
 
   await createLeaveMessage(db, conversationId, input.senderId, message);
 
-  await db
-    .prepare(
-      `
-        INSERT INTO notifications (user_id, type, title, message, metadata)
-        VALUES (?, 'leave_request_approved', ?, ?, ?)
-      `
-    )
-    .bind(
-      input.boarderId,
-      `Leave approved by ${input.landlordName}`,
-      message,
-      JSON.stringify({
-        application_id: input.applicationId,
-        intended_leave_date: input.leaveDate,
-        // The bell reads this to know where tapping the row goes (§4.6).
-        route: '/boarder/tenancy',
-      })
-    )
-    .run();
+  await db.insert(notifications).values({
+    user_id: input.boarderId,
+    type: 'leave_request_approved',
+    title: `Leave approved by ${input.landlordName}`,
+    message,
+    metadata: {
+      application_id: input.applicationId,
+      intended_leave_date: input.leaveDate,
+      // The bell reads this to know where tapping the row goes (§4.6).
+      route: '/boarder/tenancy',
+    },
+  });
 }
 
 /**
@@ -172,7 +157,7 @@ export async function notifyBoarderOfLeaveApproval(
  * already ended when this is called.
  */
 export async function notifyLandlordOfEarlyMoveOut(
-  db: D1Database,
+  db: Database,
   input: {
     applicationId: number;
     landlordId: number;
@@ -190,25 +175,18 @@ export async function notifyLandlordOfEarlyMoveOut(
     `${input.boarderName} moved out of ${room} at ${input.propertyName} today, ` +
     `earlier than the approved ${formatLongDate(input.approvedLeaveDate)}.`;
 
-  await db
-    .prepare(
-      `
-        INSERT INTO notifications (user_id, type, title, message, metadata)
-        VALUES (?, 'boarder_left_early', ?, ?, ?)
-      `
-    )
-    .bind(
-      input.landlordId,
-      'Boarder moved out early',
-      message,
-      JSON.stringify({
-        application_id: input.applicationId,
-        property_id: input.propertyId,
-        room_id: input.roomId,
-        room_number: input.roomNumber,
-        approved_leave_date: input.approvedLeaveDate,
-        actual_move_out_date: input.moveOutDate,
-      })
-    )
-    .run();
+  await db.insert(notifications).values({
+    user_id: input.landlordId,
+    type: 'boarder_left_early',
+    title: 'Boarder moved out early',
+    message,
+    metadata: {
+      application_id: input.applicationId,
+      property_id: input.propertyId,
+      room_id: input.roomId,
+      room_number: input.roomNumber,
+      approved_leave_date: input.approvedLeaveDate,
+      actual_move_out_date: input.moveOutDate,
+    },
+  });
 }

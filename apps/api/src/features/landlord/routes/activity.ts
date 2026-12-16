@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import {
   ACTIVITY_FAMILIES,
@@ -20,7 +20,7 @@ import { parsePositiveInt, requireLandlord } from './shared';
  * window. `to` is exclusive, matching the calendar's date contract.
  */
 async function handleLandlordActivity(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {

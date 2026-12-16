@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { HttpError, jsonResponse } from '../../../lib/http';
 import { computeMatch } from '../roommate-match';
 import { readJsonObject } from '../../../lib/validation';
@@ -44,7 +44,7 @@ function queryChoice(value: string | undefined, options: readonly string[]): str
 export function registerProfileRoutes(routes: Hono<{ Bindings: Env }>) {
   /** Own profile (with age) plus account values to prefill a new one. */
   routes.get('/api/roommates/profile', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const profile = await findRoommateProfile(db, user.user_id);
     const account = await findRoommateAccountDefaults(db, user.user_id);
@@ -65,19 +65,21 @@ export function registerProfileRoutes(routes: Hono<{ Bindings: Env }>) {
   });
 
   routes.put('/api/roommates/profile', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const input = parseProfileInput(await readJsonObject(c.req.raw));
 
     await upsertRoommateProfile(db, user.user_id, input);
 
     const profile = await findRoommateProfile(db, user.user_id);
-    return jsonResponse({ data: profile ? { ...profile, age: ageFrom(profile.birth_date) } : null });
+    return jsonResponse({
+      data: profile ? { ...profile, age: ageFrom(profile.birth_date) } : null,
+    });
   });
 
   /** Deactivate / reactivate, and discoverability, without resending the form. */
   routes.patch('/api/roommates/profile/status', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const body = await readJsonObject(c.req.raw);
     const profile = await findRoommateProfile(db, user.user_id);
@@ -86,8 +88,11 @@ export function registerProfileRoutes(routes: Hono<{ Bindings: Env }>) {
       throw new HttpError(404, 'You have no roommate profile yet', { code: 'profile_required' });
     }
 
-    const toFlag = (value: unknown) => (typeof value === 'boolean' ? (value ? 1 : 0) : undefined);
-    const flags = { is_active: toFlag(body.is_active), is_discoverable: toFlag(body.is_discoverable) };
+    const toFlag = (value: unknown) => (typeof value === 'boolean' ? value : undefined);
+    const flags = {
+      is_active: toFlag(body.is_active),
+      is_discoverable: toFlag(body.is_discoverable),
+    };
 
     if (flags.is_active === undefined && flags.is_discoverable === undefined) {
       throw new HttpError(422, 'Send is_active or is_discoverable as true or false');
@@ -96,7 +101,9 @@ export function registerProfileRoutes(routes: Hono<{ Bindings: Env }>) {
     await setRoommateProfileFlags(db, user.user_id, flags);
 
     const updated = await findRoommateProfile(db, user.user_id);
-    return jsonResponse({ data: updated ? { ...updated, age: ageFrom(updated.birth_date) } : null });
+    return jsonResponse({
+      data: updated ? { ...updated, age: ageFrom(updated.birth_date) } : null,
+    });
   });
 
   /**
@@ -104,7 +111,7 @@ export function registerProfileRoutes(routes: Hono<{ Bindings: Env }>) {
    * the weighted score (issue #101 §4/§5). Ineligible profiles never appear.
    */
   routes.get('/api/roommates/discover', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const viewer = await requireOwnProfile(db, user.user_id);
     const filters: DiscoverFilters = {
@@ -135,7 +142,10 @@ export function registerProfileRoutes(routes: Hono<{ Bindings: Env }>) {
         publicProfile(profile, match, linkFor(links.get(profile.user_id), user.user_id), false)
       );
 
-    const sorters: Record<(typeof SORTS)[number], (a: (typeof cards)[number], b: (typeof cards)[number]) => number> = {
+    const sorters: Record<
+      (typeof SORTS)[number],
+      (a: (typeof cards)[number], b: (typeof cards)[number]) => number
+    > = {
       compatibility: (a, b) => b.compatibility - a.compatibility,
       budget: (a, b) => a.budget_min - b.budget_min,
       move_in: (a, b) => a.move_in_date.localeCompare(b.move_in_date),
@@ -147,7 +157,7 @@ export function registerProfileRoutes(routes: Hono<{ Bindings: Env }>) {
 
   /** Full profile; 404 when hidden, blocked, undiscoverable and unlinked, or ineligible. */
   routes.get('/api/roommates/profiles/:userId', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const targetId = requireRouteId(c.req.param('userId'));
     const viewer = await requireOwnProfile(db, user.user_id);

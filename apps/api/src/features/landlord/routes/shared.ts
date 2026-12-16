@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 
 import type { Env } from '../../../env';
 import { authenticateUser, type AuthenticatedUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import type { JsonRecord } from '../../../lib/validation';
 export const maxPhotoSizeBytes = 5 * 1024 * 1024;
@@ -19,7 +19,7 @@ export function parsePositiveInt(value: string | undefined): number | null {
 export async function requireLandlord(
   c: Context<{ Bindings: Env }>
 ): Promise<AuthenticatedUser | Response> {
-  const user = await authenticateUser(requireD1(c.env), c.req.raw, c.env.JWT_SECRET);
+  const user = await authenticateUser(requireDb(c.env), c.req.raw, c.env.JWT_SECRET);
 
   if (user.role !== 'landlord') {
     return errorResponse(403, 'Forbidden: You do not have permission to access this resource');

@@ -1,3 +1,6 @@
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+
+import { landlordProfiles, users, type Database } from '../../../db';
 import type {
   CreateGoogleUserInput,
   CreateLandlordProfileInput,
@@ -5,8 +8,8 @@ import type {
   GoogleIdentityInput,
 } from './types';
 
-function insertedId(result: D1Result, label: string): number {
-  const id = Number(result.meta.last_row_id);
+function requireInsertedId(row: { id: number } | undefined, label: string): number {
+  const id = Number(row?.id);
 
   if (!Number.isFinite(id) || id <= 0) {
     throw new Error(`${label} insert did not return an ID`);
@@ -15,109 +18,70 @@ function insertedId(result: D1Result, label: string): number {
   return id;
 }
 
-export async function createUserAccount(db: D1Database, input: CreateUserInput): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO users (
-          first_name,
-          last_name,
-          email,
-          password_hash,
-          role,
-          is_verified,
-          email_verified,
-          account_status,
-          boarder_status,
-          phone_number
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `
-    )
-    .bind(
-      input.firstName,
-      input.lastName,
-      input.email,
-      input.passwordHash,
-      input.role,
-      input.isVerified,
-      input.emailVerified,
-      input.accountStatus,
-      input.boarderStatus,
-      input.phoneNumber ?? null
-    )
-    .run();
+export async function createUserAccount(db: Database, input: CreateUserInput): Promise<number> {
+  const [row] = await db
+    .insert(users)
+    .values({
+      first_name: input.firstName,
+      last_name: input.lastName,
+      email: input.email,
+      password_hash: input.passwordHash,
+      role: input.role,
+      is_verified: Boolean(input.isVerified),
+      email_verified: Boolean(input.emailVerified),
+      account_status: input.accountStatus,
+      boarder_status: input.boarderStatus,
+      phone_number: input.phoneNumber ?? null,
+    })
+    .returning({ id: users.id });
 
-  return insertedId(result, 'User');
+  return requireInsertedId(row, 'User');
 }
 
 export async function createGoogleUserAccount(
-  db: D1Database,
+  db: Database,
   input: CreateGoogleUserInput
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO users (
-          first_name,
-          last_name,
-          email,
-          password_hash,
-          google_id,
-          google_picture,
-          role,
-          is_verified,
-          email_verified,
-          account_status,
-          boarder_status,
-          avatar_url,
-          phone_number
-        )
-        VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `
-    )
-    .bind(
-      input.firstName,
-      input.lastName,
-      input.email,
-      input.googleId,
-      input.googlePicture,
-      input.role,
-      input.isVerified,
-      input.emailVerified,
-      input.accountStatus,
-      input.boarderStatus,
-      input.googlePicture,
-      input.phoneNumber
-    )
-    .run();
+  const [row] = await db
+    .insert(users)
+    .values({
+      first_name: input.firstName,
+      last_name: input.lastName,
+      email: input.email,
+      password_hash: '',
+      google_id: input.googleId,
+      google_picture: input.googlePicture,
+      role: input.role,
+      is_verified: Boolean(input.isVerified),
+      email_verified: Boolean(input.emailVerified),
+      account_status: input.accountStatus,
+      boarder_status: input.boarderStatus,
+      avatar_url: input.googlePicture,
+      phone_number: input.phoneNumber,
+    })
+    .returning({ id: users.id });
 
-  return insertedId(result, 'Google user');
+  return requireInsertedId(row, 'Google user');
 }
 
 export async function updateGoogleIdentity(
-  db: D1Database,
+  db: Database,
   userId: number,
   input: GoogleIdentityInput
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE users
-        SET
-          google_id = ?,
-          google_picture = ?,
-          avatar_url = COALESCE(avatar_url, ?),
-          email_verified = 1,
-          updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(input.googleId, input.googlePicture, input.googlePicture, userId)
-    .run();
+  const rows = await db
+    .update(users)
+    .set({
+      google_id: input.googleId,
+      google_picture: input.googlePicture,
+      avatar_url: sql`COALESCE(${users.avatar_url}, ${input.googlePicture})`,
+      email_verified: true,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(and(eq(users.id, userId), isNull(users.deleted_at)))
+    .returning({ id: users.id });
 
-  return Number(result.meta.changes ?? 0);
+  return rows.length;
 }
 
 /**
@@ -126,57 +90,40 @@ export async function updateGoogleIdentity(
  * belong to whoever registered the address first. The admin signs in with Google,
  * or sets a new password through the forgot-password flow. No-op for admins.
  */
-export async function promoteToAdmin(db: D1Database, userId: number): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE users
-        SET
-          role = 'admin',
-          is_verified = 1,
-          email_verified = 1,
-          boarder_status = NULL,
-          password_hash = '',
-          updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-          AND role != 'admin'
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(userId)
-    .run();
+export async function promoteToAdmin(db: Database, userId: number): Promise<number> {
+  const rows = await db
+    .update(users)
+    .set({
+      role: 'admin',
+      is_verified: true,
+      email_verified: true,
+      boarder_status: null,
+      password_hash: '',
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(and(eq(users.id, userId), ne(users.role, 'admin'), isNull(users.deleted_at)))
+    .returning({ id: users.id });
 
-  return Number(result.meta.changes ?? 0);
+  return rows.length;
 }
 
 export async function createLandlordProfile(
-  db: D1Database,
+  db: Database,
   input: CreateLandlordProfileInput
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO landlord_profiles (
-          user_id,
-          boarding_house_name,
-          boarding_house_description,
-          city,
-          province,
-          property_type,
-          total_rooms,
-          available_rooms
-        )
-        VALUES (?, ?, ?, ?, ?, 'Single unit', 1, 1)
-      `
-    )
-    .bind(
-      input.userId,
-      input.boardingHouseName,
-      input.boardingHouseDescription,
-      input.city,
-      input.province
-    )
-    .run();
+  const [row] = await db
+    .insert(landlordProfiles)
+    .values({
+      user_id: input.userId,
+      boarding_house_name: input.boardingHouseName,
+      boarding_house_description: input.boardingHouseDescription,
+      city: input.city,
+      province: input.province,
+      property_type: 'Single unit',
+      total_rooms: 1,
+      available_rooms: 1,
+    })
+    .returning({ id: landlordProfiles.id });
 
-  return insertedId(result, 'Landlord profile');
+  return requireInsertedId(row, 'Landlord profile');
 }

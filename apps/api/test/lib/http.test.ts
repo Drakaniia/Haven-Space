@@ -59,6 +59,8 @@ describe('http helpers', () => {
     it uses.
   */
   for (const message of [
+    'relation "payment_submissions" does not exist',
+    'column pr.late_fee_grace_days does not exist',
     'no such column: pr.late_fee_grace_days',
     'SQLITE_ERROR: no such table: payment_submissions',
     'table properties has no column named late_fee_amount',
@@ -76,9 +78,20 @@ describe('http helpers', () => {
       const body = (await response.json()) as { error: string; code?: string };
 
       expect(body.code).toBe(SCHEMA_STALE_CODE);
-      expect(body.error).toContain('migrate:local');
+      expect(body.error).toContain('db:migrate');
     });
   }
+
+  it('recognises Postgres SQLSTATE codes 42P01 and 42703 (direct or wrapped in cause)', () => {
+    const direct = Object.assign(new Error('missing table'), { code: '42P01' });
+    const wrapped = Object.assign(new Error('drizzle wrapper'), {
+      cause: Object.assign(new Error('missing column'), { code: '42703' }),
+    });
+
+    expect(isSchemaStaleError(direct)).toBe(true);
+    expect(isSchemaStaleError(wrapped)).toBe(true);
+    expect(responseFromError(wrapped).status).toBe(503);
+  });
 
   it('does not treat a non-schema error as stale, even when it mentions a column', () => {
     expect(isSchemaStaleError(new Error('Invalid column selection in the report builder'))).toBe(

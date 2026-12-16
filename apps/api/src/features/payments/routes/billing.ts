@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
 import { authorizeUser, type AuthenticatedUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject, type JsonRecord } from '../../../lib/validation';
 import { uploadFilesToUploadThing } from '../../../lib/uploadthing';
@@ -68,7 +68,7 @@ import {
 
 export function registerBillingRoutes(router: Hono<{ Bindings: Env }>) {
   router.post('/api/landlord/tenancies/:applicationId/billing', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -118,7 +118,7 @@ export function registerBillingRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.get('/api/landlord/properties/:propertyId/billing-settings', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -141,7 +141,7 @@ export function registerBillingRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.patch('/api/landlord/properties/:propertyId/billing-settings', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {

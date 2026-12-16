@@ -1,6 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { BENNY, CARA, del, get, LARA, MILO, openInquiry, post, setup } from './messages.fixtures';
+import {
+  BENNY,
+  CARA,
+  del,
+  get,
+  LARA,
+  MILO,
+  openInquiry,
+  post,
+  setup,
+  teardown,
+} from './messages.fixtures';
+
+afterEach(teardown);
 
 /**
  * Route-level tests for landlord ↔ boarder messaging (spec
@@ -10,7 +23,7 @@ import { BENNY, CARA, del, get, LARA, MILO, openInquiry, post, setup } from './m
 
 describe('messages: threads', () => {
   it('creates one thread per pair and returns it on every later open', async () => {
-    const sqlite = setup();
+    const pg = await setup();
 
     const first = await post('/api/messages/threads', BENNY, {
       counterpart_id: LARA,
@@ -36,13 +49,13 @@ describe('messages: threads', () => {
     expect(secondBody.data.thread.id).toBe(firstBody.data.thread.id);
     // Origin listing is remembered; a later inquiry does not rewrite it (D21).
     expect(secondBody.data.thread.property_title).toBe('Lara Boarding House');
-    expect(sqlite.query('SELECT COUNT(*) AS total FROM message_threads').get()).toEqual({
+    expect((await pg.query('SELECT COUNT(*)::int AS total FROM message_threads')).rows[0]).toEqual({
       total: 1,
     });
   });
 
   it('rejects a thread with a mismatched counterpart role, self-threads and foreign listings', async () => {
-    setup();
+    await setup();
 
     const selfThread = await post('/api/messages/threads', BENNY, { counterpart_id: BENNY });
     expect(selfThread.status).toBe(400);
@@ -59,7 +72,7 @@ describe('messages: threads', () => {
   });
 
   it('returns the boarder’s inbox with unread counts for both sides', async () => {
-    setup();
+    await setup();
     await openInquiry();
     await post('/api/messages/threads/1/messages', BENNY, { body: 'Is Room A still free?' });
 
@@ -82,7 +95,7 @@ describe('messages: threads', () => {
   });
 
   it('resolves the landlord from the listing when a boarder composes from a CTA (R14)', async () => {
-    setup();
+    await setup();
 
     // The Contact Landlord link sends only the listing — the boarder never sees
     // the landlord's user id, so the server derives it.
@@ -108,7 +121,7 @@ describe('messages: threads', () => {
   });
 
   it('allows a landlord to open a thread only with a linked boarder', async () => {
-    setup();
+    await setup();
 
     const linked = await post('/api/messages/threads', LARA, { counterpart_id: BENNY });
     expect(linked.status).toBe(201);
@@ -118,7 +131,7 @@ describe('messages: threads', () => {
   });
 
   it('caps a boarder at five new conversations per day', async () => {
-    setup();
+    await setup();
 
     for (const landlordId of [LARA, MILO, 6, 7, 8]) {
       const response = await post('/api/messages/threads', BENNY, {
@@ -145,7 +158,7 @@ describe('messages: threads', () => {
 
 describe('messages: sending, unread and blocks', () => {
   it('rejects empty, oversized and over-attached messages', async () => {
-    setup();
+    await setup();
     const threadId = await openInquiry();
 
     const empty = await post(`/api/messages/threads/${threadId}/messages`, BENNY, { body: '   ' });
@@ -179,7 +192,7 @@ describe('messages: sending, unread and blocks', () => {
   });
 
   it('marks the counterpart’s messages read and keeps the chip property', async () => {
-    setup();
+    await setup();
     const threadId = await openInquiry();
     await post(`/api/messages/threads/${threadId}/messages`, BENNY, { body: 'Hello' });
     await post(`/api/messages/threads/${threadId}/messages`, LARA, {
@@ -214,7 +227,7 @@ describe('messages: sending, unread and blocks', () => {
   });
 
   it('reads the bell rows that point at the thread it just opened (R9)', async () => {
-    setup();
+    await setup();
     const threadId = await openInquiry();
     await post(`/api/messages/threads/${threadId}/messages`, BENNY, { body: 'Hello' });
     await post(`/api/messages/threads/${threadId}/messages`, LARA, { body: 'Hi there' });
@@ -239,7 +252,7 @@ describe('messages: sending, unread and blocks', () => {
   });
 
   it('stops both directions while blocked and resumes after unblock', async () => {
-    setup();
+    await setup();
     const threadId = await openInquiry();
     await post(`/api/messages/threads/${threadId}/messages`, BENNY, { body: 'Hello' });
 
@@ -270,7 +283,7 @@ describe('messages: sending, unread and blocks', () => {
   });
 
   it('rejects a non-participant from reading or writing a thread', async () => {
-    setup();
+    await setup();
     const threadId = await openInquiry();
 
     expect((await get(`/api/messages/threads/${threadId}`, CARA)).status).toBe(403);
@@ -282,7 +295,7 @@ describe('messages: sending, unread and blocks', () => {
   });
 
   it('deletes a thread for one side only and revives it on the next message', async () => {
-    setup();
+    await setup();
     const threadId = await openInquiry();
     await post(`/api/messages/threads/${threadId}/messages`, BENNY, { body: 'Hello' });
 
@@ -301,7 +314,7 @@ describe('messages: sending, unread and blocks', () => {
   });
 
   it('records one open report per reporter and logs it for admins', async () => {
-    setup();
+    await setup();
     const threadId = await openInquiry();
 
     const invalid = await post(`/api/messages/threads/${threadId}/report`, LARA, {
@@ -324,7 +337,7 @@ describe('messages: sending, unread and blocks', () => {
 
 describe('messages: notifications', () => {
   it('tells the recipient about a message without leaking its body', async () => {
-    setup();
+    await setup();
     const threadId = await openInquiry();
     await post(`/api/messages/threads/${threadId}/messages`, BENNY, {
       body: 'Secret body text',
@@ -350,8 +363,10 @@ describe('messages: notifications', () => {
   });
 
   it('skips the bell row for a recipient who muted messages', async () => {
-    const sqlite = setup();
-    sqlite.run(`INSERT INTO notification_preferences (user_id, messages) VALUES (?, 0)`, [LARA]);
+    const pg = await setup();
+    await pg.query('INSERT INTO notification_preferences (user_id, messages) VALUES ($1, false)', [
+      LARA,
+    ]);
     const threadId = await openInquiry();
 
     const sent = await post(`/api/messages/threads/${threadId}/messages`, BENNY, {
@@ -360,7 +375,7 @@ describe('messages: notifications', () => {
     expect(sent.status).toBe(201);
 
     // The message itself is unaffected — only the bell row is suppressed.
-    expect(sqlite.query('SELECT COUNT(*) AS total FROM thread_messages').get()).toEqual({
+    expect((await pg.query('SELECT COUNT(*)::int AS total FROM thread_messages')).rows[0]).toEqual({
       total: 1,
     });
 
@@ -374,7 +389,7 @@ describe('messages: notifications', () => {
   });
 
   it('rate-limits a flood inside one conversation', async () => {
-    setup();
+    await setup();
     const threadId = await openInquiry();
 
     for (let index = 0; index < 30; index += 1) {

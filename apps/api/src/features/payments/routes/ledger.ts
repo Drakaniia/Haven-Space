@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
 import { authorizeUser, type AuthenticatedUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject, type JsonRecord } from '../../../lib/validation';
 import { uploadFilesToUploadThing } from '../../../lib/uploadthing';
@@ -68,7 +68,7 @@ import {
 
 export function registerLedgerRoutes(router: Hono<{ Bindings: Env }>) {
   router.get('/api/landlord/payments', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -88,7 +88,7 @@ export function registerLedgerRoutes(router: Hono<{ Bindings: Env }>) {
 
   /** Legacy aging/collection report — see the ledger note above. */
   router.get('/api/landlord/payments/report', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -110,7 +110,7 @@ export function registerLedgerRoutes(router: Hono<{ Bindings: Env }>) {
 
   /** The tracker's export: the per-boarder rows then the per-charge detail (D29). */
   router.get('/api/landlord/payments/export.csv', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {

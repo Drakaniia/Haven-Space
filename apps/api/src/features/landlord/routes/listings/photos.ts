@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 
 import type { Env } from '../../../../env';
-import { requireD1 } from '../../../../lib/d1';
+import { requireDb } from '../../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../../lib/http';
 import { uploadFilesToUploadThing } from '../../../../lib/uploadthing';
 import {
@@ -74,7 +74,7 @@ export async function handleUploadTemporaryPropertyPhotos(c: Context<{ Bindings:
 }
 
 export async function handleUploadListingPhotos(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireLandlord(c);
 
   if (user instanceof Response) {

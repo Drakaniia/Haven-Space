@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import {
@@ -26,7 +26,7 @@ import { findUserAccountById } from '../../users/repositories';
 import { formatUserName, parseBodyPositiveInt, parsePositiveInt, requireAdmin } from './shared';
 
 async function handleAdminPropertyAccess(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {
@@ -78,7 +78,7 @@ async function handleAdminPropertyAccess(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleCreatePropertyAccessInvitation(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {
@@ -164,7 +164,7 @@ async function handleCreatePropertyAccessInvitation(c: Context<{ Bindings: Env }
 }
 
 async function handleRevokePropertyAccessInvitation(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {
@@ -199,7 +199,7 @@ async function handleRevokePropertyAccessInvitation(c: Context<{ Bindings: Env }
 }
 
 async function handleRemovePropertyAccess(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {
@@ -244,7 +244,7 @@ async function handleRemovePropertyAccess(c: Context<{ Bindings: Env }>) {
 }
 
 async function handlePropertyAccessLandlordData(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {
@@ -279,7 +279,7 @@ async function handlePropertyAccessLandlordData(c: Context<{ Bindings: Env }>) {
 }
 
 async function handlePropertyAccessHistory(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {

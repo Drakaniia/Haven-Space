@@ -1,3 +1,6 @@
+import { and, eq, isNull, sql } from 'drizzle-orm';
+
+import { landlordProfiles, landlordVerificationDocuments, type Database } from '../../../../db';
 import { setVerificationStatus } from './status';
 import {
   pdfCapableViewDocumentTypes,
@@ -74,69 +77,75 @@ export function isVerificationComplete(documents: VerificationDocumentRecord[]):
 }
 
 export async function listVerificationDocuments(
-  db: D1Database,
+  db: Database,
   userId: number
 ): Promise<VerificationDocumentRecord[]> {
   const rows = await db
-    .prepare(
-      `
-        SELECT document_type, file_url, file_key, file_name, file_size, file_type, uploaded_at
-        FROM landlord_verification_documents
-        WHERE user_id = ?
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(userId)
-    .all<VerificationDocumentRow>();
+    .select({
+      document_type: landlordVerificationDocuments.document_type,
+      file_url: landlordVerificationDocuments.file_url,
+      file_key: landlordVerificationDocuments.file_key,
+      file_name: landlordVerificationDocuments.file_name,
+      file_size: landlordVerificationDocuments.file_size,
+      file_type: landlordVerificationDocuments.file_type,
+      uploaded_at: landlordVerificationDocuments.uploaded_at,
+    })
+    .from(landlordVerificationDocuments)
+    .where(
+      and(
+        eq(landlordVerificationDocuments.user_id, userId),
+        isNull(landlordVerificationDocuments.deleted_at)
+      )
+    );
 
-  return (rows.results ?? []).map(toRecord);
+  return rows.map(toRecord);
 }
 
 export async function findVerificationDocument(
-  db: D1Database,
+  db: Database,
   userId: number,
   documentType: VerificationDocumentType
 ): Promise<VerificationDocumentRecord | null> {
-  const row = await db
-    .prepare(
-      `
-        SELECT document_type, file_url, file_key, file_name, file_size, file_type, uploaded_at
-        FROM landlord_verification_documents
-        WHERE user_id = ?
-          AND document_type = ?
-          AND deleted_at IS NULL
-        LIMIT 1
-      `
+  const [row] = await db
+    .select({
+      document_type: landlordVerificationDocuments.document_type,
+      file_url: landlordVerificationDocuments.file_url,
+      file_key: landlordVerificationDocuments.file_key,
+      file_name: landlordVerificationDocuments.file_name,
+      file_size: landlordVerificationDocuments.file_size,
+      file_type: landlordVerificationDocuments.file_type,
+      uploaded_at: landlordVerificationDocuments.uploaded_at,
+    })
+    .from(landlordVerificationDocuments)
+    .where(
+      and(
+        eq(landlordVerificationDocuments.user_id, userId),
+        eq(landlordVerificationDocuments.document_type, documentType),
+        isNull(landlordVerificationDocuments.deleted_at)
+      )
     )
-    .bind(userId, documentType)
-    .first<VerificationDocumentRow>();
+    .limit(1);
 
   return row ? toRecord(row) : null;
 }
 
 export async function getVerificationProfile(
-  db: D1Database,
+  db: Database,
   userId: number
 ): Promise<{
   verification_status: VerificationStatus;
   note: string | null;
   reviewed_at: string | null;
 }> {
-  const row = await db
-    .prepare(
-      `
-        SELECT verification_status, verification_note, verification_reviewed_at
-        FROM landlord_profiles
-        WHERE user_id = ?
-        LIMIT 1
-      `
-    )
-    .bind(userId)
-    .first<{
-      verification_status: string | null;
-      verification_note: string | null;
-      verification_reviewed_at: string | null;
-    }>();
+  const [row] = await db
+    .select({
+      verification_status: landlordProfiles.verification_status,
+      verification_note: landlordProfiles.verification_note,
+      verification_reviewed_at: landlordProfiles.verification_reviewed_at,
+    })
+    .from(landlordProfiles)
+    .where(eq(landlordProfiles.user_id, userId))
+    .limit(1);
 
   return {
     verification_status: normalizeStatus(row?.verification_status),
@@ -147,7 +156,7 @@ export async function getVerificationProfile(
 
 /** The full landlord-facing view: bundle status plus every slot in fixed order. */
 export async function getLandlordVerificationState(
-  db: D1Database,
+  db: Database,
   userId: number
 ): Promise<LandlordVerificationState> {
   const documents = await listVerificationDocuments(db, userId);
@@ -170,7 +179,7 @@ export async function getLandlordVerificationState(
  * orphaned UploadThing file.
  */
 export async function upsertVerificationDocument(
-  db: D1Database,
+  db: Database,
   input: {
     userId: number;
     documentType: VerificationDocumentType;
@@ -182,60 +191,50 @@ export async function upsertVerificationDocument(
   }
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE landlord_verification_documents
-        SET deleted_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ?
-          AND document_type = ?
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(input.userId, input.documentType)
-    .run();
+    .update(landlordVerificationDocuments)
+    .set({
+      deleted_at: sql`NOW()`,
+      updated_at: sql`NOW()`,
+    })
+    .where(
+      and(
+        eq(landlordVerificationDocuments.user_id, input.userId),
+        eq(landlordVerificationDocuments.document_type, input.documentType),
+        isNull(landlordVerificationDocuments.deleted_at)
+      )
+    );
 
-  await db
-    .prepare(
-      `
-        INSERT INTO landlord_verification_documents (
-          user_id, document_type, file_url, file_key, file_name, file_size, file_type
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `
-    )
-    .bind(
-      input.userId,
-      input.documentType,
-      input.fileUrl,
-      input.fileKey,
-      input.fileName,
-      input.fileSize,
-      input.fileType
-    )
-    .run();
+  await db.insert(landlordVerificationDocuments).values({
+    user_id: input.userId,
+    document_type: input.documentType,
+    file_url: input.fileUrl,
+    file_key: input.fileKey,
+    file_name: input.fileName,
+    file_size: input.fileSize,
+    file_type: input.fileType,
+  });
 
   await setVerificationStatus(db, input.userId, { status: 'pending' });
 }
 
 export async function removeVerificationDocument(
-  db: D1Database,
+  db: Database,
   userId: number,
   documentType: VerificationDocumentType
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        UPDATE landlord_verification_documents
-        SET deleted_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ?
-          AND document_type = ?
-          AND deleted_at IS NULL
-      `
-    )
-    .bind(userId, documentType)
-    .run();
+    .update(landlordVerificationDocuments)
+    .set({
+      deleted_at: sql`NOW()`,
+      updated_at: sql`NOW()`,
+    })
+    .where(
+      and(
+        eq(landlordVerificationDocuments.user_id, userId),
+        eq(landlordVerificationDocuments.document_type, documentType),
+        isNull(landlordVerificationDocuments.deleted_at)
+      )
+    );
 
   await setVerificationStatus(db, userId, { status: 'pending' });
 }

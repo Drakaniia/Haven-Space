@@ -1,3 +1,7 @@
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
+
+import { roommateBlocks, roommateProfiles, roommateReports, type Database } from '../../../db';
+
 /** Roommate blocks and reports (issue #101). */
 
 export const ROOMMATE_REPORT_REASONS = [
@@ -33,99 +37,96 @@ export interface RoommateReportRow {
 }
 
 export async function insertRoommateBlock(
-  db: D1Database,
+  db: Database,
   blockerId: number,
   blockedId: number
 ): Promise<void> {
   await db
-    .prepare('INSERT OR IGNORE INTO roommate_blocks (blocker_id, blocked_id) VALUES (?, ?)')
-    .bind(blockerId, blockedId)
-    .run();
+    .insert(roommateBlocks)
+    .values({ blocker_id: blockerId, blocked_id: blockedId })
+    .onConflictDoNothing();
 }
 
 export async function deleteRoommateBlock(
-  db: D1Database,
+  db: Database,
   blockerId: number,
   blockedId: number
 ): Promise<void> {
   await db
-    .prepare('DELETE FROM roommate_blocks WHERE blocker_id = ? AND blocked_id = ?')
-    .bind(blockerId, blockedId)
-    .run();
+    .delete(roommateBlocks)
+    .where(and(eq(roommateBlocks.blocker_id, blockerId), eq(roommateBlocks.blocked_id, blockedId)));
 }
 
 export async function listRoommateBlocks(
-  db: D1Database,
+  db: Database,
   blockerId: number
 ): Promise<RoommateBlockRow[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT b.blocked_id, COALESCE(rp.display_name, u.first_name) AS display_name, b.created_at
-        FROM roommate_blocks b
-        JOIN users u ON u.id = b.blocked_id
-        LEFT JOIN roommate_profiles rp ON rp.user_id = b.blocked_id
-        WHERE b.blocker_id = ?
-        ORDER BY b.created_at DESC
-      `
-    )
-    .bind(blockerId)
-    .all<RoommateBlockRow>();
+  const result = await db.execute(sql`
+    SELECT b.blocked_id, COALESCE(rp.display_name, u.first_name) AS display_name, b.created_at
+    FROM roommate_blocks b
+    JOIN users u ON u.id = b.blocked_id
+    LEFT JOIN roommate_profiles rp ON rp.user_id = b.blocked_id
+    WHERE b.blocker_id = ${blockerId}
+    ORDER BY b.created_at DESC
+  `);
 
-  return result.results ?? [];
+  return (result.rows as unknown as RoommateBlockRow[]) ?? [];
 }
 
 /** One open report per reporter and reported user: a repeat is a no-op. */
 export async function insertRoommateReport(
-  db: D1Database,
+  db: Database,
   input: { reporterId: number; reportedId: number; reason: RoommateReportReason; details: string }
 ): Promise<void> {
   await db
-    .prepare(
-      `
-        INSERT OR IGNORE INTO roommate_reports (reporter_id, reported_id, reason, details)
-        VALUES (?, ?, ?, ?)
-      `
-    )
-    .bind(input.reporterId, input.reportedId, input.reason, input.details)
-    .run();
+    .insert(roommateReports)
+    .values({
+      reporter_id: input.reporterId,
+      reported_id: input.reportedId,
+      reason: input.reason,
+      details: input.details,
+    })
+    .onConflictDoNothing();
 }
 
 export async function listRoommateReports(
-  db: D1Database,
+  db: Database,
   status: 'open' | 'resolved'
 ): Promise<RoommateReportRow[]> {
-  const result = await db
-    .prepare(
-      `
-        SELECT r.*,
-               ru.first_name || ' ' || ru.last_name AS reporter_name,
-               tu.first_name || ' ' || tu.last_name AS reported_name,
-               rp.display_name AS reported_display_name,
-               rp.hidden_at AS reported_hidden_at
-        FROM roommate_reports r
-        JOIN users ru ON ru.id = r.reporter_id
-        JOIN users tu ON tu.id = r.reported_id
-        LEFT JOIN roommate_profiles rp ON rp.user_id = r.reported_id
-        WHERE ${status === 'open' ? "r.status = 'open'" : "r.status <> 'open'"}
-        ORDER BY r.created_at DESC, r.id DESC
-        LIMIT 200
-      `
-    )
-    .bind()
-    .all<RoommateReportRow>();
+  const statusFilter = status === 'open' ? sql`r.status = 'open'` : sql`r.status <> 'open'`;
+  const result = await db.execute(sql`
+    SELECT r.*,
+           ru.first_name || ' ' || ru.last_name AS reporter_name,
+           tu.first_name || ' ' || tu.last_name AS reported_name,
+           rp.display_name AS reported_display_name,
+           rp.hidden_at AS reported_hidden_at
+    FROM roommate_reports r
+    JOIN users ru ON ru.id = r.reporter_id
+    JOIN users tu ON tu.id = r.reported_id
+    LEFT JOIN roommate_profiles rp ON rp.user_id = r.reported_id
+    WHERE ${statusFilter}
+    ORDER BY r.created_at DESC, r.id DESC
+    LIMIT 200
+  `);
 
-  return result.results ?? [];
+  return (result.rows as unknown as RoommateReportRow[]) ?? [];
 }
 
 export async function findRoommateReport(
-  db: D1Database,
+  db: Database,
   id: number
 ): Promise<{ id: number; reported_id: number; status: string } | null> {
-  return await db
-    .prepare('SELECT id, reported_id, status FROM roommate_reports WHERE id = ?')
-    .bind(id)
-    .first<{ id: number; reported_id: number; status: string }>();
+  const [row] = await db
+    .select({
+      id: roommateReports.id,
+      reported_id: roommateReports.reported_id,
+      status: roommateReports.status,
+    })
+    .from(roommateReports)
+    .where(eq(roommateReports.id, id))
+    .limit(1);
+
+  return row ?? null;
 }
 
 /**
@@ -134,60 +135,58 @@ export async function findRoommateReport(
  * just this one. False when the report was already resolved.
  */
 export async function resolveRoommateReport(
-  db: D1Database,
+  db: Database,
   input: { id: number; reportedId: number; adminId: number; action: 'dismiss' | 'hide' }
 ): Promise<boolean> {
   if (input.action === 'dismiss') {
-    const result = await db
-      .prepare(
-        `
-          UPDATE roommate_reports
-          SET status = 'dismissed', resolved_by = ?, resolved_at = CURRENT_TIMESTAMP
-          WHERE id = ? AND status = 'open'
-        `
-      )
-      .bind(input.adminId, input.id)
-      .run();
+    const updated = await db
+      .update(roommateReports)
+      .set({
+        status: 'dismissed',
+        resolved_by: input.adminId,
+        resolved_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(and(eq(roommateReports.id, input.id), eq(roommateReports.status, 'open')))
+      .returning({ id: roommateReports.id });
 
-    return Number(result.meta.changes ?? 0) > 0;
+    return updated.length > 0;
   }
 
-  const [resolved] = await db.batch([
-    db
-      .prepare(
-        `
-          UPDATE roommate_reports
-          SET status = 'actioned', resolved_by = ?, resolved_at = CURRENT_TIMESTAMP
-          WHERE reported_id = ? AND status = 'open'
-        `
+  return await db.transaction(async tx => {
+    const resolved = await tx
+      .update(roommateReports)
+      .set({
+        status: 'actioned',
+        resolved_by: input.adminId,
+        resolved_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(
+        and(eq(roommateReports.reported_id, input.reportedId), eq(roommateReports.status, 'open'))
       )
-      .bind(input.adminId, input.reportedId),
-    db
-      .prepare(
-        `
-          UPDATE roommate_profiles
-          SET hidden_at = COALESCE(hidden_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP
-          WHERE user_id = ?
-        `
-      )
-      .bind(input.reportedId),
-  ]);
+      .returning({ id: roommateReports.id });
 
-  return Number(resolved.meta.changes ?? 0) > 0;
+    await tx
+      .update(roommateProfiles)
+      .set({
+        hidden_at: sql`COALESCE(${roommateProfiles.hidden_at}, CURRENT_TIMESTAMP)`,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(roommateProfiles.user_id, input.reportedId));
+
+    return resolved.length > 0;
+  });
 }
 
 /** Admin lifts a hide; reports stay resolved. */
-export async function unhideRoommateProfile(db: D1Database, userId: number): Promise<boolean> {
-  const result = await db
-    .prepare(
-      `
-        UPDATE roommate_profiles
-        SET hidden_at = NULL, updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ? AND hidden_at IS NOT NULL
-      `
-    )
-    .bind(userId)
-    .run();
+export async function unhideRoommateProfile(db: Database, userId: number): Promise<boolean> {
+  const updated = await db
+    .update(roommateProfiles)
+    .set({
+      hidden_at: null,
+      updated_at: sql`CURRENT_TIMESTAMP`,
+    })
+    .where(and(eq(roommateProfiles.user_id, userId), isNotNull(roommateProfiles.hidden_at)))
+    .returning({ id: roommateProfiles.id });
 
-  return Number(result.meta.changes ?? 0) > 0;
+  return updated.length > 0;
 }

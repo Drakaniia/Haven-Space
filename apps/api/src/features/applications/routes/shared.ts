@@ -1,8 +1,9 @@
 import type { Context } from 'hono';
 
+import type { Database } from '../../../db';
 import type { Env } from '../../../env';
 import { authenticateUser, type AuthenticatedUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { isJsonRecord, type JsonRecord } from '../../../lib/validation';
 import { findApplicationById, type ApplicationDetailRow } from '../repositories/applications';
@@ -63,7 +64,7 @@ export function requiredNonEmptyString(body: JsonRecord, field: string): string 
 // A landlord can view/manage an application when they are the application's
 // landlord or they hold active shared access to the application's property.
 export async function canAccessApplication(
-  db: D1Database,
+  db: Database,
   application: ApplicationDetailRow,
   user: AuthenticatedUser
 ): Promise<boolean> {
@@ -84,7 +85,7 @@ export async function canAccessApplication(
 }
 
 export async function showApplication(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await authenticateUser(db, c.req.raw, c.env.JWT_SECRET);
   const applicationId = parseRouteId(c.req.param('id'));
 

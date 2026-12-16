@@ -1,8 +1,10 @@
+import { eq, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 
+import { payments } from '../../../db';
 import type { Env } from '../../../env';
 import { authorizeUser, type AuthenticatedUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject, type JsonRecord } from '../../../lib/validation';
 import { uploadFilesToUploadThing } from '../../../lib/uploadthing';
@@ -69,7 +71,7 @@ import {
 
 export function registerTrackerRoutes(router: Hono<{ Bindings: Env }>) {
   router.get('/api/landlord/payments/tracker', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -93,7 +95,7 @@ export function registerTrackerRoutes(router: Hono<{ Bindings: Env }>) {
 
   /** One boarder's full charge history, for the tracker row's expansion (D16). */
   router.get('/api/landlord/tenancies/:applicationId/payment-history', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -117,7 +119,7 @@ export function registerTrackerRoutes(router: Hono<{ Bindings: Env }>) {
 
   /** R5 — the landlord edits the tenancy's next due date. */
   router.patch('/api/landlord/tenancies/:applicationId/next-due-date', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -160,7 +162,7 @@ export function registerTrackerRoutes(router: Hono<{ Bindings: Env }>) {
 
   /** D14 — the landlord's manual reminder, once per rent cycle. */
   router.post('/api/landlord/charges/:chargeId/remind', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -211,18 +213,19 @@ export function registerTrackerRoutes(router: Hono<{ Bindings: Env }>) {
     });
 
     await db
-      .prepare(
-        'UPDATE payments SET reminder_sent_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-      )
-      .bind(chargeId)
-      .run();
+      .update(payments)
+      .set({
+        reminder_sent_at: sql`CURRENT_TIMESTAMP`,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(payments.id, chargeId));
 
     return jsonResponse({ success: true, message: 'Reminder sent' }, 201);
   });
 
   /** Landlord-side receipt upload, mirroring the boarder route (D13). */
   router.post('/api/landlord/charges/:chargeId/proof', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {

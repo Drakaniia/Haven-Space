@@ -1,8 +1,15 @@
-/**
- * Utility bill detail and list reads (issue #100): one bill with its tenant shares,
- * and the landlord and boarder bill lists built from it.
- */
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
+import { and, desc, eq, getTableColumns, isNull, ne, sql, type SQL } from 'drizzle-orm';
+
+import {
+  properties,
+  rooms,
+  users,
+  utilityBillEvents,
+  utilityBills,
+  utilityBillTenants,
+  type Database,
+} from '../../../db';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 import { centsToPesos } from './utility-bill-math';
 import {
   billRoomIds,
@@ -13,45 +20,34 @@ import {
   type UtilityBillRow,
 } from './utility-bills';
 
-export async function getBillDetail(db: D1Database, bill: UtilityBillRow) {
+export async function getBillDetail(db: Database, bill: UtilityBillRow) {
   const [tenants, charges, names, events] = await Promise.all([
     listBillTenants(db, bill.id),
     listShareCharges(db, bill.id),
     db
-      .prepare(
-        `
-          SELECT t.boarder_id,
-                 TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS boarder_name,
-                 COALESCE(r.room_number, r.title, '') AS room_number
-          FROM utility_bill_tenants t
-          JOIN users u ON u.id = t.boarder_id
-          LEFT JOIN rooms r ON r.id = t.room_id
-          WHERE t.bill_id = ?
-        `
-      )
-      .bind(bill.id)
-      .all<{ boarder_id: number; boarder_name: string; room_number: string }>(),
+      .select({
+        boarder_id: utilityBillTenants.boarder_id,
+        boarder_name: sql<string>`TRIM(COALESCE(${users.first_name}, '') || ' ' || COALESCE(${users.last_name}, ''))`,
+        room_number: sql<string>`COALESCE(${rooms.room_number}, ${rooms.title}, '')`,
+      })
+      .from(utilityBillTenants)
+      .innerJoin(users, eq(users.id, utilityBillTenants.boarder_id))
+      .leftJoin(rooms, eq(rooms.id, utilityBillTenants.room_id))
+      .where(eq(utilityBillTenants.bill_id, bill.id)),
     db
-      .prepare(
-        `
-          SELECT e.id, e.action, e.details, e.created_at,
-                 TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS actor_name
-          FROM utility_bill_events e
-          LEFT JOIN users u ON u.id = e.actor_id
-          WHERE e.bill_id = ?
-          ORDER BY e.id DESC
-        `
-      )
-      .bind(bill.id)
-      .all<{
-        id: number;
-        action: string;
-        details: string;
-        created_at: string;
-        actor_name: string;
-      }>(),
+      .select({
+        id: utilityBillEvents.id,
+        action: utilityBillEvents.action,
+        details: utilityBillEvents.details,
+        created_at: utilityBillEvents.created_at,
+        actor_name: sql<string>`TRIM(COALESCE(${users.first_name}, '') || ' ' || COALESCE(${users.last_name}, ''))`,
+      })
+      .from(utilityBillEvents)
+      .leftJoin(users, eq(users.id, utilityBillEvents.actor_id))
+      .where(eq(utilityBillEvents.bill_id, bill.id))
+      .orderBy(desc(utilityBillEvents.id)),
   ]);
-  const nameMap = new Map((names.results ?? []).map(row => [Number(row.boarder_id), row]));
+  const nameMap = new Map(names.map(row => [Number(row.boarder_id), row]));
   const tenantDtos = tenants.map(tenant => {
     const own = charges.filter(charge => charge.boarder_id === tenant.boarder_id);
     return {
@@ -67,7 +63,7 @@ export async function getBillDetail(db: D1Database, bill: UtilityBillRow) {
     bill: formatBill(bill),
     tenants: tenantDtos,
     summary: summarizeBill(bill, tenantDtos),
-    events: (events.results ?? []).map(event => ({
+    events: events.map(event => ({
       ...event,
       details: safeJson(event.details),
     })),
@@ -102,68 +98,87 @@ function summarizeBill(
   };
 }
 
-function safeJson(value: string): unknown {
-  try {
-    return JSON.parse(value);
-  } catch {
-    return {};
+function safeJson(value: unknown): unknown {
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return {};
+    }
   }
+  return value ?? {};
 }
 
 export async function listBillsForLandlord(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   propertyId: number | null
 ) {
-  const result = await db
-    .prepare(
-      `
-        SELECT b.*, p.title AS property_title
-        FROM utility_bills b
-        JOIN properties p ON p.id = b.property_id
-        WHERE p.deleted_at IS NULL AND ${accessiblePropertyClause('p')}
-          ${propertyId ? 'AND b.property_id = ?' : ''}
-        ORDER BY CASE b.status WHEN 'draft' THEN 0 WHEN 'published' THEN 1 ELSE 2 END,
-                 b.due_date DESC, b.id DESC
-      `
-    )
-    .bind(landlordId, landlordId, ...(propertyId ? [propertyId] : []))
-    .all<UtilityBillRow>();
-  // shortcut: one detail read per bill; fine for a landlord's bill count, batch it if lists grow past ~100.
+  const conditions: SQL[] = [
+    isNull(properties.deleted_at),
+    accessiblePropertyCondition(landlordId),
+  ];
+
+  if (propertyId) {
+    conditions.push(eq(utilityBills.property_id, propertyId));
+  }
+
+  const rows = (await db
+    .select({
+      ...getTableColumns(utilityBills),
+      property_title: properties.title,
+    })
+    .from(utilityBills)
+    .innerJoin(properties, eq(properties.id, utilityBills.property_id))
+    .where(and(...conditions))
+    .orderBy(
+      sql`CASE ${utilityBills.status} WHEN 'draft' THEN 0 WHEN 'published' THEN 1 ELSE 2 END`,
+      desc(utilityBills.due_date),
+      desc(utilityBills.id)
+    )) as unknown as UtilityBillRow[];
+
   return await Promise.all(
-    (result.results ?? []).map(async bill => {
+    rows.map(async bill => {
       const detail = await getBillDetail(db, bill);
       return { ...detail.bill, summary: detail.summary };
     })
   );
 }
 
-/** Bills the boarder holds a share in. Excluded tenants have no obligation, so see nothing. */
-export async function listBillsForBoarder(db: D1Database, boarderId: number) {
-  const result = await db
-    .prepare(
-      `
-        SELECT b.*, p.title AS property_title
-        FROM utility_bills b
-        JOIN properties p ON p.id = b.property_id
-        JOIN utility_bill_tenants t ON t.bill_id = b.id AND t.boarder_id = ?
-        WHERE b.status != 'draft'
-          AND (t.included = 1 OR EXISTS (
-            SELECT 1 FROM payments pay
-            WHERE pay.utility_bill_id = b.id AND pay.boarder_id = t.boarder_id AND pay.status = 'paid'
-          ))
-        ORDER BY b.due_date DESC, b.id DESC
-      `
+export async function listBillsForBoarder(db: Database, boarderId: number) {
+  const rows = (await db
+    .select({
+      ...getTableColumns(utilityBills),
+      property_title: properties.title,
+    })
+    .from(utilityBills)
+    .innerJoin(properties, eq(properties.id, utilityBills.property_id))
+    .innerJoin(
+      utilityBillTenants,
+      and(
+        eq(utilityBillTenants.bill_id, utilityBills.id),
+        eq(utilityBillTenants.boarder_id, boarderId)
+      )
     )
-    .bind(boarderId)
-    .all<UtilityBillRow>();
+    .where(
+      and(
+        ne(utilityBills.status, 'draft'),
+        sql`(${utilityBillTenants.included} = true OR EXISTS (
+          SELECT 1 FROM payments pay
+          WHERE pay.utility_bill_id = ${utilityBills.id}
+            AND pay.boarder_id = ${utilityBillTenants.boarder_id}
+            AND pay.status = 'paid'
+        ))`
+      )
+    )
+    .orderBy(desc(utilityBills.due_date), desc(utilityBills.id))) as unknown as UtilityBillRow[];
+
   return await Promise.all(
-    (result.results ?? []).map(async bill => {
+    rows.map(async bill => {
       const detail = await getBillDetail(db, bill);
       const mine = detail.tenants.find(tenant => tenant.boarder_id === boarderId);
       return {
         ...detail.bill,
-        // A boarder sees their own share only, never the other tenants'.
         share: mine
           ? {
               amount: mine.amount,

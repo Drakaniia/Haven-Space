@@ -2,7 +2,7 @@ import { compare, hash } from 'bcryptjs';
 import type { Context, Hono } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { uploadFilesToUploadThing } from '../../../lib/uploadthing';
 import { readJsonObject } from '../../../lib/validation';
@@ -28,7 +28,7 @@ import {
 } from './shared';
 
 async function handleProfile(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const authUser = await requireUser(c);
   const user = await findUserProfileById(db, authUser.user_id);
 
@@ -44,7 +44,7 @@ async function handleProfile(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleUpdateProfile(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const authUser = await requireUser(c);
   const body = await readJsonObject(c.req.raw);
   const firstName = stringField(body, 'first_name');
@@ -78,7 +78,7 @@ async function handleUpdateProfile(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleAvatarUpload(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const authUser = await requireUser(c);
   const form = await c.req.formData();
   const entry = form.get('avatar') as unknown;
@@ -128,7 +128,7 @@ async function handleAvatarUpload(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleChangePassword(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const authUser = await requireUser(c);
   const body = await readJsonObject(c.req.raw);
   const currentPassword = stringField(body, 'current_password');
@@ -162,7 +162,7 @@ async function handleChangePassword(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleGetNotificationPreferences(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const authUser = await requireUser(c);
 
   return jsonResponse({
@@ -171,7 +171,7 @@ async function handleGetNotificationPreferences(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleUpdateNotificationPreferences(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const authUser = await requireUser(c);
   const body = await readJsonObject(c.req.raw);
   const applicationUpdates = booleanField(body, 'application_updates');

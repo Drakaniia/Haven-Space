@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import type { Env } from '../../../env';
 import { authenticateUser } from '../../../lib/auth';
 import type { AuthenticatedUser } from '../../../lib/auth';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { HttpError, jsonResponse } from '../../../lib/http';
 import {
   aiUsageCookieValue,
@@ -61,7 +61,7 @@ aiRoutes.post('/api/ai/chat', async c => {
   if (c.env.JWT_SECRET) {
     let authUser: AuthenticatedUser | null = null;
     try {
-      authUser = await authenticateUser(requireD1(c.env), c.req.raw, c.env.JWT_SECRET);
+      authUser = await authenticateUser(requireDb(c.env), c.req.raw, c.env.JWT_SECRET);
     } catch {
       // Missing/invalid token (or DB/auth failure) — fall back to guest rules
     }
@@ -116,7 +116,7 @@ aiRoutes.post('/api/ai/chat', async c => {
 
   let listings: RoomListing[] = [];
   try {
-    listings = await fetchRoomContext(requireD1(c.env));
+    listings = await fetchRoomContext(requireDb(c.env));
   } catch {
     // DB unavailable — fall back to plain chat
   }

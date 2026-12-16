@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { call, connectAnaAndBea, createProfile, json, setup } from './roommates.fixtures';
+import { call, connectAnaAndBea, createProfile, json, setup, teardown } from './roommates.fixtures';
+
+afterEach(teardown);
 
 describe('privacy and safety', () => {
   it('hides blocked boarders both ways, ends their connection, and refuses new requests', async () => {
-    const { env } = setup();
+    const { env } = await setup();
     const id = await connectAnaAndBea(env);
     expect((await call(env, 'POST', '/api/roommates/blocks', '2', { user_id: 4 })).status).toBe(
       201
@@ -27,7 +29,7 @@ describe('privacy and safety', () => {
   });
 
   it('reports a profile; an admin hides it (audited) and it drops out of discovery', async () => {
-    const { env, sqlite } = setup();
+    const { env, pg } = await setup();
     await createProfile(env, '2');
     await createProfile(env, '4', { display_name: 'Bea' });
     expect(
@@ -58,9 +60,9 @@ describe('privacy and safety', () => {
     );
     expect(hide.status).toBe(200);
     expect((await json(await call(env, 'GET', '/api/roommates/discover', '2'))).data).toEqual([]);
-    const audit = sqlite
-      .query("SELECT action FROM admin_audit_log WHERE entity = 'roommate_report'")
-      .all() as any[];
+    const audit = (
+      await pg.query("SELECT action FROM admin_audit_log WHERE entity = 'roommate_report'")
+    ).rows as any[];
     expect(audit.map(a => a.action)).toEqual(['roommate_profile_hidden']);
 
     expect((await call(env, 'POST', '/api/admin/roommate-profiles/4/unhide', '1')).status).toBe(
@@ -72,7 +74,7 @@ describe('privacy and safety', () => {
   });
 
   it("stops a boarder from editing another profile or acting on others' requests", async () => {
-    const { env } = setup();
+    const { env } = await setup();
     const id = await connectAnaAndBea(env);
     expect((await call(env, 'DELETE', `/api/roommates/connections/${id}`, '6')).status).toBe(404);
     expect((await call(env, 'POST', `/api/roommates/requests/${id}/cancel`, '6')).status).toBe(404);
@@ -85,7 +87,7 @@ describe('privacy and safety', () => {
 
 describe('find a room together', () => {
   it('lists rooms with two free slots both may book, then applies only after both agree', async () => {
-    const { env, sqlite } = setup();
+    const { env, pg } = await setup();
     const id = await connectAnaAndBea(env);
 
     const rooms = await json(await call(env, 'GET', `/api/roommates/connections/${id}/rooms`, '2'));
@@ -104,7 +106,9 @@ describe('find a room together', () => {
         .status
     ).toBe(409);
     // Nothing is submitted yet.
-    expect(sqlite.query('SELECT COUNT(*) AS n FROM applications').get()).toEqual({ n: 0 });
+    expect((await pg.query('SELECT COUNT(*)::int AS n FROM applications')).rows[0]).toEqual({
+      n: 0,
+    });
 
     // The proposer cannot accept for both.
     expect(
@@ -117,11 +121,11 @@ describe('find a room together', () => {
       (await call(env, 'POST', `/api/roommates/proposals/${proposal.data.id}/accept`, '4')).status
     ).toBe(409);
 
-    const apps = sqlite
-      .query(
+    const apps = (
+      await pg.query(
         'SELECT id, boarder_id, status, roommate_proposal_id FROM applications ORDER BY boarder_id'
       )
-      .all() as any[];
+    ).rows as any[];
     expect(apps.map(a => [a.boarder_id, a.status, a.roommate_proposal_id])).toEqual([
       [2, 'pending', proposal.data.id],
       [4, 'pending', proposal.data.id],
@@ -138,14 +142,13 @@ describe('find a room together', () => {
         })
       ).status
     ).toBe(200);
-    const decided = sqlite
-      .query('SELECT status FROM applications ORDER BY boarder_id')
-      .all() as any[];
+    const decided = (await pg.query('SELECT status FROM applications ORDER BY boarder_id'))
+      .rows as any[];
     expect(decided.map(a => a.status)).toEqual(['accepted', 'accepted']);
   });
 
   it('withdraws both members when one roommate withdraws, and leaves solo applications alone', async () => {
-    const { env, sqlite } = setup();
+    const { env, pg } = await setup();
     const id = await connectAnaAndBea(env);
     const solo = await call(env, 'POST', '/api/boarder/applications', '6', {
       room_id: 101,
@@ -156,14 +159,14 @@ describe('find a room together', () => {
       await call(env, 'POST', `/api/roommates/connections/${id}/proposals`, '4', { room_id: 100 })
     );
     await call(env, 'POST', `/api/roommates/proposals/${proposal.data.id}/accept`, '2');
-    const app2 = sqlite.query('SELECT id FROM applications WHERE boarder_id = 2').get() as any;
+    const app2 = (await pg.query('SELECT id FROM applications WHERE boarder_id = 2'))
+      .rows[0] as any;
 
     expect((await call(env, 'DELETE', `/api/boarder/applications/${app2.id}`, '2')).status).toBe(
       200
     );
-    const rows = sqlite
-      .query('SELECT boarder_id, status FROM applications ORDER BY boarder_id')
-      .all() as any[];
+    const rows = (await pg.query('SELECT boarder_id, status FROM applications ORDER BY boarder_id'))
+      .rows as any[];
     expect(rows).toEqual([
       { boarder_id: 2, status: 'cancelled' },
       { boarder_id: 4, status: 'cancelled' },
@@ -172,7 +175,7 @@ describe('find a room together', () => {
   });
 
   it('withdraws the partner when one roommate confirms a different room', async () => {
-    const { env, sqlite } = setup();
+    const { env, pg } = await setup();
     const id = await connectAnaAndBea(env);
     const proposal = await json(
       await call(env, 'POST', `/api/roommates/connections/${id}/proposals`, '2', { room_id: 100 })
@@ -193,26 +196,27 @@ describe('find a room together', () => {
       ).status
     ).toBe(200);
 
-    const joint = sqlite
-      .query(
-        'SELECT boarder_id, status FROM applications WHERE roommate_proposal_id = ? ORDER BY boarder_id'
+    const joint = (
+      await pg.query(
+        'SELECT boarder_id, status FROM applications WHERE roommate_proposal_id = $1 ORDER BY boarder_id',
+        [proposal.data.id]
       )
-      .all(proposal.data.id) as any[];
+    ).rows as any[];
     expect(joint).toEqual([
       { boarder_id: 2, status: 'cancelled' },
       { boarder_id: 4, status: 'cancelled' },
     ]);
     expect(
-      sqlite
-        .query(
-          "SELECT COUNT(*) AS n FROM notifications WHERE user_id = 4 AND title = 'Joint application withdrawn'"
+      (
+        await pg.query(
+          "SELECT COUNT(*)::int AS n FROM notifications WHERE user_id = 4 AND title = 'Joint application withdrawn'"
         )
-        .get()
+      ).rows[0]
     ).toEqual({ n: 1 });
   });
 
   it('lets the other roommate decline and the proposer cancel', async () => {
-    const { env } = setup();
+    const { env } = await setup();
     const id = await connectAnaAndBea(env);
     const first = await json(
       await call(env, 'POST', `/api/roommates/connections/${id}/proposals`, '2', { room_id: 100 })

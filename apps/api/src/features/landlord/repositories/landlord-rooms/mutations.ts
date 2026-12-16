@@ -1,98 +1,70 @@
+import { eq, sql } from 'drizzle-orm';
+
+import { roomPhotos, rooms, type Database } from '../../../../db';
+import { requireInsertedId } from '../../../property-access/repositories';
 import type { CreateLandlordManagedRoomInput, UpdateLandlordManagedRoomInput } from './types';
 
-function insertedId(result: D1Result, label: string): number {
-  const id = Number(result.meta.last_row_id);
-
-  if (!Number.isFinite(id) || id <= 0) {
-    throw new Error(`${label} insert did not return an ID`);
-  }
-
-  return id;
-}
-
 export async function createLandlordRoomPhoto(
-  db: D1Database,
+  db: Database,
   roomId: number,
   photoUrl: string,
-  isCover: number,
+  isCover: boolean | number,
   displayOrder: number
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO room_photos (room_id, photo_url, is_cover, display_order, created_at)
-        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-      `
-    )
-    .bind(roomId, photoUrl, isCover, displayOrder)
-    .run();
+  const [row] = await db
+    .insert(roomPhotos)
+    .values({
+      room_id: roomId,
+      photo_url: photoUrl,
+      is_cover: Boolean(isCover),
+      display_order: displayOrder,
+    })
+    .returning({ id: roomPhotos.id });
 
-  return insertedId(result, 'Room photo');
+  return requireInsertedId(row, 'Room photo');
 }
 
-export async function clearLandlordRoomCover(db: D1Database, roomId: number): Promise<void> {
-  await db.prepare('UPDATE room_photos SET is_cover = 0 WHERE room_id = ?').bind(roomId).run();
+export async function clearLandlordRoomCover(db: Database, roomId: number): Promise<void> {
+  await db.update(roomPhotos).set({ is_cover: false }).where(eq(roomPhotos.room_id, roomId));
 }
 
-export async function setLandlordRoomPhotoCover(db: D1Database, photoId: number): Promise<void> {
-  await db.prepare('UPDATE room_photos SET is_cover = 1 WHERE id = ?').bind(photoId).run();
+export async function setLandlordRoomPhotoCover(db: Database, photoId: number): Promise<void> {
+  await db.update(roomPhotos).set({ is_cover: true }).where(eq(roomPhotos.id, photoId));
 }
 
-export async function deleteLandlordRoomPhoto(db: D1Database, photoId: number): Promise<void> {
-  await db.prepare('DELETE FROM room_photos WHERE id = ?').bind(photoId).run();
+export async function deleteLandlordRoomPhoto(db: Database, photoId: number): Promise<void> {
+  await db.delete(roomPhotos).where(eq(roomPhotos.id, photoId));
 }
 
 export async function createLandlordManagedRoom(
-  db: D1Database,
+  db: Database,
   input: CreateLandlordManagedRoomInput
 ): Promise<number> {
-  const result = await db
-    .prepare(
-      `
-        INSERT INTO rooms (
-          property_id,
-          landlord_id,
-          title,
-          room_number,
-          room_type,
-          floor_number,
-          price,
-          deposit,
-          advance_payment,
-          status,
-          capacity,
-          occupied,
-          description,
-          size,
-          created_at,
-          updated_at
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-      `
-    )
-    .bind(
-      input.propertyId,
-      input.landlordId,
-      input.roomNumber,
-      input.roomNumber,
-      input.roomType,
-      input.floorNumber ?? null,
-      input.price,
-      input.deposit,
-      input.advancePayment ?? null,
-      input.status,
-      input.capacity,
-      input.occupied ?? 0,
-      input.description,
-      input.size
-    )
-    .run();
+  const [row] = await db
+    .insert(rooms)
+    .values({
+      property_id: input.propertyId,
+      landlord_id: input.landlordId,
+      title: input.roomNumber,
+      room_number: input.roomNumber,
+      room_type: input.roomType,
+      floor_number: input.floorNumber ?? null,
+      price: input.price,
+      deposit: input.deposit,
+      advance_payment: input.advancePayment ?? null,
+      status: input.status,
+      capacity: input.capacity,
+      occupied: input.occupied ?? 0,
+      description: input.description,
+      size: input.size,
+    })
+    .returning({ id: rooms.id });
 
-  return insertedId(result, 'Room');
+  return requireInsertedId(row, 'Room');
 }
 
 export async function updateLandlordManagedRoom(
-  db: D1Database,
+  db: Database,
   roomId: number,
   input: UpdateLandlordManagedRoomInput
 ): Promise<void> {
@@ -109,25 +81,25 @@ export async function updateLandlordManagedRoom(
     'description',
     'size',
   ] as const;
-  const sets = ['updated_at = CURRENT_TIMESTAMP'];
-  const values: unknown[] = [];
+  const patch: Record<string, unknown> = {
+    updated_at: sql`NOW()`,
+  };
 
   for (const field of fields) {
     if (Object.prototype.hasOwnProperty.call(input, field)) {
-      sets.push(`${field} = ?`);
-      values.push(input[field]);
+      patch[field] = input[field];
     }
   }
 
-  await db
-    .prepare(`UPDATE rooms SET ${sets.join(', ')} WHERE id = ?`)
-    .bind(...values, roomId)
-    .run();
+  await db.update(rooms).set(patch).where(eq(rooms.id, roomId));
 }
 
-export async function softDeleteLandlordManagedRoom(db: D1Database, roomId: number): Promise<void> {
+export async function softDeleteLandlordManagedRoom(db: Database, roomId: number): Promise<void> {
   await db
-    .prepare("UPDATE rooms SET deleted_at = CURRENT_TIMESTAMP, status = 'deleted' WHERE id = ?")
-    .bind(roomId)
-    .run();
+    .update(rooms)
+    .set({
+      deleted_at: sql`NOW()`,
+      status: 'deleted',
+    })
+    .where(eq(rooms.id, roomId));
 }

@@ -1,7 +1,9 @@
+import { eq } from 'drizzle-orm';
 import type { Hono } from 'hono';
 
+import { utilityBills } from '../../../db';
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject, type JsonRecord } from '../../../lib/validation';
 import { findLandlordRoomProperty } from '../../landlord/repositories/landlord-rooms';
@@ -52,7 +54,11 @@ function fail(error: unknown): Response {
 
 function parseIds(value: unknown): number[] {
   return Array.isArray(value)
-    ? [...new Set(value.map(item => routeId(String(item))).filter((id): id is number => id !== null))]
+    ? [
+        ...new Set(
+          value.map(item => routeId(String(item))).filter((id): id is number => id !== null)
+        ),
+      ]
     : [];
 }
 
@@ -140,7 +146,7 @@ function parseChange(body: JsonRecord): BillChangeInput | string {
 
 export function registerUtilityBillRoutes(router: Hono<{ Bindings: Env }>) {
   router.get('/api/landlord/utility-bills', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
     if (user instanceof Response) return user;
     const propertyId = routeId(c.req.query('propertyId'));
@@ -150,7 +156,7 @@ export function registerUtilityBillRoutes(router: Hono<{ Bindings: Env }>) {
 
   // Wizard step 3: who lived in the scope during the period (mid-period tenants flagged).
   router.get('/api/landlord/properties/:propertyId/utility-bill-tenants', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
     if (user instanceof Response) return user;
     const propertyId = routeId(c.req.param('propertyId'));
@@ -168,7 +174,7 @@ export function registerUtilityBillRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.post('/api/landlord/properties/:propertyId/utility-bills', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
     if (user instanceof Response) return user;
     const propertyId = routeId(c.req.param('propertyId'));
@@ -188,7 +194,7 @@ export function registerUtilityBillRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.get('/api/landlord/utility-bills/:billId', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
     if (user instanceof Response) return user;
     const bill = await findBillForLandlord(db, routeId(c.req.param('billId')) ?? 0, user.user_id);
@@ -198,7 +204,7 @@ export function registerUtilityBillRoutes(router: Hono<{ Bindings: Env }>) {
 
   // Drafts: free overwrite. Published: correction, previewed with `dry_run: true` first.
   router.patch('/api/landlord/utility-bills/:billId', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
     if (user instanceof Response) return user;
     const bill = await findBillForLandlord(db, routeId(c.req.param('billId')) ?? 0, user.user_id);
@@ -226,7 +232,7 @@ export function registerUtilityBillRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.delete('/api/landlord/utility-bills/:billId', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
     if (user instanceof Response) return user;
     const bill = await findBillForLandlord(db, routeId(c.req.param('billId')) ?? 0, user.user_id);
@@ -234,12 +240,12 @@ export function registerUtilityBillRoutes(router: Hono<{ Bindings: Env }>) {
     if (bill.status !== 'draft') {
       return errorResponse(409, 'Only drafts can be deleted; cancel a published bill instead');
     }
-    await db.prepare('DELETE FROM utility_bills WHERE id = ?').bind(bill.id).run();
+    await db.delete(utilityBills).where(eq(utilityBills.id, bill.id));
     return jsonResponse({ success: true, message: 'Draft deleted' });
   });
 
   router.post('/api/landlord/utility-bills/:billId/publish', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
     if (user instanceof Response) return user;
     const bill = await findBillForLandlord(db, routeId(c.req.param('billId')) ?? 0, user.user_id);
@@ -256,7 +262,7 @@ export function registerUtilityBillRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.post('/api/landlord/utility-bills/:billId/cancel', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
     if (user instanceof Response) return user;
     const bill = await findBillForLandlord(db, routeId(c.req.param('billId')) ?? 0, user.user_id);
@@ -274,13 +280,18 @@ export function registerUtilityBillRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.post('/api/landlord/utility-bills/:billId/tenants/:boarderId/refunded', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
     if (user instanceof Response) return user;
     const bill = await findBillForLandlord(db, routeId(c.req.param('billId')) ?? 0, user.user_id);
     if (!bill) return errorResponse(404, 'Bill not found');
     try {
-      const amount = await markRefunded(db, bill, routeId(c.req.param('boarderId')) ?? 0, user.user_id);
+      const amount = await markRefunded(
+        db,
+        bill,
+        routeId(c.req.param('boarderId')) ?? 0,
+        user.user_id
+      );
       return jsonResponse({ success: true, data: { amount } });
     } catch (error) {
       return fail(error);
@@ -290,20 +301,23 @@ export function registerUtilityBillRoutes(router: Hono<{ Bindings: Env }>) {
   // The bill photo goes through the same image checks and UploadThing path as receipts;
   // the URL comes back for the draft/correction form to save as `image_url`.
   router.post('/api/landlord/properties/:propertyId/utility-bill-image', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
     if (user instanceof Response) return user;
     const propertyId = routeId(c.req.param('propertyId'));
     if (!propertyId || !(await findLandlordRoomProperty(db, propertyId, user.user_id))) {
       return errorResponse(404, 'Property not found');
     }
-    const uploaded = await uploadProofFromRequest(c, { userId: user.user_id, chargeId: propertyId });
+    const uploaded = await uploadProofFromRequest(c, {
+      userId: user.user_id,
+      chargeId: propertyId,
+    });
     if (uploaded instanceof Response) return uploaded;
     return jsonResponse({ success: true, data: { image_url: uploaded.proofUrl } });
   });
 
   router.get('/api/boarder/utility-bills', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const bills = await listBillsForBoarder(db, user.user_id);
     return jsonResponse({ success: true, data: { bills } });

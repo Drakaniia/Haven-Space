@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import { listBoarderAmenities } from '../repositories/amenities';
@@ -16,7 +16,7 @@ export function registerBoarderAmenityRoutes(router: Hono<{ Bindings: Env }>) {
   // ------------------------------------------------------------------ boarder
 
   router.get('/api/boarder/payments/amenities', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const data = await listBoarderAmenities(db, user.user_id);
 
@@ -28,7 +28,7 @@ export function registerBoarderAmenityRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.post('/api/boarder/payments/amenities/:amenityId/request', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const amenityId = routeId(c.req.param('amenityId'));
 
@@ -56,7 +56,7 @@ export function registerBoarderAmenityRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.post('/api/boarder/payments/amenities/:amenityId/usage-request', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const amenityId = routeId(c.req.param('amenityId'));
 
@@ -90,7 +90,7 @@ export function registerBoarderAmenityRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.post('/api/boarder/payments/amenities/subscriptions/:subscriptionId/cancel', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await requireBoarder(c);
     const subscriptionId = routeId(c.req.param('subscriptionId'));
 

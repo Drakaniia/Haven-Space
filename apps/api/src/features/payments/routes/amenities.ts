@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject, type JsonRecord } from '../../../lib/validation';
 import type { AmenityBillingModel } from '@haven-space/contracts/payments';
@@ -66,7 +66,7 @@ function parseAmenityItem(record: JsonRecord): CreatePaidAmenityInput | string {
 
 export function registerAmenityRoutes(router: Hono<{ Bindings: Env }>) {
   router.get('/api/landlord/payments/amenities', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -89,7 +89,7 @@ export function registerAmenityRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.post('/api/landlord/properties/:propertyId/amenities', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {
@@ -131,7 +131,7 @@ export function registerAmenityRoutes(router: Hono<{ Bindings: Env }>) {
   });
 
   router.patch('/api/landlord/payments/amenities/:amenityId', async c => {
-    const db = requireD1(c.env);
+    const db = requireDb(c.env);
     const user = await landlordUser(c);
 
     if (user instanceof Response) {

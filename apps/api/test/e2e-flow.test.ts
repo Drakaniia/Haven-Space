@@ -1,15 +1,25 @@
-import { describe, expect, it } from 'vitest';
-import { Database } from './sqlite';
+import { afterEach, describe, expect, it } from 'vitest';
 import { hash } from 'bcryptjs';
 
 import app from '../src/index';
-import { authHeaders, createEnv, listingPayload, runMigrations } from './e2e-flow.fixtures';
+import { authHeaders, createEnv, createTestDb, listingPayload } from './e2e-flow.fixtures';
+
+const cleanups: Array<() => Promise<void>> = [];
+
+afterEach(async () => {
+  while (cleanups.length > 0) {
+    const close = cleanups.pop();
+    if (close) {
+      await close();
+    }
+  }
+});
 
 describe('phase 7 flow smoke test', () => {
   it('covers landlord approval, listing visibility, and boarder application flow', async () => {
-    const sqlite = new Database(':memory:');
-    runMigrations(sqlite);
-    const env = createEnv(sqlite);
+    const { pg, db, close } = await createTestDb();
+    cleanups.push(close);
+    const env = createEnv(db);
 
     const landlordSignup = await app.request(
       'http://localhost/auth/register',
@@ -59,23 +69,22 @@ describe('phase 7 flow smoke test', () => {
     });
 
     const adminPasswordHash = await hash('AdminPass123', 10);
-    sqlite
-      .prepare(
-        `
-          INSERT INTO users (
-            first_name,
-            last_name,
-            email,
-            password_hash,
-            role,
-            is_verified,
-            email_verified,
-            account_status
-          )
-          VALUES (?, ?, ?, ?, 'admin', 1, 1, 'active')
-        `
-      )
-      .run('Ada', 'Admin', 'admin@example.com', adminPasswordHash);
+    await pg.query(
+      `
+        INSERT INTO users (
+          first_name,
+          last_name,
+          email,
+          password_hash,
+          role,
+          is_verified,
+          email_verified,
+          account_status
+        )
+        VALUES ($1, $2, $3, $4, 'admin', true, true, 'active')
+      `,
+      ['Ada', 'Admin', 'admin@example.com', adminPasswordHash]
+    );
 
     const adminLogin = await app.request(
       'http://localhost/auth/login',
@@ -99,19 +108,18 @@ describe('phase 7 flow smoke test', () => {
       'business_permit',
       'selfie_with_id',
     ]) {
-      sqlite
-        .prepare(
-          `
-            INSERT INTO landlord_verification_documents (user_id, document_type, file_url, file_name)
-            VALUES (?, ?, ?, ?)
-          `
-        )
-        .run(
+      await pg.query(
+        `
+          INSERT INTO landlord_verification_documents (user_id, document_type, file_url, file_name)
+          VALUES ($1, $2, $3, $4)
+        `,
+        [
           landlordSignupBody.user.id,
           documentType,
           `https://utfs.io/f/${documentType}-key`,
-          `${documentType}.jpg`
-        );
+          `${documentType}.jpg`,
+        ]
+      );
     }
 
     const pendingLandlords = await app.request(

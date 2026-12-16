@@ -1,4 +1,7 @@
-import { accessiblePropertyClause } from '../../property-access/repositories/helpers';
+import { and, desc, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
+
+import { applications, payments, properties, rooms, users, type Database } from '../../../db';
+import { accessiblePropertyCondition } from '../../property-access/repositories';
 import { DEFAULT_GRACE_DAYS, manilaToday, roundMoney, toDateOnly } from './helpers';
 import { listSubmissionsForCharges } from './ledger';
 import { formatCharge, type ChargeDto, type ChargeRow } from './types';
@@ -18,82 +21,81 @@ export interface TenancyPaymentHistory {
   charges: ChargeDto[];
 }
 
-/** Full charge history for one tenancy, newest first (the row's expansion, D16). */
 export async function listTenancyPaymentHistory(
-  db: D1Database,
+  db: Database,
   landlordId: number,
   applicationId: number,
   today: string = manilaToday()
 ): Promise<TenancyPaymentHistory | null> {
-  const tenancy = await db
-    .prepare(
-      `
-        SELECT
-          app.id AS application_id,
-          app.boarder_id,
-          app.next_due_date,
-          COALESCE(app.confirmed_at, app.created_at) AS move_in_date,
-          COALESCE(r.room_number, r.title) AS room_number,
-          r.price AS room_price,
-          pr.title AS property_title,
-          u.first_name AS boarder_first_name,
-          u.last_name AS boarder_last_name
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties pr ON r.property_id = pr.id
-        JOIN users u ON app.boarder_id = u.id
-        WHERE app.id = ?
-          AND app.deleted_at IS NULL
-          AND pr.deleted_at IS NULL
-          AND ${accessiblePropertyClause('pr')}
-      `
+  const [tenancy] = await db
+    .select({
+      application_id: applications.id,
+      boarder_id: applications.boarder_id,
+      next_due_date: applications.next_due_date,
+      move_in_date: sql<string>`COALESCE(${applications.confirmed_at}, ${applications.created_at})`,
+      room_number: sql<string | null>`COALESCE(${rooms.room_number}, ${rooms.title})`,
+      room_price: rooms.price,
+      property_title: properties.title,
+      boarder_first_name: users.first_name,
+      boarder_last_name: users.last_name,
+    })
+    .from(applications)
+    .innerJoin(rooms, eq(applications.room_id, rooms.id))
+    .innerJoin(properties, eq(rooms.property_id, properties.id))
+    .innerJoin(users, eq(applications.boarder_id, users.id))
+    .where(
+      and(
+        eq(applications.id, applicationId),
+        isNull(applications.deleted_at),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(applicationId, landlordId, landlordId)
-    .first<TenancyRow>();
+    .limit(1);
 
   if (!tenancy) {
     return null;
   }
 
-  const rows = await db
-    .prepare(
-      `
-        SELECT
-          pay.*,
-          pr.title AS property_title,
-          COALESCE(pr.late_fee_grace_days, ${DEFAULT_GRACE_DAYS}) AS grace_days,
-          COALESCE(pr.late_fee_amount, 0) AS late_fee_amount,
-          COALESCE(r.room_number, r.title) AS room_title
-        FROM payments pay
-        JOIN properties pr ON pay.property_id = pr.id
-        LEFT JOIN rooms r ON pay.room_id = r.id
-        WHERE pay.application_id = ?
-          AND pr.deleted_at IS NULL
-          AND ${accessiblePropertyClause('pr')}
-        ORDER BY pay.due_date DESC, pay.id DESC
-      `
+  const raw = await db
+    .select({
+      ...getTableColumns(payments),
+      property_title: properties.title,
+      grace_days: sql<number>`COALESCE(${properties.late_fee_grace_days}, ${DEFAULT_GRACE_DAYS})`,
+      late_fee_amount: sql<number>`COALESCE(${properties.late_fee_amount}, 0)`,
+      room_title: sql<string | null>`COALESCE(${rooms.room_number}, ${rooms.title})`,
+    })
+    .from(payments)
+    .innerJoin(properties, eq(payments.property_id, properties.id))
+    .leftJoin(rooms, eq(payments.room_id, rooms.id))
+    .where(
+      and(
+        eq(payments.application_id, applicationId),
+        isNull(properties.deleted_at),
+        accessiblePropertyCondition(landlordId)
+      )
     )
-    .bind(applicationId, landlordId, landlordId)
-    .all<ChargeRow>();
+    .orderBy(desc(payments.due_date), desc(payments.id));
 
-  const raw = rows.results ?? [];
   const submissions = await listSubmissionsForCharges(
     db,
     raw.map(charge => Number(charge.id))
   );
 
+  const tenancyRow = tenancy as unknown as TenancyRow;
+
   return {
     tenancy: {
-      application_id: Number(tenancy.application_id),
-      boarder_id: Number(tenancy.boarder_id),
-      boarder_name: boarderName(tenancy),
-      room_number: tenancy.room_number ?? '',
-      property_title: tenancy.property_title ?? '',
-      move_in_date: toDateOnly(tenancy.move_in_date),
-      next_due_date: tenancy.next_due_date ? toDateOnly(tenancy.next_due_date) : null,
-      monthly_rent: roundMoney(numeric(tenancy.room_price)),
+      application_id: Number(tenancyRow.application_id),
+      boarder_id: Number(tenancyRow.boarder_id),
+      boarder_name: boarderName(tenancyRow),
+      room_number: tenancyRow.room_number ?? '',
+      property_title: tenancyRow.property_title ?? '',
+      move_in_date: toDateOnly(tenancyRow.move_in_date),
+      next_due_date: tenancyRow.next_due_date ? toDateOnly(tenancyRow.next_due_date) : null,
+      monthly_rent: roundMoney(numeric(tenancyRow.room_price)),
     },
-    charges: raw.map(charge =>
+    charges: (raw as unknown as ChargeRow[]).map(charge =>
       formatCharge(charge, today, submissions.get(Number(charge.id)) ?? [])
     ),
   };

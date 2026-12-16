@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { jsonResponse } from '../../../lib/http';
 import type { PropertyPhotoRow } from '../repositories/listing-relations';
 import { listAllMapProperties, type MapPropertyRow } from '../repositories/map-listings';
@@ -53,7 +53,7 @@ function formatMapProperty(
 }
 
 async function listAllProperties(c: Context<{ Bindings: Env }>) {
-  const result = await listAllMapProperties(requireD1(c.env));
+  const result = await listAllMapProperties(requireDb(c.env));
 
   return jsonResponse({
     data: {

@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import {
@@ -12,7 +12,7 @@ import {
 import { requireAdmin } from './shared';
 
 async function handleAdminSettings(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {
@@ -23,7 +23,7 @@ async function handleAdminSettings(c: Context<{ Bindings: Env }>) {
 }
 
 async function handleUpdateAdminSettings(c: Context<{ Bindings: Env }>) {
-  const db = requireD1(c.env);
+  const db = requireDb(c.env);
   const user = await requireAdmin(c);
 
   if (!user) {

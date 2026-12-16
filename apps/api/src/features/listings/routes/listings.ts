@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 
 import type { Env } from '../../../env';
-import { requireD1 } from '../../../lib/d1';
+import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { getPublicListingDetail, listPublicListings } from '../repositories/listings';
 import { listSimilarPublicListings } from '../repositories/similar-listings';
@@ -24,7 +24,7 @@ const BUKIDNON_POPULAR_LOCATIONS = [
 
 export async function handlePublicRooms(c: Context<{ Bindings: Env }>) {
   const filters = publicListingFilters(new URL(c.req.url));
-  const result = await listPublicListings(requireD1(c.env), filters);
+  const result = await listPublicListings(requireDb(c.env), filters);
 
   return jsonResponse({
     data: {
@@ -51,7 +51,7 @@ export async function handleRoomDetail(c: Context<{ Bindings: Env }>) {
     return errorResponse(400, 'Property ID is required');
   }
 
-  const detail = await getPublicListingDetail(requireD1(c.env), propertyId);
+  const detail = await getPublicListingDetail(requireDb(c.env), propertyId);
 
   if (!detail) {
     return errorResponse(404, 'Property not found');
@@ -77,7 +77,7 @@ export async function handleSimilarRooms(c: Context<{ Bindings: Env }>) {
   }
 
   const limit = Math.max(parseLimit(c.req.query('limit') ?? null, 3, 10), 1);
-  const properties = await listSimilarPublicListings(requireD1(c.env), propertyId, limit);
+  const properties = await listSimilarPublicListings(requireDb(c.env), propertyId, limit);
 
   if (!properties) {
     return errorResponse(404, 'Property not found');

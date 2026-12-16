@@ -1,3 +1,7 @@
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+
+import { addresses, properties, type Database } from '../../../db';
+
 const MAX_LISTINGS = 6;
 
 export interface RoomListing {
@@ -10,27 +14,33 @@ export interface RoomListing {
   available_rooms: number;
 }
 
-export async function fetchRoomContext(db: D1Database): Promise<RoomListing[]> {
-  const sql = `
-    SELECT p.id AS property_id, p.title AS property_title, p.price,
-           a.city, a.province, a.address_line_1,
-           (SELECT COUNT(*) FROM rooms r
-             WHERE r.property_id = p.id AND r.deleted_at IS NULL AND r.status = 'available'
-           ) AS available_rooms
-    FROM properties p
-    LEFT JOIN addresses a ON a.id = p.address_id
-    WHERE p.deleted_at IS NULL
-      AND p.listing_moderation_status = 'published'
-      -- Both axes (edit-listing-property-info D17/R13): answers must never mention
-      -- a listing the landlord has unpublished or left as a draft.
-      AND p.status IN ('available', 'active')
-    ORDER BY p.price ASC
-    LIMIT ${MAX_LISTINGS}
-  `;
-
+export async function fetchRoomContext(db: Database): Promise<RoomListing[]> {
   try {
-    const result = await db.prepare(sql).all<RoomListing>();
-    return (result.results ?? []) as RoomListing[];
+    const rows = await db
+      .select({
+        property_id: properties.id,
+        property_title: properties.title,
+        price: properties.price,
+        city: addresses.city,
+        province: addresses.province,
+        address_line_1: addresses.address_line_1,
+        available_rooms: sql<number>`(SELECT COUNT(*)::int FROM rooms r WHERE r.property_id = ${properties.id} AND r.deleted_at IS NULL AND r.status = 'available')`,
+      })
+      .from(properties)
+      .leftJoin(addresses, eq(addresses.id, properties.address_id))
+      .where(
+        and(
+          isNull(properties.deleted_at),
+          eq(properties.listing_moderation_status, 'published'),
+          // Both axes (edit-listing-property-info D17/R13): answers must never mention
+          // a listing the landlord has unpublished or left as a draft.
+          inArray(properties.status, ['available', 'active'])
+        )
+      )
+      .orderBy(asc(properties.price))
+      .limit(MAX_LISTINGS);
+
+    return rows;
   } catch {
     return [];
   }

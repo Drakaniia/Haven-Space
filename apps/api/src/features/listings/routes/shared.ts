@@ -158,7 +158,7 @@ function formatDetailRoom(room: RoomRow, photos: string[]) {
 function coverImage(photos: PropertyPhotoRow[]): { image: string; images: string[] } {
   const images = photos.map(photo => photo.photo_url).filter(Boolean);
 
-  const cover = photos.find(photo => Number(photo.is_cover) === 1)?.photo_url;
+  const cover = photos.find(photo => Boolean(photo.is_cover))?.photo_url;
 
   return { image: cover || images[0] || PLACEHOLDER_IMAGE, images };
 }
@@ -221,8 +221,16 @@ export function formatPublicProperty(
   };
 }
 
-function parseJsonArray(value: string | null): unknown[] {
+function parseJsonArray(value: unknown): unknown[] {
   if (!value) {
+    return [];
+  }
+
+  if (Array.isArray(value)) {
+    return value;
+  }
+
+  if (typeof value !== 'string') {
     return [];
   }
 

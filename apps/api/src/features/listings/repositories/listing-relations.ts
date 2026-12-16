@@ -1,3 +1,7 @@
+import { and, asc, inArray, isNull } from 'drizzle-orm';
+
+import { amenities, propertyPhotos, roomPhotos, rooms, type Database } from '../../../db';
+
 export interface AmenityRow {
   property_id: number;
   amenity_name: string;
@@ -6,7 +10,7 @@ export interface AmenityRow {
 export interface PropertyPhotoRow {
   property_id: number;
   photo_url: string;
-  is_cover: number;
+  is_cover: boolean;
 }
 
 export interface RoomRow {
@@ -31,10 +35,6 @@ export interface RoomPhotoRow {
   photo_url: string;
 }
 
-function placeholders(length: number): string {
-  return Array.from({ length }, () => '?').join(', ');
-}
-
 export function groupRows<Row, Key extends string | number>(
   rows: Row[],
   keyForRow: (row: Row) => Key
@@ -50,114 +50,105 @@ export function groupRows<Row, Key extends string | number>(
 }
 
 export async function listAmenities(
-  db: D1Database,
+  db: Database,
   propertyIds: number[]
 ): Promise<Map<number, string[]>> {
   if (propertyIds.length === 0) {
     return new Map();
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT property_id, amenity_name
-        FROM amenities
-        WHERE property_id IN (${placeholders(propertyIds.length)})
-        ORDER BY amenity_name ASC
-      `
-    )
-    .bind(...propertyIds)
-    .all<AmenityRow>();
+  const rows = await db
+    .select({
+      property_id: amenities.property_id,
+      amenity_name: amenities.amenity_name,
+    })
+    .from(amenities)
+    .where(inArray(amenities.property_id, propertyIds))
+    .orderBy(asc(amenities.amenity_name));
 
-  const groups = groupRows(result.results ?? [], row => Number(row.property_id));
+  const groups = groupRows(rows, row => Number(row.property_id));
   return new Map(
-    Array.from(groups.entries()).map(([propertyId, rows]) => [
+    Array.from(groups.entries()).map(([propertyId, grouped]) => [
       propertyId,
-      rows.map(row => row.amenity_name),
+      grouped.map(row => row.amenity_name),
     ])
   );
 }
 
 export async function listPropertyPhotos(
-  db: D1Database,
+  db: Database,
   propertyIds: number[]
 ): Promise<Map<number, PropertyPhotoRow[]>> {
   if (propertyIds.length === 0) {
     return new Map();
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT property_id, photo_url, is_cover
-        FROM property_photos
-        WHERE property_id IN (${placeholders(propertyIds.length)})
-        ORDER BY property_id ASC, display_order ASC, id ASC
-      `
-    )
-    .bind(...propertyIds)
-    .all<PropertyPhotoRow>();
+  const rows = await db
+    .select({
+      property_id: propertyPhotos.property_id,
+      photo_url: propertyPhotos.photo_url,
+      is_cover: propertyPhotos.is_cover,
+    })
+    .from(propertyPhotos)
+    .where(inArray(propertyPhotos.property_id, propertyIds))
+    .orderBy(
+      asc(propertyPhotos.property_id),
+      asc(propertyPhotos.display_order),
+      asc(propertyPhotos.id)
+    );
 
-  return groupRows(result.results ?? [], row => Number(row.property_id));
+  return groupRows(rows, row => Number(row.property_id));
 }
 
-export async function listRooms(db: D1Database, propertyIds: number[]): Promise<RoomRow[]> {
+export async function listRooms(db: Database, propertyIds: number[]): Promise<RoomRow[]> {
   if (propertyIds.length === 0) {
     return [];
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT
-          property_id,
-          id,
-          room_number,
-          room_type,
-          floor_number,
-          capacity,
-          occupied,
-          deposit,
-          advance_payment,
-          description,
-          size,
-          status,
-          price as room_price,
-          title
-        FROM rooms
-        WHERE property_id IN (${placeholders(propertyIds.length)})
-          AND deleted_at IS NULL
-        ORDER BY property_id ASC, room_number ASC
-      `
-    )
-    .bind(...propertyIds)
-    .all<RoomRow>();
-
-  return result.results ?? [];
+  return await db
+    .select({
+      property_id: rooms.property_id,
+      id: rooms.id,
+      room_number: rooms.room_number,
+      room_type: rooms.room_type,
+      floor_number: rooms.floor_number,
+      capacity: rooms.capacity,
+      occupied: rooms.occupied,
+      deposit: rooms.deposit,
+      advance_payment: rooms.advance_payment,
+      description: rooms.description,
+      size: rooms.size,
+      status: rooms.status,
+      room_price: rooms.price,
+      title: rooms.title,
+    })
+    .from(rooms)
+    .where(and(inArray(rooms.property_id, propertyIds), isNull(rooms.deleted_at)))
+    .orderBy(asc(rooms.property_id), asc(rooms.room_number));
 }
 
 export async function listRoomPhotos(
-  db: D1Database,
+  db: Database,
   roomIds: number[]
 ): Promise<Map<number, string[]>> {
   if (roomIds.length === 0) {
     return new Map();
   }
 
-  const result = await db
-    .prepare(
-      `
-        SELECT room_id, photo_url
-        FROM room_photos
-        WHERE room_id IN (${placeholders(roomIds.length)})
-        ORDER BY room_id ASC, display_order ASC, id ASC
-      `
-    )
-    .bind(...roomIds)
-    .all<RoomPhotoRow>();
+  const rows = await db
+    .select({
+      room_id: roomPhotos.room_id,
+      photo_url: roomPhotos.photo_url,
+    })
+    .from(roomPhotos)
+    .where(inArray(roomPhotos.room_id, roomIds))
+    .orderBy(asc(roomPhotos.room_id), asc(roomPhotos.display_order), asc(roomPhotos.id));
 
-  const groups = groupRows(result.results ?? [], row => Number(row.room_id));
+  const groups = groupRows(rows, row => Number(row.room_id));
   return new Map(
-    Array.from(groups.entries()).map(([roomId, rows]) => [roomId, rows.map(row => row.photo_url)])
+    Array.from(groups.entries()).map(([roomId, grouped]) => [
+      roomId,
+      grouped.map(row => row.photo_url),
+    ])
   );
 }
