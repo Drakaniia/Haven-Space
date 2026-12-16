@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { Button } from '../../../../shared/ui/Button';
 import { Field, SelectInput, TextArea, TextInput } from '../../../../shared/ui/Field';
-import { getRooms } from '../../../landlord/landlord.api';
+import { getRooms } from '../../../landlord/properties.api';
 import {
   UTILITY_CATEGORIES,
   applyBillChange,

@@ -8,7 +8,7 @@ import { Spinner } from '../../../shared/ui/Spinner';
 import { StatusBadge } from '../../../shared/ui/StatusBadge';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
 import { ApiRequestError } from '../../../shared/api/http';
-import { deleteRoom, getRooms } from '../../landlord/landlord.api';
+import { deleteRoom, getRooms } from '../../landlord/properties.api';
 import { roomTypeLabel } from '../room-drafts';
 import type { LandlordRoom } from '@haven-space/contracts/landlord';
 import { RoomFormModal } from './RoomFormModal';

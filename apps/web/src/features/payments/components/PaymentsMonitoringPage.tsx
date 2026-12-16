@@ -15,7 +15,7 @@ import { Button } from '../../../shared/ui/Button';
 import { Icon } from '../../../shared/ui/Icon';
 import { PageHeader } from '../../../shared/ui/PageHeader';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
-import { getProperties } from '../../landlord/landlord.api';
+import { getProperties } from '../../landlord/properties.api';
 import { fetchLandlordPaymentsCsv } from '../payments.api';
 import { getPaymentTracker } from '../payment-tracker.api';
 import { useAuth } from '../../auth/auth-context';

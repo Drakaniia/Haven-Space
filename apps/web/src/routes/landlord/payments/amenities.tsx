@@ -26,7 +26,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { PageHeader } from '../../../shared/ui/PageHeader';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
-import { getProperties } from '../../../features/landlord/landlord.api';
+import { getProperties } from '../../../features/landlord/properties.api';
 import {
   approveAmenityRequest,
   approveAmenityUsage,

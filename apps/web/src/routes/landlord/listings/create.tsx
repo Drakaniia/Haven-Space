@@ -11,7 +11,7 @@ import { PageHeader } from '../../../shared/ui/PageHeader';
 import { LocationPicker, type PickedPoint } from '../../../features/rooms/components/LocationPicker';
 import { RoomFormFields } from '../../../features/rooms/components/RoomFormFields';
 import { ApiRequestError } from '../../../shared/api/http';
-import { createListing, uploadRoomPhotos } from '../../../features/landlord/landlord.api';
+import { createListing, uploadRoomPhotos } from '../../../features/landlord/properties.api';
 import { useAuth } from '../../../features/auth/auth-context';
 import {
   MAX_ROOMS_PER_LISTING,

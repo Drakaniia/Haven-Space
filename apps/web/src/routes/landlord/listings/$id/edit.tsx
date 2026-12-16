@@ -18,7 +18,7 @@ import {
   removePropertyAccess,
   updateListing,
   uploadPropertyPhotos,
-} from '../../../../features/landlord/landlord.api';
+} from '../../../../features/landlord/properties.api';
 import { useAuth } from '../../../../features/auth/auth-context';
 import {
   DEFAULT_LISTING_STATUS,

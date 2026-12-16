@@ -3,7 +3,7 @@ import { Button } from '../../../shared/ui/Button';
 import { Field, SelectInput, TextInput } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
 import { ApiRequestError } from '../../../shared/api/http';
-import { createRoom, uploadRoomPhotos } from '../../landlord/landlord.api';
+import { createRoom, uploadRoomPhotos } from '../../landlord/properties.api';
 import type { LandlordRoom } from '@haven-space/contracts/landlord';
 
 /**

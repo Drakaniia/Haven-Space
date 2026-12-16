@@ -9,7 +9,11 @@ import { Field, SelectInput, TextArea, TextInput } from '../../../../../shared/u
 import { PageHeader } from '../../../../../shared/ui/PageHeader';
 import { Spinner } from '../../../../../shared/ui/Spinner';
 import { ApiRequestError } from '../../../../../shared/api/http';
-import { getRooms, updateRoom, uploadRoomPhotos } from '../../../../../features/landlord/landlord.api';
+import {
+  getRooms,
+  updateRoom,
+  uploadRoomPhotos,
+} from '../../../../../features/landlord/properties.api';
 import { useAuth } from '../../../../../features/auth/auth-context';
 import { setPendingToast } from '../../../../../shared/ui/pending-toast';
 import { ToastStack, useToasts } from '../../../../../shared/ui/Toast';

@@ -14,7 +14,7 @@ import { PageHeader } from '../../../shared/ui/PageHeader';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { StatusBadge } from '../../../shared/ui/StatusBadge';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
-import { getProperties } from '../../../features/landlord/landlord.api';
+import { getProperties } from '../../../features/landlord/properties.api';
 import { getLandlordBill, listLandlordBills, peso, type BillDetail } from '../../../features/payments/utility-bills.api';
 import { useAuth } from '../../../features/auth/auth-context';
 import { PAYMENTS_ERROR_HINT, formatPaymentDate } from '../../../features/payments/payments';

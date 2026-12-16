@@ -3,7 +3,8 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
 import { getLandlordCalendar } from '../calendar.api';
-import { approveLeaveRequest, getProperties } from '../../landlord/landlord.api';
+import { approveLeaveRequest } from '../../landlord/landlord.api';
+import { getProperties } from '../../landlord/properties.api';
 import { ApiRequestError } from '../../../shared/api/http';
 import { useAuth } from '../../auth/auth-context';
 import type { CalendarEvent } from '@haven-space/contracts/calendar';

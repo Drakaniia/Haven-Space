@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { getProperties } from '../../landlord/landlord.api';
+import { getProperties } from '../../landlord/properties.api';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
 import { PublicationToggle } from './PublicationToggle';

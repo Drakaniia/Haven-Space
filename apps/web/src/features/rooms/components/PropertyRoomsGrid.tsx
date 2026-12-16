@@ -8,7 +8,7 @@ import { SelectInput, TextInput } from '../../../shared/ui/Field';
 import { Icon } from '../../../shared/ui/Icon';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
 import { ApiRequestError } from '../../../shared/api/http';
-import { deleteRoom, getRooms } from '../../landlord/landlord.api';
+import { deleteRoom, getRooms } from '../../landlord/properties.api';
 import type { LandlordRoom } from '@haven-space/contracts/landlord';
 import { RoomFormModal } from './RoomFormModal';
 import {

@@ -18,7 +18,8 @@ import { ErrorState } from '../../../../shared/ui/ErrorState';
 import { Spinner } from '../../../../shared/ui/Spinner';
 import { StatusBadge } from '../../../../shared/ui/StatusBadge';
 import { ToastStack, useToasts } from '../../../../shared/ui/Toast';
-import { deleteProperty, getApplications, getProperty } from '../../../../features/landlord/landlord.api';
+import { getApplications } from '../../../../features/landlord/landlord.api';
+import { deleteProperty, getProperty } from '../../../../features/landlord/properties.api';
 import { ApiRequestError } from '../../../../shared/api/http';
 import { useAuth } from '../../../../features/auth/auth-context';
 import {

@@ -6,7 +6,7 @@ import { PropertyRoomsGrid } from '../../../../features/rooms/components/Propert
 import { Button } from '../../../../shared/ui/Button';
 import { ErrorState } from '../../../../shared/ui/ErrorState';
 import { Spinner } from '../../../../shared/ui/Spinner';
-import { getProperty } from '../../../../features/landlord/landlord.api';
+import { getProperty } from '../../../../features/landlord/properties.api';
 import { useAuth } from '../../../../features/auth/auth-context';
 
 export const Route = createFileRoute('/landlord/properties/$id/rooms')({

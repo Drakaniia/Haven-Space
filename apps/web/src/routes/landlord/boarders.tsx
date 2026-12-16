@@ -20,11 +20,10 @@ import {
   addBoarder,
   approveLeaveRequest,
   getBoarders,
-  getProperties,
-  getRooms,
   removeBoarder,
   updateBoarder,
 } from '../../features/landlord/landlord.api';
+import { getProperties, getRooms } from '../../features/landlord/properties.api';
 import { useAuth } from '../../features/auth/auth-context';
 import { LANDLORD_NAV } from '../../shared/navigation/nav';
 import {

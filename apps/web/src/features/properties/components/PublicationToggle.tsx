@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { setListingPublication } from '../../landlord/landlord.api';
+import { setListingPublication } from '../../landlord/properties.api';
 import { ApiRequestError } from '../../../shared/api/http';
 import type { ToastTone } from '../../../shared/ui/pending-toast';
 import { Button } from '../../../shared/ui/Button';

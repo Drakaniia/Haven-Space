@@ -11,7 +11,7 @@ import { Field, SelectInput } from '../../shared/ui/Field';
 import { PageHeader } from '../../shared/ui/PageHeader';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { getLandlordActivity } from '../../features/landlord/activity.api';
-import { getProperties } from '../../features/landlord/landlord.api';
+import { getProperties } from '../../features/landlord/properties.api';
 import { activityWindow } from '../../features/landlord/activity';
 import { useAuth } from '../../features/auth/auth-context';
 import { LANDLORD_NAV } from '../../shared/navigation/nav';
