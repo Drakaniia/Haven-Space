@@ -4,11 +4,8 @@ import type { Env } from '../../../env';
 import { requireD1 } from '../../../lib/d1';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
-import {
-  getAdminApplications,
-  insertAdminAuditLog,
-  updateAdminApplicationStatus,
-} from '../repositories/admin-dashboard';
+import { insertAdminAuditLog } from '../repositories/admin-audit-log';
+import { getAdminApplications, updateAdminApplicationStatus } from '../repositories/admin-dashboard';
 import { requireAdmin } from './shared';
 
 async function handleAdminApplications(c: Context<{ Bindings: Env }>) {

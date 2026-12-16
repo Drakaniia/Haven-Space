@@ -4,7 +4,7 @@ import type { Env } from '../../../env';
 import { requireD1 } from '../../../lib/d1';
 import { HttpError, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
-import { insertAdminAuditLog } from '../../admin/repositories/admin-dashboard';
+import { insertAdminAuditLog } from '../../admin/repositories/admin-audit-log';
 import { insertMessageReport, setThreadBlock } from '../repositories/message-moderation';
 import { softDeleteThreadForSide } from '../repositories/messages';
 import { markThreadRead } from '../repositories/thread-messages';

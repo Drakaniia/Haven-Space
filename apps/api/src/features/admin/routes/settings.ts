@@ -8,7 +8,7 @@ import {
   allowedAdminSettingKeys,
   getAdminSettings,
   upsertAdminSetting,
-} from '../repositories/admin-dashboard';
+} from '../repositories/admin-settings';
 import { requireAdmin } from './shared';
 
 async function handleAdminSettings(c: Context<{ Bindings: Env }>) {

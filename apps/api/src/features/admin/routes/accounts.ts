@@ -4,10 +4,9 @@ import type { Env } from '../../../env';
 import { requireD1 } from '../../../lib/d1';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
+import { insertAdminAuditLog, listAdminAuditLog } from '../repositories/admin-audit-log';
 import {
   getAdminSummary,
-  insertAdminAuditLog,
-  listAdminAuditLog,
   listAdminUsers,
   updateAdminUserStatus,
 } from '../repositories/admin-dashboard';

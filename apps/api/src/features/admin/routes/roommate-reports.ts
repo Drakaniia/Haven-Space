@@ -4,7 +4,7 @@ import type { Env } from '../../../env';
 import { requireD1 } from '../../../lib/d1';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
-import { insertAdminAuditLog } from '../repositories/admin-dashboard';
+import { insertAdminAuditLog } from '../repositories/admin-audit-log';
 import {
   findRoommateReport,
   listRoommateReports,
