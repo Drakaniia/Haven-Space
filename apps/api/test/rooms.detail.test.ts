@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 
 import app from '../src/index';
 import type {
@@ -109,6 +109,8 @@ describe('room routes', () => {
             roomType: 'Single',
             price: 5000,
             deposit: 1000,
+            advancePayment: null,
+            floorNumber: null,
             status: 'available',
             capacity: 1,
             occupied: 0,

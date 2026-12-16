@@ -7,12 +7,12 @@ rem ============================================================
 rem  Haven Space - one-time setup for a fresh clone on Windows.
 rem
 rem  What it does:
-rem   1. Checks for git, Node.js (npm) and Bun.
+rem   1. Checks for git, Node.js (npm) and pnpm.
 rem   2. Installs anything missing (winget -> Chocolatey -> direct
-rem      download; Bun via its official installer).
+rem      download; pnpm via npm).
 rem   3. Re-reads PATH from the registry so freshly installed tools
-rem      (e.g. Bun) work in THIS session - no restart needed.
-rem   4. Runs "bun install" at the workspace root (covers apps/*, packages/*).
+rem      (e.g. pnpm) work in THIS session - no restart needed.
+rem   4. Runs "pnpm install" at the workspace root (covers apps/*, packages/*).
 rem   5. Checks env files and creates apps/api/.dev.vars from the
 rem      example when a fresh clone doesn't have one yet.
 rem
@@ -49,9 +49,9 @@ rem ------------------------------------------------------------
 call :EnsureNode
 
 rem ------------------------------------------------------------
-rem  3. Bun
+rem  3. pnpm
 rem ------------------------------------------------------------
-call :EnsureBun
+call :EnsurePnpm
 
 rem ------------------------------------------------------------
 rem  4. Refresh PATH from the registry so tools installed during
@@ -67,14 +67,14 @@ echo  === Verifying tools ===
 call :Verify "git"  "git --version"
 call :Verify "node" "node --version"
 call :Verify "npm"  "npm --version"
-call :Verify "bun"  "bun --version"
+call :Verify "pnpm" "pnpm --version"
 
 rem ------------------------------------------------------------
 rem  6. Install dependencies (one workspace install covers every package).
 rem ------------------------------------------------------------
 echo.
-echo  === Installing dependencies with Bun ===
-call :BunInstall "bun install"                   "workspace"
+echo  === Installing dependencies with pnpm ===
+call :PnpmInstall "pnpm install"                 "workspace"
 
 rem ------------------------------------------------------------
 rem  7. Environment files.
@@ -121,9 +121,9 @@ if not "%INSTALL_FAILED%"=="0" (
     echo.
 )
 echo  Next steps:
-echo    bun run cf:api:dev    API dev server  -^> http://localhost:8000
-echo    bun run web:dev       frontend dev    -^> http://localhost:3000
-echo    bun run db:setup      apply local D1 migrations
+echo    pnpm cf:api:dev    API dev server  -^> http://localhost:8000
+echo    pnpm web:dev       frontend dev    -^> http://localhost:3000
+echo    pnpm db:setup      apply local D1 migrations
 echo.
 echo  If anything was installed in this session, open a new terminal
 echo  afterwards so the PATH changes stick for future sessions.
@@ -194,19 +194,19 @@ echo       Trying direct download (Node.js LTS MSI)...
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $idx=Invoke-RestMethod 'https://nodejs.org/dist/index.json'; $lts=$idx | Where-Object { $_.lts } | Select-Object -First 1; $ver=$lts.version; $msi=Join-Path $env:TEMP ('node-'+$ver+'-x64.msi'); Invoke-WebRequest -Uri ('https://nodejs.org/dist/'+$ver+'/node-'+$ver+'-x64.msi') -OutFile $msi; $p=Start-Process msiexec -ArgumentList @('/i','"'+$msi+'"','/qn','/norestart') -Wait -PassThru; Remove-Item $msi -Force; if ($p.ExitCode -ne 0) { throw ('msiexec failed with code ' + $p.ExitCode) }"
 exit /b %errorlevel%
 
-:EnsureBun
-where bun >nul 2>&1
+:EnsurePnpm
+where pnpm >nul 2>&1
 if not errorlevel 1 (
-    echo  [OK] bun found.
+    echo  [OK] pnpm found.
     exit /b 0
 )
-echo  [..] Bun not found - installing via the official installer...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "irm bun.sh/install.ps1 | iex"
+echo  [..] pnpm not found - installing via npm...
+call npm install -g pnpm
 exit /b %errorlevel%
 
 :RefreshPath
 rem Pull the latest machine + user PATH out of the registry so tools
-rem installed in this session (e.g. Bun) are found without a restart.
+rem installed in this session (e.g. pnpm) are found without a restart.
 rem Note: this replaces the inherited PATH with the registry values (the
 rem same thing a normal login gets) instead of merging, so it stays under
 rem cmd's 8191-char line limit even on machines with very long PATHs.
@@ -217,12 +217,6 @@ for /f "skip=2 tokens=1,2,*" %%A in ('reg query "HKCU\Environment" /v Path 2^>nu
 if defined SYS_PATH if defined USER_PATH call set "PATH=%%SYS_PATH%%;%%USER_PATH%%"
 if defined SYS_PATH if not defined USER_PATH call set "PATH=%%SYS_PATH%%"
 if not defined SYS_PATH if defined USER_PATH set "PATH=%USER_PATH%"
-rem Belt-and-braces: Bun installs to %USERPROFILE%\.bun\bin.
-where bun >nul 2>&1
-if errorlevel 1 (
-    if exist "%USERPROFILE%\.bun\bin\bun.exe" set "PATH=%USERPROFILE%\.bun\bin;%PATH%"
-    if exist "%LOCALAPPDATA%\.bun\bin\bun.exe" set "PATH=%LOCALAPPDATA%\.bun\bin;%PATH%"
-)
 exit /b 0
 
 :Verify
@@ -239,7 +233,7 @@ echo  [OK] %~1:
 call %~2
 exit /b 0
 
-:BunInstall
+:PnpmInstall
 rem %1 = full command, %2 = friendly label
 echo  [..] Installing %~2 dependencies...
 call %~1
@@ -248,7 +242,7 @@ if errorlevel 1 (
     echo  [FAIL] %~2 install failed.
     echo         Check the error above. Common causes:
     echo           - no network access
-    echo           - stale Bun: run "bun upgrade" then re-run this script
+    echo           - stale pnpm: run "npm install -g pnpm" then re-run this script
 ) else (
     echo  [OK] %~2 dependencies installed.
 )

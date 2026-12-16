@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'bun:test';
-import { Database } from 'bun:sqlite';
+import { describe, expect, it } from 'vitest';
+import { Database } from './sqlite';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { createEnv, postChat, runMigrations } from './ai.fixtures';
@@ -92,9 +93,10 @@ describe('gemini model validity (regression for AI_PROVIDER_ERROR)', () => {
   });
 
   it('fails if pointed at retired gemini-2.0-flash or 1.5-flash', async () => {
-    const source = await Bun.file(
-      join(import.meta.dir, '..', 'src/features/ai/routes/gemini.ts')
-    ).text();
+    const source = readFileSync(
+      join(import.meta.dirname, '..', 'src/features/ai/routes/gemini.ts'),
+      'utf8'
+    );
     expect(source).toContain('gemini-3.6-flash');
     expect(source).toContain('gemini-3.5-flash');
     // retired models should not be primary/fallback

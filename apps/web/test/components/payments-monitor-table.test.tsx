@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, describe, expect, vi, test } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
@@ -14,7 +14,7 @@ import { row } from './payments-monitor-fixtures';
  * along with the precedence rules that decide which label wins.
  */
 
-mock.module('@tanstack/react-router', () => ({
+vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
   Link: ({ to, children }: { to: unknown; children: ReactNode }) => (
     <a href={String(to)}>{children}</a>

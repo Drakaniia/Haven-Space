@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'bun:test';
-import { Database } from 'bun:sqlite';
+import { describe, expect, it } from 'vitest';
+import { Database } from './sqlite';
 
 import app from '../src/index';
 import { runMigrations, createEnv, seedTenancyData } from './tenancy.fixtures';

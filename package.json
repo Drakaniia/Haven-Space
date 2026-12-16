@@ -4,36 +4,29 @@
   "private": true,
   "type": "module",
   "description": "Boarding house platform connecting boarders and landlords",
-  "workspaces": {
-    "packages": [
-      "apps/*",
-      "packages/*"
-    ],
-    "catalog": {
-      "typescript": "^7.0.2",
-      "wrangler": "^4.151.3",
-      "@cloudflare/workers-types": "^5.20260814.1"
-    }
-  },
+  "packageManager": "pnpm@12.3.4",
   "scripts": {
-    "dev": "bun run --parallel web:dev cf:api:dev",
-    "server": "bun run cf:api:dev",
-    "db:setup": "bun run --cwd apps/api migrate:local",
+    "dev": "pnpm --parallel --filter @haven-space/web --filter @haven-space/api dev",
+    "server": "pnpm cf:api:dev",
+    "db:setup": "pnpm --filter @haven-space/api migrate:local",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "deploy": "bun run cf:api:deploy && bun run web:deploy",
-    "cf:api:dev": "bun run --cwd apps/api dev",
-    "cf:api:deploy": "bun run --cwd apps/api deploy",
-    "cf:api:deploy:staging": "bun run --cwd apps/api deploy:staging",
-    "cf:api:typecheck": "bun run --cwd apps/api typecheck",
-    "cf:api:migrate:check": "bun scripts/tools/check-migrations.mjs && bun run --cwd apps/api migrate:local --persist-to .wrangler/ci-migrations",
-    "cf:api:test": "bun run --cwd apps/api test",
-    "web:dev": "bun run --cwd apps/web dev",
-    "web:build": "bun run --cwd apps/web build",
-    "web:deploy": "bun run --cwd apps/web deploy",
-    "pages:build": "bun scripts/build/build-pages.mjs",
-    "web:test": "bun run --cwd apps/web test",
-    "web:typecheck": "bun run --cwd apps/web typecheck"
+    "deploy": "pnpm cf:api:deploy && pnpm web:deploy",
+    "cf:api:dev": "pnpm --filter @haven-space/api dev",
+    "cf:api:deploy": "pnpm --filter @haven-space/api deploy",
+    "cf:api:deploy:staging": "pnpm --filter @haven-space/api deploy:staging",
+    "cf:api:typecheck": "pnpm --filter @haven-space/api typecheck",
+    "cf:api:migrate:check": "node scripts/tools/check-migrations.mjs && pnpm --filter @haven-space/api migrate:local --persist-to .wrangler/ci-migrations",
+    "cf:api:test": "pnpm --filter @haven-space/api test",
+    "web:dev": "pnpm --filter @haven-space/web dev",
+    "web:build": "pnpm --filter @haven-space/web build",
+    "web:deploy": "pnpm --filter @haven-space/web deploy",
+    "pages:build": "node scripts/build/build-pages.mjs",
+    "web:test": "pnpm --filter @haven-space/web test",
+    "web:typecheck": "pnpm --filter @haven-space/web typecheck",
+    "docs:dev": "pnpm --filter @haven-space/docs dev",
+    "docs:build": "pnpm --filter @haven-space/docs build",
+    "docs:deploy": "pnpm --filter @haven-space/docs deploy"
   },
   "keywords": [
     "boarding-house",

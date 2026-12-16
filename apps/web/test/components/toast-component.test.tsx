@@ -1,4 +1,4 @@
-import { afterEach, test, expect } from 'bun:test';
+import { afterEach, test, expect } from 'vitest';
 import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { ToastStack } from '../../src/shared/ui/Toast';
 

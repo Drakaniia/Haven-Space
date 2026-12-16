@@ -1,10 +1,10 @@
-import { test, expect } from 'bun:test';
+import { test, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { AUTH_PANEL_IMAGE } from '../../src/features/auth/components/AuthSplitLayout';
 
-const WEB_DIR = join(import.meta.dir, '../..');
+const WEB_DIR = join(import.meta.dirname, '../..');
 const IMAGES_DIR = join(WEB_DIR, 'public', 'assets', 'images', 'public');
 const SRC_DIR = join(WEB_DIR, 'src');
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 
 import app from '../src/index';
 import { grantPropertyAccess } from '../src/features/property-access/repositories';

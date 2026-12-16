@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 
 import { computeMatch, type MatchProfile } from '../src/features/roommates/roommate-match';
 import {

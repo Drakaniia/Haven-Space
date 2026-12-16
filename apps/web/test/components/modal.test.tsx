@@ -1,4 +1,4 @@
-import { test, expect, afterEach } from 'bun:test';
+import { test, expect, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 

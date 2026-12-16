@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -153,7 +153,7 @@ describe('status pills', () => {
 });
 
 describe('property card contract', () => {
-  const webRoot = join(import.meta.dir, '../..');
+  const webRoot = join(import.meta.dirname, '../..');
   const read = (...parts: string[]) => readFileSync(join(webRoot, 'src', ...parts), 'utf8');
 
   const card = read('features', 'properties', 'components', 'PropertyCard.tsx');
@@ -255,7 +255,7 @@ describe('property card contract', () => {
  * and the page's own markup contracts.
  */
 describe('property detail page', () => {
-  const webRoot = join(import.meta.dir, '../..');
+  const webRoot = join(import.meta.dirname, '../..');
   const read = (...parts: string[]) => readFileSync(join(webRoot, 'src', ...parts), 'utf8');
 
   test('tab keys are kebab-case and an unknown or absent value lands on Overview (R6)', () => {

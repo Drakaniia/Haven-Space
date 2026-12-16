@@ -1,0 +1,17 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+allowBuilds:
+  esbuild: true
+  msgpackr-extract: true
+  workerd: true
+
+catalog:
+  typescript: ^7.0.2
+  wrangler: ^4.151.3
+  '@cloudflare/workers-types': ^5.20260814.1
+  vitest: ^5.1.2
+
+minimumReleaseAgeExclude:
+  - astro@7.5.2

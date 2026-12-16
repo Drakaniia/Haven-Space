@@ -2,7 +2,7 @@ name: Checks
 
 # Runs on every push to main and every pull request: typechecks, the D1
 # migration chain, and the web build must pass. Formatting is not enforced in CI
-# (run `bun run format` locally).
+# (run `pnpm format` locally).
 #
 # The web app (`haven-space` Cloudflare Pages project) is deployed by the
 # Cloudflare git integration (build command + `dist/pages` output dir), which
@@ -24,28 +24,32 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          bun-version: latest
+          node-version: 24
+          cache: 'pnpm'
 
       - name: Install workspace dependencies
-        run: bun install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Typecheck API
-        run: bun run cf:api:typecheck
+        run: pnpm cf:api:typecheck
 
       # Fails when a migration is renamed/renumbered or its SQL is broken: the
       # chain is applied to a throwaway local D1, so a bad migration is caught
       # here instead of leaving the deployed database behind the code.
       - name: Check migrations
-        run: bun run cf:api:migrate:check
+        run: pnpm cf:api:migrate:check
 
       - name: Typecheck contracts
-        run: bun run --cwd packages/contracts typecheck
+        run: pnpm --filter @haven-space/contracts typecheck
 
       - name: Typecheck web
-        run: bun run web:typecheck
+        run: pnpm web:typecheck
 
       - name: Build web
-        run: bun run web:build
+        run: pnpm web:build

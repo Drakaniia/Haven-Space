@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 /**
  * Backfill `applications.next_due_date` (spec `payments-tracker-redesign` §4.2, D20).
  *
@@ -13,12 +13,12 @@
  *
  * Usage (against the local dev database the running Worker uses):
  *
- *   bun scripts/tools/backfill-next-due-date.mjs --dry-run
- *   bun scripts/tools/backfill-next-due-date.mjs
- *   bun scripts/tools/backfill-next-due-date.mjs --db path/to/miniflare.sqlite
+ *   node scripts/tools/backfill-next-due-date.mjs --dry-run
+ *   node scripts/tools/backfill-next-due-date.mjs
+ *   node scripts/tools/backfill-next-due-date.mjs --db path/to/miniflare.sqlite
  */
 
-import { Database } from 'bun:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -41,7 +41,7 @@ const explicitDb = (() => {
 /** The miniflare D1 file the local dev Worker uses (largest one wins). */
 function discoverLocalDatabase() {
   const root = join(
-    import.meta.dir,
+    import.meta.dirname,
     '..',
     '..',
     'apps',
@@ -111,14 +111,14 @@ function main() {
     process.exit(1);
   }
 
-  const db = new Database(path);
+  const db = new DatabaseSync(path);
 
   const columns = db.prepare('PRAGMA table_info(applications)').all();
   const hasColumn = columns.some(column => column.name === 'next_due_date');
 
   if (!hasColumn) {
     console.error(
-      'applications.next_due_date is missing — run `bun run --cwd apps/api migrate:local` first.'
+      'applications.next_due_date is missing — run `pnpm --filter @haven-space/api migrate:local` first.'
     );
     process.exit(1);
   }

@@ -1,4 +1,4 @@
-import { test, expect } from 'bun:test';
+import { test, expect } from 'vitest';
 import { readPendingToast, setPendingToast } from '../../src/shared/ui/pending-toast';
 
 test('setPendingToast round-trips through sessionStorage', () => {

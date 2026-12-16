@@ -1,4 +1,4 @@
-import { test, expect } from 'bun:test';
+import { test, expect } from 'vitest';
 import { ApiRequestError, apiFetch } from '../../src/shared/api/http';
 import { listPublicRooms } from '../../src/features/rooms/public.api';
 import { clearStoredAuth, getStoredAuth, setStoredAuth } from '../../src/features/auth/auth-store';

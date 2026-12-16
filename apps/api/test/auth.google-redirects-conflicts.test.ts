@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'bun:test';
-import { Database } from 'bun:sqlite';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Database } from './sqlite';
 
 import app from '../src/index';
 import { signJwt } from '../src/lib/auth';
@@ -207,7 +207,7 @@ describe('auth routes', () => {
     expect(callback.status).toBe(302);
     expect(location.origin + location.pathname).toBe('http://localhost:4173/haven-ai');
     expect(location.searchParams.get('redirect')).toBe('/haven-ai');
-    expect(location.hash).toStartWith('#auth=');
+    expect(location.hash?.startsWith('#auth=')).toBe(true);
   });
 
   it('carries the redirect path through a pending Google signup session', async () => {

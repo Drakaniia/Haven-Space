@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 
 import app from '../src/index';
 import { createSequenceEnv, landlordUser, roomA } from './landlord-rooms.fixtures';
@@ -37,9 +37,11 @@ describe('landlord room routes', () => {
         property_id: 10,
         room_number: 'A1',
         room_type: 'single',
+        floor_number: null,
         description: 'Sunny room',
         price: 4800,
         deposit: 500,
+        advance_payment: null,
         status: 'maintenance',
         capacity: 1,
         occupied: 0,

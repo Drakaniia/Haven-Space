@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'bun:test';
-import { Database } from 'bun:sqlite';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Database } from './sqlite';
 
 import type { Env } from '../src/env';
 import { signJwt } from '../src/lib/auth';
@@ -113,7 +113,7 @@ describe('ai chat response limits', () => {
     expect(await first.json()).toMatchObject({ success: true, response: 'Mock answer' });
 
     const cookie = usageCookieValue(first);
-    expect(cookie).toBeString();
+    expect(typeof cookie).toBe('string');
     expect(jwtPayload(cookie as string)).toMatchObject({ kind: 'guest', count: 1 });
 
     const second = await postChat(env, { message: 'Another question', cookie: cookie as string });
@@ -173,7 +173,7 @@ describe('ai chat response limits', () => {
 
       expect(response.status).toBe(200);
       cookie = usageCookieValue(response);
-      expect(cookie).toBeString();
+      expect(typeof cookie).toBe('string');
     }
 
     const payload = jwtPayload(cookie as string);
@@ -271,7 +271,7 @@ describe('ai chat response limits', () => {
     expect(first.status).toBe(200);
     expect(first.headers.get('content-type')).toContain('text/event-stream');
     const cookie = usageCookieValue(first);
-    expect(cookie).toBeString();
+    expect(typeof cookie).toBe('string');
 
     const second = await postChat(env, {
       message: 'Again',

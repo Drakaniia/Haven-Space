@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, vi, test } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -13,7 +13,7 @@ import type { TrackerRow } from '@haven-space/contracts/payments';
  * create controls. The single-shell guarantee stays with `payments-shell.test.tsx`.
  */
 
-mock.module('../../src/features/auth/auth-context', () => ({
+vi.mock('../../src/features/auth/auth-context', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
   useAuth: () => ({
     token: 'token-1',
@@ -29,7 +29,7 @@ mock.module('../../src/features/auth/auth-context', () => ({
   }),
 }));
 
-mock.module('@tanstack/react-router', () => ({
+vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
   Link: ({ to, children }: { to: unknown; children: ReactNode }) => (
     <a href={String(to)}>{children}</a>
@@ -353,7 +353,9 @@ test('opens the review drawer with the claim’s facts', async () => {
   await screen.findByRole('heading', { name: 'Liam Garcia' });
 
   expect(screen.getByText('Payment submission')).toBeDefined();
-  expect(screen.getByText('Check the amount and reference before approving.')).toBeDefined();
+  expect(
+    await screen.findByText('Check the amount and reference before approving.')
+  ).toBeDefined();
   expect(screen.getByRole('button', { name: 'Approve payment' })).toBeDefined();
 });
 

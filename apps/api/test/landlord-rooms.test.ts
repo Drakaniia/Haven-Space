@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 
 import app from '../src/index';
 import {
@@ -44,9 +44,11 @@ describe('landlord room routes', () => {
             property_id: 10,
             room_number: 'A1',
             room_type: 'single',
+            floor_number: null,
             description: 'Sunny room',
             price: 4500,
             deposit: 500,
+            advance_payment: null,
             status: 'available',
             capacity: 1,
             occupied: 0,
@@ -76,9 +78,11 @@ describe('landlord room routes', () => {
             property_id: 10,
             room_number: 'B1',
             room_type: 'shared',
+            floor_number: null,
             description: null,
             price: 5000,
             deposit: 0,
+            advance_payment: null,
             status: 'occupied',
             capacity: 2,
             occupied: 0,
@@ -114,9 +118,11 @@ describe('landlord room routes', () => {
         property_id: 10,
         room_number: 'A1',
         room_type: 'single',
+        floor_number: null,
         description: 'Sunny room',
         price: 4500,
         deposit: 500,
+        advance_payment: null,
         status: 'available',
         capacity: 1,
         occupied: 0,
@@ -202,9 +208,11 @@ describe('landlord room routes', () => {
         property_id: 10,
         room_number: 'A3',
         room_type: 'private',
+        floor_number: null,
         description: 'New room',
         price: 4700,
         deposit: 700,
+        advance_payment: null,
         status: 'available',
         capacity: 1,
         occupied: 0,
@@ -221,7 +229,7 @@ describe('landlord room routes', () => {
       [3],
       [10, 3, 3],
       [10, 'A3'],
-      [10, 3, 'A3', 'A3', 'private', 4700, 700, 'available', 1, 0, 'New room', 13.5],
+      [10, 3, 'A3', 'A3', 'private', null, 4700, 700, null, 'available', 1, 0, 'New room', 13.5],
       [13],
       [13],
     ]);

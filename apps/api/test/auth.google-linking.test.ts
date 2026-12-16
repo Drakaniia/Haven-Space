@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'bun:test';
-import { Database } from 'bun:sqlite';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Database } from './sqlite';
 import { hash } from 'bcryptjs';
 
 import app from '../src/index';
@@ -235,7 +235,7 @@ describe('auth routes', () => {
     const location = new URL(callback.headers.get('Location') as string);
 
     expect(callback.status).toBe(302);
-    expect(location.hash).toStartWith('#auth=');
+    expect(location.hash?.startsWith('#auth=')).toBe(true);
     expect(location.origin + location.pathname).toBe('http://localhost:4173/find-a-room');
   });
 });

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'bun:test';
-import { Database } from 'bun:sqlite';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Database } from './sqlite';
 
 import app from '../src/index';
 import {
@@ -37,7 +37,7 @@ describe('auth routes', () => {
     expect(redirect.searchParams.get('client_id')).toBe('test-google-client');
     expect(redirect.searchParams.get('scope')).toBe('openid profile email');
     expect(redirect.searchParams.get('response_type')).toBe('code');
-    expect(redirect.searchParams.get('state')).toBeString();
+    expect(typeof redirect.searchParams.get('state')).toBe('string');
     const stateCookie = response.headers.get('Set-Cookie');
     expect(stateCookie).toContain('google_oauth_state=');
     // Over plain http (local dev) the state cookie must not carry the Secure
@@ -88,7 +88,7 @@ describe('auth routes', () => {
 
     expect(callback.status).toBe(302);
     expect(location.origin + location.pathname).toBe('http://localhost:4173/auth/choose-role');
-    expect(location.hash).toStartWith('#google-pending=');
+    expect(location.hash?.startsWith('#google-pending=')).toBe(true);
     expect(payload.type).toBe('google_pending');
     expect(payload.email).toBe('new.google@example.com');
     expect(payload.link).toBe(false);
@@ -141,7 +141,7 @@ describe('auth routes', () => {
 
     expect(complete.status).toBe(200);
     expect(body.success).toBe(true);
-    expect(body.access_token).toBeString();
+    expect(typeof body.access_token).toBe('string');
     expect(body.user).toMatchObject({
       email: 'boarder.google@example.com',
       role: 'boarder',

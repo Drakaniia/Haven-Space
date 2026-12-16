@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, expect, mock, test } from 'bun:test';
+import { afterEach, beforeAll, expect, vi, test } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -21,7 +21,7 @@ import type { AuthUser } from '@haven-space/contracts/auth';
  * keeps both files order-independent (Bun's `mock.module` is process-wide).
  */
 
-mock.module('@tanstack/react-router', () => ({
+vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({ options, useSearch: () => ({}) }),
   Link: ({ to, children }: { to: unknown; children: ReactNode }) => (
     <a href={String(to)}>{children}</a>

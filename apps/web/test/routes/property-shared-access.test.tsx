@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, vi, test } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -8,7 +8,7 @@ import { clearStoredAuth, setStoredAuth } from '../../src/features/auth/auth-sto
 import type { AuthUser } from '@haven-space/contracts/auth';
 import type { LandlordProperty, LandlordPropertyDetail } from '@haven-space/contracts/landlord';
 
-mock.module('@tanstack/react-router', () => ({
+vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({
     options,
     useParams: () => ({ id: '10' }),

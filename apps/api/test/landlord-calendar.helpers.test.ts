@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 
 import { CALENDAR_EVENT_TYPES, type CalendarEvent } from '@haven-space/contracts/calendar';
 import {

@@ -1,4 +1,4 @@
-import { test, expect } from 'bun:test';
+import { test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -31,13 +31,13 @@ test('the canonical map locale is Malaybalay, Bukidnon', () => {
 /** The `bbox` of an OSM embed URL as [west, south, east, north]. */
 function bboxOf(url: string): number[] {
   const bbox = new URL(url).searchParams.get('bbox');
-  expect(bbox).toBeString();
+  expect(typeof bbox).toBe('string');
   return (bbox as string).split(',').map(Number);
 }
 
 test('the default map URL is an OpenStreetMap embed pinned on the locale at city zoom', () => {
   expect(DEFAULT_MAP_ZOOM).toBe(13);
-  expect(DEFAULT_MAP_URL).toStartWith('https://www.openstreetmap.org/export/embed.html?');
+  expect(DEFAULT_MAP_URL?.startsWith('https://www.openstreetmap.org/export/embed.html?')).toBe(true);
   expect(DEFAULT_MAP_URL).toBe(
     osmEmbedUrlAtZoom(DEFAULT_MAP_CENTER.latitude, DEFAULT_MAP_CENTER.longitude, DEFAULT_MAP_ZOOM)
   );
@@ -95,7 +95,7 @@ test('the user-location zoom is neighbourhood level, tighter than the default', 
 
 test('mapUrlForCoordinates pins raw coordinates at the user zoom', () => {
   const url = mapUrlForCoordinates(8.1575, 125.1275);
-  expect(url).toStartWith('https://www.openstreetmap.org/export/embed.html?');
+  expect(url?.startsWith('https://www.openstreetmap.org/export/embed.html?')).toBe(true);
   expect(new URL(url).searchParams.get('marker')).toBe('8.1575,125.1275');
   expect(url).toBe(osmEmbedUrlAtZoom(8.1575, 125.1275, USER_LOCATION_MAP_ZOOM));
   // The default locale must not leak into a coordinate URL.

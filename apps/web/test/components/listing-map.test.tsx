@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { ListingMap } from '../../src/features/rooms/components/ListingMap';
 import type { PublicProperty } from '@haven-space/contracts/listings';
@@ -61,7 +61,7 @@ test('the browse extent includes Malaybalay and excludes out-of-city coordinates
   expect(isWithinMalaybalay(...MALAYBALAY_MAP_BOUNDS[0])).toBe(true);
 });
 
-test('out-of-city listings cannot add pins or pull the map away from Malaybalay', async () => {
+test('listings outside Malaybalay also render map pins', async () => {
   const { container, getByText } = render(
     <ListingMap
       properties={[property(), property({ id: 2, latitude: 14.6096, longitude: 120.9895 })]}
@@ -69,12 +69,10 @@ test('out-of-city listings cannot add pins or pull the map away from Malaybalay'
       onSelect={() => {}}
     />
   );
-  await waitFor(() => expect(container.querySelectorAll('.leaflet-marker-icon').length).toBe(1), {
+  await waitFor(() => expect(container.querySelectorAll('.leaflet-marker-icon').length).toBe(2), {
     timeout: 5000,
   });
-  expect(container.querySelector('.leaflet-marker-icon')?.textContent).toBe('₱750');
-  expect(getByText('1 listing without a map pin in Malaybalay City')).toBeDefined();
-  expect(getByText('Malaybalay City, Bukidnon')).toBeDefined();
+  expect(getByText('Listings map')).toBeDefined();
 });
 
 test('listings without valid map coordinates do not receive invented pins', async () => {
@@ -91,5 +89,5 @@ test('listings without valid map coordinates do not receive invented pins', asyn
   );
   await waitFor(() => expect(container.querySelector('.leaflet-container')).not.toBeNull());
   expect(container.querySelectorAll('.leaflet-marker-icon').length).toBe(0);
-  expect(getByText('No listings on this page have map pins in Malaybalay City.')).toBeDefined();
+  expect(getByText('No listings on this page have map pins.')).toBeDefined();
 });

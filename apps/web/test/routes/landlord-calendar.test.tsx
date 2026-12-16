@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
   createMemoryHistory,
@@ -39,7 +39,7 @@ import type { CalendarEvent } from '@haven-space/contracts/calendar';
  * page sends, and the markup contracts behind the read-only calendar.
  */
 
-const ROOT = join(import.meta.dir, '../..');
+const ROOT = join(import.meta.dirname, '../..');
 
 function event(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
   const draft: CalendarEvent = {

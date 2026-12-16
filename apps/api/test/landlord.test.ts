@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 
 import app from '../src/index';
 import {
@@ -67,8 +67,8 @@ describe('landlord property routes', () => {
       ],
       // Legacy 'single' is normalized on write; every room also carries size and
       // the new occupied count now.
-      [10, 3, 'Room A', 4500, '', 1000, 'available', 'Room A', 'private', 1, 0, 0],
-      [10, 3, 'Room B', 4500, '', 1000, 'available', 'Room B', 'shared', 2, 0, 0],
+      [10, 3, 'Room A', 4500, '', 1000, null, null, 'available', 'Room A', 'private', 1, 0, 0],
+      [10, 3, 'Room B', 4500, '', 1000, null, null, 'available', 'Room B', 'double_room', 2, 0, 0],
       [10, 'WiFi'],
       [10, 'Laundry'],
     ]);
@@ -170,9 +170,11 @@ describe('landlord property routes', () => {
       4500,
       '',
       1000,
+      null,
+      null,
       'available',
       'Room 1',
-      'shared',
+      'double_room',
       2,
       0,
       0,
@@ -184,9 +186,11 @@ describe('landlord property routes', () => {
       4500,
       '',
       1000,
+      null,
+      null,
       'available',
       'Room 2',
-      'shared',
+      'double_room',
       2,
       0,
       0,
@@ -261,6 +265,8 @@ describe('landlord property routes', () => {
       3200,
       'Sunny corner room',
       1200,
+      null,
+      null,
       'available',
       'Private A',
       'private',
@@ -275,6 +281,8 @@ describe('landlord property routes', () => {
       1500,
       '',
       500,
+      null,
+      null,
       'available',
       'Dorm B',
       'dorm',

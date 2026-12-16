@@ -10,7 +10,7 @@
     "migrate:local": "wrangler d1 migrations apply haven-space --local",
     "migrate:remote": "wrangler d1 migrations apply haven-space --remote",
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "vitest run"
   },
   "dependencies": {
     "@haven-space/contracts": "workspace:*",
@@ -22,6 +22,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
     "typescript": "catalog:",
+    "vitest": "catalog:",
     "wrangler": "catalog:"
   }
 }

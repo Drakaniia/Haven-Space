@@ -12,13 +12,13 @@ Haven Space is a boarding house platform connecting boarders and landlords, with
   - **Database:** Cloudflare D1 (Distributed SQL).
   - **Authentication:** JWT-based (stored in cookies/localStorage) with bcrypt password hashing and Google OAuth support.
 - **Uploads:** Handled via [UploadThing](https://uploadthing.com/).
-- **Tooling:** [Bun](https://bun.sh/) is the primary runtime, package manager, and test runner. [Wrangler](https://developers.cloudflare.com/workers/wrangler/) for Cloudflare development and deployment.
+- **Tooling:** [pnpm](https://pnpm.io/) workspaces with Node.js (and Vitest for tests). [Wrangler](https://developers.cloudflare.com/workers/wrangler/) for Cloudflare development and deployment.
 
 ## Project Structure
 
-The repo is a Bun workspace (`apps/*` = deployables, `packages/*` = shared libraries) with one
-root `bun.lock`. Shared tool versions (`typescript`, `wrangler`, `@cloudflare/workers-types`) are
-pinned once in the root `package.json` `workspaces.catalog` and referenced as `"catalog:"`.
+The repo is a pnpm workspace (`apps/*` = deployables, `packages/*` = shared libraries) with one
+root `pnpm-lock.yaml`. Shared tool versions (`typescript`, `wrangler`, `@cloudflare/workers-types`, `vitest`) are
+pinned once in `pnpm-workspace.yaml` `catalog`.
 
 - `/apps/web`: TanStack Start frontend.
   - `/src/routes`: File-based TanStack routes (public, auth, boarder, landlord, admin). Framework-mandated; route files stay thin and compose feature components.
@@ -42,35 +42,35 @@ pinned once in the root `package.json` `workspaces.catalog` and referenced as `"
 ### Setup
 
 ```bash
-bun install
+pnpm install
 ```
 
 ### Development
 
-- **Run Frontend:** `bun run web:dev` (TanStack Start dev server at `http://localhost:3000`)
-- **Run API:** `bun run cf:api:dev` (Starts Worker local dev server at `http://localhost:8000`)
-- **Database Migrations (Local):** `bun run --cwd apps/api migrate:local`
+- **Run Frontend:** `pnpm web:dev` (TanStack Start dev server at `http://localhost:3000`)
+- **Run API:** `pnpm cf:api:dev` (Starts Worker local dev server at `http://localhost:8000`)
+- **Database Migrations (Local):** `pnpm --filter @haven-space/api migrate:local`
 
 ### Testing & Quality
 
-- **Typecheck Frontend:** `bun run web:typecheck`
-- **Test Frontend:** `bun run web:test`
-- **Typecheck API:** `bun run cf:api:typecheck`
-- **Test API:** `bun run cf:api:test`
-- **Format Code:** `bun run format`
+- **Typecheck Frontend:** `pnpm web:typecheck`
+- **Test Frontend:** `pnpm web:test`
+- **Typecheck API:** `pnpm cf:api:typecheck`
+- **Test API:** `pnpm cf:api:test`
+- **Format Code:** `pnpm format`
 
 ### Deployment
 
-- **Full Deploy:** `bun run deploy` (Deploys both the API Worker and the frontend)
-- **Deploy API:** `bun run cf:api:deploy`
-- **Deploy Frontend:** `bun run web:deploy` (builds the app, runs `scripts/build/build-pages.mjs`, then `wrangler pages deploy` to the `haven-space` project)
-- **Pages bundle only:** `bun run pages:build` (assemble `apps/web/dist/pages` from the Worker-mode build)
+- **Full Deploy:** `pnpm deploy` (Deploys both the API Worker and the frontend)
+- **Deploy API:** `pnpm cf:api:deploy`
+- **Deploy Frontend:** `pnpm web:deploy` (builds the app, runs `scripts/build/build-pages.mjs`, then `wrangler pages deploy` to the `haven-space` project)
+- **Pages bundle only:** `pnpm pages:build` (assemble `apps/web/dist/pages` from the Worker-mode build)
 
 The `haven-space` Pages project uses Cloudflare's **git integration** (connected to this GitHub
 repo): every pull request gets a Cloudflare preview build with a comment + check, and every push
 to `main` deploys to production — no `wrangler pages deploy` in CI needed. The Pages project's
 git build settings are: build command
-`bun install --cwd apps/web && bun run --cwd apps/web build && bun scripts/build/build-pages.mjs`,
+`pnpm install --filter @haven-space/web... && pnpm --filter @haven-space/web build && node scripts/build/build-pages.mjs`,
 output dir `apps/web/dist/pages` (assembled by `scripts/build/build-pages.mjs`). CI requires the
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets for the API Worker deploy.
 
@@ -85,7 +85,7 @@ output dir `apps/web/dist/pages` (assembled by `scripts/build/build-pages.mjs`).
 
 ### Frontend
 
-- **File-based routes:** Add pages as `.tsx` files under `apps/web/src/routes`; regenerate the route tree with `bun run web:build`.
+- **File-based routes:** Add pages as `.tsx` files under `apps/web/src/routes`; regenerate the route tree with `pnpm web:build`.
 - **Server functions:** Fetch API data with `createServerFn` from `@tanstack/react-start`; keep mutations in each feature's `apps/web/src/features/<domain>/<domain>.api.ts`. Response/request types come from `@haven-space/contracts/<domain>` — add or change a wire type there, not in an app.
 - **Role shells:** Wrap role pages in `<Protected role="...">` + `<RoleShell>`; configure nav in `apps/web/src/shared/navigation/nav.ts`.
 - **UI primitives:** Reuse `shared/ui/*` (Card, DataTable, Modal, Button, Field).

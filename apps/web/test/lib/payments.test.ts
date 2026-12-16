@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'vitest';
 
 import {
   fetchLandlordPaymentsCsv,
@@ -217,8 +217,8 @@ describe('payments API client', () => {
     await getBoarderPayments('token-1');
 
     // The base URL depends on the build config, so assert the path contract.
-    expect(calls[0]).toStartWith('GET ');
-    expect(calls[0]).toEndWith('/api/boarder/payments');
+    expect(calls[0]?.startsWith('GET ')).toBe(true);
+    expect(calls[0]?.endsWith('/api/boarder/payments')).toBe(true);
   });
 
   test('submits a payment to the charge’s submissions endpoint', async () => {
@@ -233,8 +233,8 @@ describe('payments API client', () => {
       reference_number: 'REF-9',
     });
 
-    expect(calls[0]).toStartWith('POST ');
-    expect(calls[0]).toEndWith('/api/boarder/payments/42/submissions');
+    expect(calls[0]?.startsWith('POST ')).toBe(true);
+    expect(calls[0]?.endsWith('/api/boarder/payments/42/submissions')).toBe(true);
   });
 
   test('builds the landlord ledger query string', async () => {
@@ -244,7 +244,7 @@ describe('payments API client', () => {
 
     await getLandlordPayments('token-1', { propertyId: 10, month: '2026-02' });
 
-    expect(calls[0]).toEndWith('/api/landlord/payments?propertyId=10&month=2026-02');
+    expect(calls[0]?.endsWith('/api/landlord/payments?propertyId=10&month=2026-02')).toBe(true);
   });
 
   test('returns CSV text and throws when the export fails', async () => {
@@ -254,7 +254,7 @@ describe('payments API client', () => {
 
     captureFetch(new Response('nope', { status: 500 }));
 
-    expect(fetchLandlordPaymentsCsv('token-1')).rejects.toThrow(
+    await expect(fetchLandlordPaymentsCsv('token-1')).rejects.toThrow(
       'Could not export the payments ledger'
     );
   });

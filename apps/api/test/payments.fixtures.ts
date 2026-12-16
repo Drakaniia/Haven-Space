@@ -1,11 +1,11 @@
-import { Database } from 'bun:sqlite';
+import { Database } from './sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Env } from '../src/env';
 
 function runMigrations(db: Database): void {
-  const migrationDir = join(import.meta.dir, '..', 'migrations');
+  const migrationDir = join(import.meta.dirname, '..', 'migrations');
   const migrationNames = readdirSync(migrationDir)
     .filter(name => name.endsWith('.sql') && !name.includes('seed'))
     .sort();
@@ -54,7 +54,7 @@ export function createEnv(db: Database): Env {
 
 /** Migrate only through `maxName`, recreating a database that is behind the code. */
 export function runMigrationsUpTo(db: Database, maxName: string): void {
-  const migrationDir = join(import.meta.dir, '..', 'migrations');
+  const migrationDir = join(import.meta.dirname, '..', 'migrations');
   const migrationNames = readdirSync(migrationDir)
     .filter(name => name.endsWith('.sql') && !name.includes('seed'))
     .sort();

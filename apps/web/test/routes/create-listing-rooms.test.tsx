@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -61,10 +61,10 @@ describe('room drafts', () => {
     expect(drafts).toHaveLength(3);
     expect(drafts.map(draft => draft.name)).toEqual(['Room 1', 'Room 2', 'Room 3']);
     expect(drafts.every(draft => draft.price === '3000' && draft.deposit === '1000')).toBe(true);
-    // Capacity 2 is a shared room; capacity 1 would be private.
-    expect(drafts.every(draft => draft.type === 'shared')).toBe(true);
-    expect(roomTypeForCapacity(1)).toBe('private');
-    expect(roomTypeForCapacity(4)).toBe('shared');
+    // Capacity 2 is a double room; capacity 1 would be solo_room.
+    expect(drafts.every(draft => draft.type === 'double_room')).toBe(true);
+    expect(roomTypeForCapacity(1)).toBe('solo_room');
+    expect(roomTypeForCapacity(4)).toBe('quad_room');
   });
 
   test('grows without disturbing existing rooms and shrinks from the tail (D12)', () => {
@@ -266,12 +266,12 @@ describe('tenant-facing occupancy copy', () => {
 
 describe('create-listing page contract', () => {
   const createPage = readFileSync(
-    join(import.meta.dir, '../..', 'src', 'routes', 'landlord', 'listings', 'create.tsx'),
+    join(import.meta.dirname, '../..', 'src', 'routes', 'landlord', 'listings', 'create.tsx'),
     'utf8'
   );
   const roomEditPage = readFileSync(
     join(
-      import.meta.dir,
+      import.meta.dirname,
       '../..',
       'src',
       'routes',
@@ -284,13 +284,13 @@ describe('create-listing page contract', () => {
     'utf8'
   );
   const roomList = readFileSync(
-    join(import.meta.dir, '../..', 'src', 'features', 'rooms', 'components', 'LandlordRoomList.tsx'),
+    join(import.meta.dirname, '../..', 'src', 'features', 'rooms', 'components', 'LandlordRoomList.tsx'),
     'utf8'
   );
   // The add-room dialog was extracted so the rooms page and the listing edit page
   // create rooms the same way (`landlord-rooms-grid` D17).
   const roomFormModal = readFileSync(
-    join(import.meta.dir, '../..', 'src', 'features', 'rooms', 'components', 'RoomFormModal.tsx'),
+    join(import.meta.dirname, '../..', 'src', 'features', 'rooms', 'components', 'RoomFormModal.tsx'),
     'utf8'
   );
 
@@ -309,14 +309,10 @@ describe('create-listing page contract', () => {
     expect(createPage).toContain('!roomsValid');
   });
 
-  test('room types are private / shared / dorm wherever landlords set them', () => {
+  test('room types use the shared 7-option vocabulary wherever landlords set them', () => {
     for (const source of [roomEditPage, roomFormModal, roomList]) {
-      // The option list moved into the shared dialog; the room edit page keeps
-      // its own. The list itself no longer declares it.
       if (source !== roomList) {
-        expect(source).toContain('<option value="private">Private</option>');
-        expect(source).toContain('<option value="shared">Shared</option>');
-        expect(source).toContain('<option value="dorm">Dorm</option>');
+        expect(source).toContain('ROOM_TYPE_OPTIONS');
       }
       expect(source).not.toContain('<option value="single">');
     }
@@ -339,7 +335,7 @@ describe('create-listing page contract', () => {
   test('the admin property screen inspects each room read-only', () => {
     const propertiesSection = readFileSync(
       join(
-        import.meta.dir,
+        import.meta.dirname,
         '../..',
         'src',
         'features',

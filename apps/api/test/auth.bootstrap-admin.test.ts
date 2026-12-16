@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'bun:test';
-import { Database } from 'bun:sqlite';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Database } from './sqlite';
 import { hash } from 'bcryptjs';
 
 import app from '../src/index';
@@ -48,11 +48,11 @@ describe('bootstrap admin (BOOTSTRAP_ADMIN_EMAILS)', () => {
   }
 
   function userRow(sqlite: Database, email: string) {
-    return sqlite
+    return (sqlite
       .prepare(
         'SELECT role, is_verified, email_verified, password_hash, boarder_status FROM users WHERE email = ?'
       )
-      .get(email) as {
+      .get(email) ?? null) as {
       role: string;
       is_verified: number;
       email_verified: number;
@@ -71,7 +71,7 @@ describe('bootstrap admin (BOOTSTRAP_ADMIN_EMAILS)', () => {
 
     expect(callback.status).toBe(302);
     expect(location.origin + location.pathname).toBe('http://localhost:4173/admin');
-    expect(location.hash).toStartWith('#auth=');
+    expect(location.hash?.startsWith('#auth=')).toBe(true);
     expect(userRow(sqlite, 'owner@example.com')).toMatchObject({
       role: 'admin',
       is_verified: 1,
@@ -187,7 +187,7 @@ describe('bootstrap admin (BOOTSTRAP_ADMIN_EMAILS)', () => {
       email: 'guest@example.com',
     });
 
-    expect(pendingTokenFromRedirect(callback)).toBeString();
+    expect(typeof pendingTokenFromRedirect(callback)).toBe('string');
     expect(userRow(sqlite, 'guest@example.com')).toBeNull();
   });
 });

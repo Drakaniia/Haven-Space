@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const repoRoot = join(import.meta.dir, '..', '..', '..');
+const repoRoot = join(import.meta.dirname, '..', '..', '..');
 const skippedDirs = new Set(['.git', 'dist', 'node_modules', '.wrangler']);
 const scannedRoots = [
   'apps/web/src',

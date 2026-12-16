@@ -7,12 +7,12 @@
   same thing and both drive winget / Chocolatey natively.
 
   What it does:
-    1. Checks for git, Node.js (npm) and Bun.
+    1. Checks for git, Node.js (npm) and pnpm.
     2. Installs anything missing (winget -> Chocolatey -> direct
-       download; Bun via its official installer).
+       download; pnpm via corepack or npm).
     3. Re-reads PATH from the registry so freshly installed tools
-       (e.g. Bun) work in THIS session - no restart needed.
-    4. Runs "bun install" at the workspace root (covers apps/*, packages/*).
+       (e.g. pnpm) work in THIS session - no restart needed.
+    4. Runs "pnpm install" at the workspace root (covers apps/*, packages/*).
     5. Checks env files and creates apps/api/.dev.vars from the
        example when a fresh clone doesn't have one yet.
 
@@ -43,7 +43,7 @@ function Test-Tool {
 
 function Update-PathFromRegistry {
     # Pull the latest machine + user PATH out of the registry so tools
-    # installed in this session (e.g. Bun) are found without a restart.
+    # installed in this session (e.g. pnpm) are found without a restart.
     # This replaces the inherited PATH with the registry values (the same
     # thing a normal login gets) instead of merging.
     $sysPath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
@@ -51,19 +51,6 @@ function Update-PathFromRegistry {
     if ($sysPath -and $userPath) { $env:Path = "$sysPath;$userPath" }
     elseif ($sysPath) { $env:Path = $sysPath }
     elseif ($userPath) { $env:Path = $userPath }
-
-    # Belt-and-braces: Bun installs to %USERPROFILE%\.bun\bin.
-    if (-not (Test-Tool 'bun')) {
-        $candidates = @(
-            (Join-Path $env:USERPROFILE '.bun\bin'),
-            (Join-Path $env:LOCALAPPDATA '.bun\bin')
-        )
-        foreach ($dir in $candidates) {
-            if (Test-Path (Join-Path $dir 'bun.exe')) {
-                $env:Path = "$dir;$env:Path"
-            }
-        }
-    }
 }
 
 function Verify-Tool {
@@ -79,12 +66,12 @@ function Verify-Tool {
     & $Name --version
 }
 
-function Invoke-BunInstall {
+function Invoke-PnpmInstall {
     param([string[]]$Arguments, [string]$Label)
     Write-Host "  [..] Installing $Label dependencies..."
     try {
-        & bun @Arguments
-        if ($LASTEXITCODE -ne 0) { throw "bun install exited with code $LASTEXITCODE" }
+        & pnpm @Arguments
+        if ($LASTEXITCODE -ne 0) { throw "pnpm install exited with code $LASTEXITCODE" }
         Write-Host "  [OK] $Label dependencies installed."
     }
     catch {
@@ -92,7 +79,7 @@ function Invoke-BunInstall {
         Write-Host "  [FAIL] $Label install failed."
         Write-Host '         Check the error above. Common causes:'
         Write-Host '           - no network access'
-        Write-Host '           - stale Bun: run "bun upgrade" then re-run this script'
+        Write-Host '           - stale pnpm: run "npm install -g pnpm" then re-run this script'
     }
 }
 
@@ -169,15 +156,16 @@ function Install-Node {
     }
 }
 
-function Install-Bun {
-    Write-Host '  [..] Bun not found - installing via the official installer...'
+function Install-Pnpm {
+    Write-Host '  [..] pnpm not found - installing via npm...'
     try {
         $ErrorActionPreference = 'Stop'
-        Invoke-RestMethod 'https://bun.sh/install.ps1' | Invoke-Expression
+        & npm install -g pnpm
+        if ($LASTEXITCODE -ne 0) { throw "npm install -g pnpm exited with code $LASTEXITCODE" }
         return $true
     }
     catch {
-        Write-Host "       Bun install failed: $($_.Exception.Message)"
+        Write-Host "       pnpm install failed: $($_.Exception.Message)"
         return $false
     }
     finally {
@@ -207,12 +195,12 @@ function Ensure-Node {
     Install-Node | Out-Null
 }
 
-function Ensure-Bun {
-    if (Test-Tool 'bun') {
-        Write-Host '  [OK] bun found.'
+function Ensure-Pnpm {
+    if (Test-Tool 'pnpm') {
+        Write-Host '  [OK] pnpm found.'
         return
     }
-    Install-Bun | Out-Null
+    Install-Pnpm | Out-Null
 }
 
 # ============================================================
@@ -243,7 +231,7 @@ if (-not $isAdmin) {
 Write-Host '  === 1/5 Checking tools ==='
 Ensure-Git
 Ensure-Node
-Ensure-Bun
+Ensure-Pnpm
 
 Write-Host ''
 Write-Host '  === 2/5 Refreshing PATH from registry ==='
@@ -254,11 +242,11 @@ Write-Host '  === 3/5 Verifying tools ==='
 Verify-Tool 'git'
 Verify-Tool 'node'
 Verify-Tool 'npm'
-Verify-Tool 'bun'
+Verify-Tool 'pnpm'
 
 Write-Host ''
-Write-Host '  === 4/5 Installing dependencies with Bun ==='
-Invoke-BunInstall -Arguments @('install') -Label 'workspace'
+Write-Host '  === 4/5 Installing dependencies with pnpm ==='
+Invoke-PnpmInstall -Arguments @('install') -Label 'workspace'
 
 Write-Host ''
 Write-Host '  === 5/5 Environment files ==='
@@ -302,9 +290,9 @@ if ($script:InstallFailed) {
     Write-Host ''
 }
 Write-Host '  Next steps:'
-Write-Host '    bun run cf:api:dev    API dev server  -> http://localhost:8000'
-Write-Host '    bun run web:dev       frontend dev    -> http://localhost:3000'
-Write-Host '    bun run db:setup      apply local D1 migrations'
+Write-Host '    pnpm cf:api:dev    API dev server  -> http://localhost:8000'
+Write-Host '    pnpm web:dev       frontend dev    -> http://localhost:3000'
+Write-Host '    pnpm db:setup      apply local D1 migrations'
 Write-Host ''
 Write-Host '  If anything was installed in this session, open a new terminal'
 Write-Host '  afterwards so the PATH changes stick for future sessions.'

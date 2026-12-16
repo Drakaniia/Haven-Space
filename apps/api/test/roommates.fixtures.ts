@@ -1,4 +1,5 @@
-import { Database } from 'bun:sqlite';
+import { expect } from 'vitest';
+import { Database } from './sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -6,7 +7,7 @@ import type { Env } from '../src/env';
 import app from '../src/index';
 
 function runMigrations(db: Database): void {
-  const dir = join(import.meta.dir, '..', 'migrations');
+  const dir = join(import.meta.dirname, '..', 'migrations');
   for (const name of readdirSync(dir)
     .filter(n => n.endsWith('.sql') && !n.includes('seed'))
     .sort()) {

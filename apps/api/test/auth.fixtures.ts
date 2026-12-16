@@ -1,5 +1,5 @@
-import { expect } from 'bun:test';
-import { Database } from 'bun:sqlite';
+import { expect } from 'vitest';
+import { Database } from './sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -7,7 +7,7 @@ import app from '../src/index';
 import type { Env } from '../src/env';
 
 export function runMigrations(db: Database): void {
-  const migrationDir = join(import.meta.dir, '..', 'migrations');
+  const migrationDir = join(import.meta.dirname, '..', 'migrations');
   const migrationNames = readdirSync(migrationDir)
     // Skip seed migrations (demo data) — tests build their own fixtures.
     .filter(name => name.endsWith('.sql') && !name.includes('seed'))
@@ -79,11 +79,11 @@ export function authHeaders(token: string): HeadersInit {
 export function stateFromRedirect(response: Response): string {
   const location = response.headers.get('Location');
 
-  expect(location).toBeString();
+  expect(typeof location).toBe('string');
 
   const state = new URL(location as string).searchParams.get('state');
 
-  expect(state).toBeString();
+  expect(typeof state).toBe('string');
 
   return state as string;
 }
@@ -91,7 +91,7 @@ export function stateFromRedirect(response: Response): string {
 export function cookieHeader(response: Response): string {
   const cookie = response.headers.get('Set-Cookie');
 
-  expect(cookie).toBeString();
+  expect(typeof cookie).toBe('string');
 
   return (cookie as string).split(';')[0];
 }
@@ -104,9 +104,9 @@ export async function authorizeGoogleSignup(env: Env): Promise<{ cookie: string;
   );
 
   expect(authorize.status).toBe(302);
-  expect(authorize.headers.get('Location')).toStartWith(
+  expect(authorize.headers.get('Location')?.startsWith(
     'https://accounts.google.com/o/oauth2/v2/auth?'
-  );
+  )).toBe(true);
 
   return {
     cookie: cookieHeader(authorize),
@@ -117,10 +117,10 @@ export async function authorizeGoogleSignup(env: Env): Promise<{ cookie: string;
 export function pendingTokenFromRedirect(response: Response): string {
   const location = response.headers.get('Location');
 
-  expect(location).toBeString();
+  expect(typeof location).toBe('string');
 
   const url = new URL(location as string);
-  expect(url.hash).toStartWith('#google-pending=');
+  expect(url.hash?.startsWith('#google-pending=')).toBe(true);
 
   return decodeURIComponent(url.hash.slice('#google-pending='.length));
 }

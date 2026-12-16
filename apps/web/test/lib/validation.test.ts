@@ -1,4 +1,4 @@
-import { test, expect } from 'bun:test';
+import { test, expect } from 'vitest';
 import { isPhilippinePhone } from '../../src/features/auth/validation';
 
 test('accepts a standard 09 phone number', () => {

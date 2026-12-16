@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'bun:test';
-import { Database } from 'bun:sqlite';
+import { describe, expect, it } from 'vitest';
+import { Database } from './sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -12,7 +12,7 @@ import type { Env } from '../src/env';
  * against a real SQLite database rather than the sequence fake.
  */
 function runMigrations(db: Database): void {
-  const migrationDir = join(import.meta.dir, '..', 'migrations');
+  const migrationDir = join(import.meta.dirname, '..', 'migrations');
   const migrationNames = readdirSync(migrationDir)
     .filter(name => name.endsWith('.sql') && !name.includes('seed'))
     .sort();

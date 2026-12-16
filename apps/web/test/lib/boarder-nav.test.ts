@@ -1,4 +1,4 @@
-import { test, expect } from 'bun:test';
+import { test, expect } from 'vitest';
 import { BOARDER_LIMITED_NAV, BOARDER_NAV, getBoarderNav } from '../../src/shared/navigation/nav';
 
 const FULL_TO = BOARDER_NAV.map(item => item.to);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 
 import app from '../src/index';
 import {
@@ -53,7 +53,7 @@ describe('landlord property routes', () => {
     expect(invalidResponse.status).toBe(400);
     expect(await invalidResponse.json()).toEqual({
       errors: [
-        'Room 1: room type must be one of private, shared, dorm.',
+        'Room 1: room type must be one of apartment_unit, bed_spacer, dormitory, double_room, quad_room, solo_room, triple_room.',
         'Room 1: capacity must be between 1 and 10.',
         'Room 1: room names must be unique within a listing.',
       ],

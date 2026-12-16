@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 import { hash } from 'bcryptjs';
-import { Database } from 'bun:sqlite';
+import { Database } from './sqlite';
 
 import {
   isNotificationMuted,

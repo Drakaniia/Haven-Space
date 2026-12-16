@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, vi, test } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react';
 import type { ComponentType, ReactNode } from 'react';
@@ -16,7 +16,7 @@ import type { ComponentType, ReactNode } from 'react';
 
 // Registered before the route modules are imported (same pattern as
 // `auth-layout.test.tsx`): the routes call `createFileRoute` at module scope.
-mock.module('@tanstack/react-router', () => ({
+vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({ options, useSearch: () => ({}) }),
   Link: ({ to, children }: { to: unknown; children: ReactNode }) => (
     <a href={String(to)}>{children}</a>

@@ -1,4 +1,4 @@
-import { Database } from 'bun:sqlite';
+import { Database } from './sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -6,7 +6,7 @@ import type { Env, UploadThingDeleteFiles, UploadThingUploadFiles } from '../src
 import app from '../src/index';
 
 export function runMigrations(db: Database): void {
-  const migrationDir = join(import.meta.dir, '..', 'migrations');
+  const migrationDir = join(import.meta.dirname, '..', 'migrations');
   const migrationNames = readdirSync(migrationDir)
     // Skip seed migrations (demo data) — tests build their own fixtures.
     .filter(name => name.endsWith('.sql') && !name.includes('seed'))

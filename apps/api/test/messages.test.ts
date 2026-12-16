@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 
 import { BENNY, CARA, del, get, LARA, MILO, openInquiry, post, setup } from './messages.fixtures';
 

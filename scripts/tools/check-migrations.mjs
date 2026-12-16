@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 /**
  * Guards the D1 migration chain before it reaches a database.
  *
@@ -14,10 +14,10 @@
  *   - no file is empty
  *
  * The SQL itself is validated by applying the whole chain to a throwaway local
- * D1 (`bun run cf:api:migrate:check`), which CI runs after this check.
+ * D1 (`pnpm cf:api:migrate:check`), which CI runs after this check.
  *
  * Usage:
- *   bun scripts/tools/check-migrations.mjs [dir]
+ *   node scripts/tools/check-migrations.mjs [dir]
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

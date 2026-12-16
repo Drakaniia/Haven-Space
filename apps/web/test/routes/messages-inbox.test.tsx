@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -24,7 +24,7 @@ afterEach(() => cleanup());
 
 /** Reads one source file under `apps/web/src`, for the contract assertions below. */
 function source(...parts: string[]): string {
-  return readFileSync(join(import.meta.dir, '../..', 'src', ...parts), 'utf8');
+  return readFileSync(join(import.meta.dirname, '../..', 'src', ...parts), 'utf8');
 }
 
 function message(overrides: Partial<ThreadMessage>): ThreadMessage {

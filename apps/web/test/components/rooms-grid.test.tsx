@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -192,7 +192,7 @@ describe('cover photo validation (R26)', () => {
   });
 });
 describe('rooms page contract', () => {
-  const webRoot = join(import.meta.dir, '../..');
+  const webRoot = join(import.meta.dirname, '../..');
   const read = (...parts: string[]) => readFileSync(join(webRoot, 'src', ...parts), 'utf8');
 
   const page = read('routes', 'landlord', 'properties', '$id', 'rooms.tsx');

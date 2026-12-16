@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const SRC_DIR = join(import.meta.dir, '../..', 'src');
+export const SRC_DIR = join(import.meta.dirname, '../..', 'src');
 
 /** Every `.ts`/`.tsx` file under `src`, so a regression can't hide in an unread file. */
 export function sourceFiles(dir: string): string[] {

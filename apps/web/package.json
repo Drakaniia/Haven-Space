@@ -6,9 +6,9 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "bun run build && bun ../../scripts/build/build-pages.mjs && wrangler pages deploy dist/pages --project-name haven-space --branch main",
-    "typecheck": "bun run cf-typegen && tsc --noEmit",
-    "test": "bun test --preload ./test/setup.ts",
+    "deploy": "pnpm build && node ../../scripts/build/build-pages.mjs && wrangler pages deploy dist/pages --project-name haven-space --branch main",
+    "typecheck": "pnpm cf-typegen && tsc --noEmit",
+    "test": "vitest run",
     "cf-typegen": "wrangler types"
   },
   "dependencies": {
@@ -37,6 +37,7 @@
     "tailwindcss": "^4.3.3",
     "typescript": "catalog:",
     "vite": "^8.2.1",
+    "vitest": "catalog:",
     "wrangler": "catalog:"
   }
 }

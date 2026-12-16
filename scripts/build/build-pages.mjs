@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 /**
  * Assembles the Cloudflare Pages bundle (advanced mode) for the `haven-space`
  * Pages project from the Worker-mode build of `apps/web`.
@@ -14,7 +14,7 @@
  * `apps/web/dist/pages/` (git-ignored via `dist/`), merging the server and
  * client asset dirs under a single `/assets` prefix (the same layout as the
  * current production deployment), the directory used by:
- *   - `bun run pages:build` / the app `deploy` script
+ *   - `pnpm pages:build` / the app `deploy` script
  *   - the Pages project's git build settings (build command + destination dir)
  *   - the GitHub Actions deploy workflow
  *
@@ -22,8 +22,8 @@
  * which Pages serves statically (the built worker does not use the ASSETS
  * binding, so without this the hashed bundles would be invisible to it).
  *
- * Usage (from the repo root, after `bun run web:build`):
- *   bun scripts/build-pages.mjs
+ * Usage (from the repo root, after `pnpm web:build`):
+ *   node scripts/build/build-pages.mjs
  */
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -45,7 +45,7 @@ if (!existsSync(workerEntry)) {
       'dist',
       'server',
       'index.js'
-    )} — run \`bun run web:build\` first.`
+    )} — run \`pnpm web:build\` first.`
   );
   process.exit(1);
 }
@@ -57,7 +57,7 @@ if (!existsSync(serverAssets) || !existsSync(clientAssets)) {
       'dist',
       'client',
       'assets'
-    )} — run \`bun run web:build\` first.`
+    )} — run \`pnpm web:build\` first.`
   );
   process.exit(1);
 }

@@ -1,9 +1,9 @@
-import { test, expect, mock } from 'bun:test';
+import { test, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
 // `Link` needs a router context; the layout itself is what is under test, so stub the link.
-mock.module('@tanstack/react-router', () => ({
+vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
 }));
 
