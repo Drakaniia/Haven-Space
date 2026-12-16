@@ -69,7 +69,9 @@ export function BillForm({
   const [periodEnd, setPeriodEnd] = useState(bill?.period_end ?? '');
   const [dueDate, setDueDate] = useState(bill?.due_date ?? '');
   const [roomIds, setRoomIds] = useState<number[]>(bill?.room_ids ?? []);
-  const [allocation, setAllocation] = useState<'equal' | 'manual'>(bill?.allocation_method ?? 'equal');
+  const [allocation, setAllocation] = useState<'equal' | 'manual'>(
+    bill?.allocation_method ?? 'equal'
+  );
   const [collection, setCollection] = useState<'app' | 'manual'>(bill?.collection_mode ?? 'app');
   const [imageUrl, setImageUrl] = useState<string | null>(bill?.image_url ?? null);
   const [rows, setRows] = useState<TenantRow[]>(
@@ -193,7 +195,8 @@ export function BillForm({
     if (!periodReady) return 'Enter a valid billing period';
     if (!dueDate) return 'Enter a due date';
     if (includedCount === 0) return 'Include at least one tenant';
-    if (rows.some(row => !row.included && !row.exclusion_reason.trim())) return 'Give a reason for every excluded tenant';
+    if (rows.some(row => !row.included && !row.exclusion_reason.trim()))
+      return 'Give a reason for every excluded tenant';
     if (allocation === 'manual' && manualSum !== Math.round(totalNumber * 100))
       return `Shares add up to ${peso(manualSum / 100)}, not ${peso(totalNumber)}`;
     return null;
@@ -211,7 +214,11 @@ export function BillForm({
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Category" htmlFor="bill-category">
-          <SelectInput id="bill-category" value={category} onChange={e => setCategory(e.target.value as UtilityCategory)}>
+          <SelectInput
+            id="bill-category"
+            value={category}
+            onChange={e => setCategory(e.target.value as UtilityCategory)}
+          >
             {UTILITY_CATEGORIES.map(item => (
               <option key={item} value={item}>
                 {item.charAt(0).toUpperCase() + item.slice(1)}
@@ -220,24 +227,62 @@ export function BillForm({
           </SelectInput>
         </Field>
         <Field label="Title" htmlFor="bill-title">
-          <TextInput id="bill-title" value={title} maxLength={120} onChange={e => setTitle(e.target.value)} placeholder="e.g., Electricity – November" />
+          <TextInput
+            id="bill-title"
+            value={title}
+            maxLength={120}
+            onChange={e => setTitle(e.target.value)}
+            placeholder="e.g., Electricity – November"
+          />
         </Field>
         <Field label="Total amount (₱)" htmlFor="bill-total">
-          <TextInput id="bill-total" type="number" min="0" step="0.01" value={total} onChange={e => { setTotal(e.target.value); setPreview(null); }} />
+          <TextInput
+            id="bill-total"
+            type="number"
+            min="0"
+            step="0.01"
+            value={total}
+            onChange={e => {
+              setTotal(e.target.value);
+              setPreview(null);
+            }}
+          />
         </Field>
         <Field label="Due date" htmlFor="bill-due">
-          <TextInput id="bill-due" type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
+          <TextInput
+            id="bill-due"
+            type="date"
+            value={dueDate}
+            onChange={e => setDueDate(e.target.value)}
+          />
         </Field>
         <Field label="Period start" htmlFor="bill-start">
-          <TextInput id="bill-start" type="date" value={periodStart} disabled={published} onChange={e => setPeriodStart(e.target.value)} />
+          <TextInput
+            id="bill-start"
+            type="date"
+            value={periodStart}
+            disabled={published}
+            onChange={e => setPeriodStart(e.target.value)}
+          />
         </Field>
         <Field label="Period end" htmlFor="bill-end">
-          <TextInput id="bill-end" type="date" value={periodEnd} disabled={published} onChange={e => setPeriodEnd(e.target.value)} />
+          <TextInput
+            id="bill-end"
+            type="date"
+            value={periodEnd}
+            disabled={published}
+            onChange={e => setPeriodEnd(e.target.value)}
+          />
         </Field>
       </div>
 
       <Field label="Description (optional)" htmlFor="bill-description">
-        <TextArea id="bill-description" rows={2} value={description} onChange={e => setDescription(e.target.value)} />
+        <TextArea
+          id="bill-description"
+          rows={2}
+          value={description}
+          onChange={e => setDescription(e.target.value)}
+        />
       </Field>
 
       <Field label="Bill photo (optional)" htmlFor="bill-image">
@@ -252,19 +297,34 @@ export function BillForm({
           }}
         />
         {upload.isPending ? <p className="mt-1 text-xs text-gray-ink">Uploading…</p> : null}
-        {imageUrl ? <img src={imageUrl} alt="Uploaded bill" className="mt-2 max-h-40 rounded-lg border border-border" /> : null}
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt="Uploaded bill"
+            className="mt-2 max-h-40 rounded-lg border border-border"
+          />
+        ) : null}
       </Field>
 
       {!published ? (
         <fieldset>
-          <legend className="mb-1 text-sm font-medium text-ink">Rooms (none selected = whole property)</legend>
+          <legend className="mb-1 text-sm font-medium text-ink">
+            Rooms (none selected = whole property)
+          </legend>
           <div className="flex flex-wrap gap-2">
             {rooms.map(room => (
-              <label key={room.id} className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-sm">
+              <label
+                key={room.id}
+                className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-sm"
+              >
                 <input
                   type="checkbox"
                   checked={roomIds.includes(room.id)}
-                  onChange={e => setRoomIds(prev => (e.target.checked ? [...prev, room.id] : prev.filter(id => id !== room.id)))}
+                  onChange={e =>
+                    setRoomIds(prev =>
+                      e.target.checked ? [...prev, room.id] : prev.filter(id => id !== room.id)
+                    )
+                  }
                 />
                 Room {room.room_number}
               </label>
@@ -275,13 +335,25 @@ export function BillForm({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Split" htmlFor="bill-allocation">
-          <SelectInput id="bill-allocation" value={allocation} onChange={e => { setAllocation(e.target.value as 'equal' | 'manual'); setPreview(null); }}>
+          <SelectInput
+            id="bill-allocation"
+            value={allocation}
+            onChange={e => {
+              setAllocation(e.target.value as 'equal' | 'manual');
+              setPreview(null);
+            }}
+          >
             <option value="equal">Equal per included tenant</option>
             <option value="manual">Set each tenant's amount</option>
           </SelectInput>
         </Field>
         <Field label="Collection" htmlFor="bill-collection">
-          <SelectInput id="bill-collection" value={collection} disabled={published} onChange={e => setCollection(e.target.value as 'app' | 'manual')}>
+          <SelectInput
+            id="bill-collection"
+            value={collection}
+            disabled={published}
+            onChange={e => setCollection(e.target.value as 'app' | 'manual')}
+          >
             <option value="app">Tenants pay in the app</option>
             <option value="manual">I collect it myself (cash)</option>
           </SelectInput>
@@ -292,22 +364,34 @@ export function BillForm({
         <p className="mb-2 text-sm font-medium text-ink">
           Tenants · {includedCount} included
           {allocation === 'equal' && includedCount > 0 ? ` · about ${peso(equalShare)} each` : ''}
-          {allocation === 'manual' ? ` · ${peso(manualSum / 100)} of ${peso(totalNumber)} assigned` : ''}
+          {allocation === 'manual'
+            ? ` · ${peso(manualSum / 100)} of ${peso(totalNumber)} assigned`
+            : ''}
         </p>
-        {!published && !periodReady ? <p className="text-sm text-gray-ink">Enter the billing period to list tenants.</p> : null}
+        {!published && !periodReady ? (
+          <p className="text-sm text-gray-ink">Enter the billing period to list tenants.</p>
+        ) : null}
         {periodReady && rows.length === 0 && !eligibleQuery.isLoading ? (
-          <p className="text-sm text-gray-ink">No tenants stayed in the selected rooms during this period.</p>
+          <p className="text-sm text-gray-ink">
+            No tenants stayed in the selected rooms during this period.
+          </p>
         ) : null}
         <div className="divide-y divide-border/80">
           {rows.map(row => (
             <div key={row.boarder_id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
               <label className="flex min-w-48 items-center gap-2">
-                <input type="checkbox" checked={row.included} onChange={e => updateRow(row.boarder_id, { included: e.target.checked })} />
+                <input
+                  type="checkbox"
+                  checked={row.included}
+                  onChange={e => updateRow(row.boarder_id, { included: e.target.checked })}
+                />
                 <span className="font-medium text-ink">{row.boarder_name}</span>
                 <span className="text-xs text-gray-ink">Room {row.room_number}</span>
               </label>
               {row.mid_period ? (
-                <span className="rounded-md bg-warning-tint px-2 py-0.5 text-xs font-semibold text-warning-ink">Moved in/out during period</span>
+                <span className="rounded-md bg-warning-tint px-2 py-0.5 text-xs font-semibold text-warning-ink">
+                  Moved in/out during period
+                </span>
               ) : null}
               {row.included && allocation === 'manual' ? (
                 <TextInput
@@ -322,7 +406,11 @@ export function BillForm({
               ) : null}
               {row.included && collection === 'manual' && !published ? (
                 <label className="flex items-center gap-1.5 text-xs">
-                  <input type="checkbox" checked={row.collected} onChange={e => updateRow(row.boarder_id, { collected: e.target.checked })} />
+                  <input
+                    type="checkbox"
+                    checked={row.collected}
+                    onChange={e => updateRow(row.boarder_id, { collected: e.target.checked })}
+                  />
                   Already collected
                 </label>
               ) : null}
@@ -347,22 +435,36 @@ export function BillForm({
             {preview
               .filter(change => change.action !== 'none')
               .map(change => {
-                const name = rows.find(row => row.boarder_id === change.boarder_id)?.boarder_name ?? `Tenant ${change.boarder_id}`;
+                const name =
+                  rows.find(row => row.boarder_id === change.boarder_id)?.boarder_name ??
+                  `Tenant ${change.boarder_id}`;
                 return (
-                  <li key={change.boarder_id} className={change.blocked ? 'text-error-ink' : 'text-gray-ink'}>
-                    <span className="font-medium text-ink">{name}</span>: {peso(change.before)} → {peso(change.after)} · {CHANGE_LABEL[change.action]}
+                  <li
+                    key={change.boarder_id}
+                    className={change.blocked ? 'text-error-ink' : 'text-gray-ink'}
+                  >
+                    <span className="font-medium text-ink">{name}</span>: {peso(change.before)} →{' '}
+                    {peso(change.after)} · {CHANGE_LABEL[change.action]}
                     {change.refund_due > 0 ? ` (${peso(change.refund_due)} to refund)` : ''}
                     {change.blocked ? ' · blocked: a payment is waiting for verification' : ''}
                   </li>
                 );
               })}
-            {preview.every(change => change.action === 'none') ? <li className="text-gray-ink">No money changes; only details will update.</li> : null}
+            {preview.every(change => change.action === 'none') ? (
+              <li className="text-gray-ink">No money changes; only details will update.</li>
+            ) : null}
           </ul>
-          <p className="mt-2 text-xs text-gray-ink">Affected tenants are notified when you apply.</p>
+          <p className="mt-2 text-xs text-gray-ink">
+            Affected tenants are notified when you apply.
+          </p>
         </section>
       ) : null}
 
-      {error ? <p role="alert" className="text-sm text-error-ink">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-error-ink">
+          {error}
+        </p>
+      ) : null}
       {validation ? <p className="text-sm text-gray-ink">{validation}</p> : null}
 
       <div className="flex justify-end gap-2">
@@ -370,11 +472,23 @@ export function BillForm({
           Cancel
         </Button>
         {published && !preview ? (
-          <Button disabled={Boolean(validation) || runPreview.isPending} onClick={() => { setError(null); runPreview.mutate(); }}>
+          <Button
+            disabled={Boolean(validation) || runPreview.isPending}
+            onClick={() => {
+              setError(null);
+              runPreview.mutate();
+            }}
+          >
             {runPreview.isPending ? 'Checking…' : 'Preview changes'}
           </Button>
         ) : (
-          <Button disabled={Boolean(validation) || save.isPending || blocked} onClick={() => { setError(null); save.mutate(); }}>
+          <Button
+            disabled={Boolean(validation) || save.isPending || blocked}
+            onClick={() => {
+              setError(null);
+              save.mutate();
+            }}
+          >
             {save.isPending ? 'Saving…' : published ? 'Apply changes' : 'Save draft'}
           </Button>
         )}

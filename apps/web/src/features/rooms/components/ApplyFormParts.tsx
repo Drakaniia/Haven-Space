@@ -38,15 +38,7 @@ export function CostLine({ label, value }: { label: string; value: string }) {
   );
 }
 
-function NextStep({
-  n,
-  title,
-  children,
-}: {
-  n: number;
-  title: string;
-  children: ReactNode;
-}) {
+function NextStep({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <li className="flex gap-3">
       <span className="tabular flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-mint text-sm font-semibold text-primary-dark">

@@ -284,13 +284,29 @@ describe('create-listing page contract', () => {
     'utf8'
   );
   const roomList = readFileSync(
-    join(import.meta.dirname, '../..', 'src', 'features', 'rooms', 'components', 'LandlordRoomList.tsx'),
+    join(
+      import.meta.dirname,
+      '../..',
+      'src',
+      'features',
+      'rooms',
+      'components',
+      'LandlordRoomList.tsx'
+    ),
     'utf8'
   );
   // The add-room dialog was extracted so the rooms page and the listing edit page
   // create rooms the same way (`landlord-rooms-grid` D17).
   const roomFormModal = readFileSync(
-    join(import.meta.dirname, '../..', 'src', 'features', 'rooms', 'components', 'RoomFormModal.tsx'),
+    join(
+      import.meta.dirname,
+      '../..',
+      'src',
+      'features',
+      'rooms',
+      'components',
+      'RoomFormModal.tsx'
+    ),
     'utf8'
   );
 

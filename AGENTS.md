@@ -9,7 +9,7 @@ Haven Space is a boarding house platform connecting boarders and landlords, with
   - **Architecture:** Server functions (`createServerFn`) for data fetching, React Query for client state, `Protected` + `RoleShell` for role-based shells.
 - **Backend:** RESTful API built with TypeScript and [Hono](https://hono.dev/).
   - **Hosting:** Cloudflare Workers.
-  - **Database:** Cloudflare D1 (Distributed SQL).
+  - **Database:** PostgreSQL via Cloudflare Hyperdrive (`pg` + Drizzle ORM; PGlite for Vitest).
   - **Authentication:** JWT-based (stored in cookies/localStorage) with bcrypt password hashing and Google OAuth support.
 - **Uploads:** Handled via [UploadThing](https://uploadthing.com/).
 - **Tooling:** [pnpm](https://pnpm.io/) workspaces with Node.js (and Vitest for tests). [Wrangler](https://developers.cloudflare.com/workers/wrangler/) for Cloudflare development and deployment.
@@ -26,10 +26,12 @@ pinned once in `pnpm-workspace.yaml` `catalog`.
   - `/src/shared`: Technical kernel with no business logic: `ui/` (primitives), `layout/` (shells, navbar, sidebar), `api/` (`http.ts`, `config.ts`), `navigation/` (`nav.ts`, `routes.ts`).
   - `/src/styles`: Single Tailwind CSS entry.
 - `/apps/api`: Cloudflare Worker API.
-  - `/src/index.ts`: Composition root (mounts every feature's routes, cron handler).
-  - `/src/features/<domain>`: One slice per domain: `routes/` (Hono route definitions) and `repositories/` (D1 data access).
-  - `/src/lib`: Technical kernel (auth, validation, HTTP helpers, D1, UploadThing).
-  - `/migrations`: D1 database migrations.
+  - `/src/index.ts`: Composition root (mounts every feature's routes, Hyperdrive DB middleware, cron handler).
+  - `/src/db`: Drizzle PostgreSQL schema (`schema/`), Hyperdrive `Pool` factory, and `Database` type.
+  - `/src/features/<domain>`: One slice per domain: `routes/` (Hono route definitions) and `repositories/` (Drizzle data access).
+  - `/src/lib`: Technical kernel (auth, validation, HTTP helpers, DB accessor, UploadThing).
+  - `/drizzle`: Drizzle PostgreSQL migrations.
+  - `/scripts`: Standalone Postgres seed (`seed-pg.ts`) and D1-to-Postgres data migration (`migrate-d1-to-pg.ts`) scripts.
 - `/packages/contracts` (`@haven-space/contracts`): API wire types (snake_case JSON shapes) and their
   enum value lists, shared by web and api. Import per domain (`@haven-space/contracts/payments`);
   there is no root barrel.
@@ -49,7 +51,8 @@ pnpm install
 
 - **Run Frontend:** `pnpm web:dev` (TanStack Start dev server at `http://localhost:3000`)
 - **Run API:** `pnpm cf:api:dev` (Starts Worker local dev server at `http://localhost:8000`)
-- **Database Migrations (Local):** `pnpm --filter @haven-space/api migrate:local`
+- **Database Migrations:** `pnpm --filter @haven-space/api db:migrate` (uses `DATABASE_URL`)
+- **Seed Sample Data:** `pnpm --filter @haven-space/api db:seed` (uses `DATABASE_URL`)
 
 ### Testing & Quality
 
@@ -79,7 +82,7 @@ output dir `apps/web/dist/pages` (assembled by `scripts/build/build-pages.mjs`).
 ### Backend
 
 - **Hono & TypeScript:** Use Hono for routing. Strictly type environment bindings and request/response payloads.
-- **Repository Pattern:** Keep database logic in `apps/api/src/features/<domain>/repositories`. Routes should call repository methods rather than D1 directly.
+- **Repository Pattern:** Keep database logic in `apps/api/src/features/<domain>/repositories`. Routes should call repository methods rather than querying Drizzle directly.
 - **Error Handling:** Use `HttpError` and `jsonResponse`/`responseFromError` helpers from `lib/http` for consistent API responses.
 - **Validation:** Validate incoming JSON using helpers in `lib/validation`.
 

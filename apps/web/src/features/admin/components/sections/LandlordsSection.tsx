@@ -7,7 +7,14 @@ import { ConfirmDialog } from '../../../../shared/ui/ConfirmDialog';
 import { DataTable, type Column } from '../../../../shared/ui/DataTable';
 import { StatusBadge } from '../../../../shared/ui/StatusBadge';
 import { AdminSection } from '../AdminSection';
-import { FilterChips, NoMatches, SearchField, TableToolbar, matchesQuery, resultCount } from '../AdminToolbar';
+import {
+  FilterChips,
+  NoMatches,
+  SearchField,
+  TableToolbar,
+  matchesQuery,
+  resultCount,
+} from '../AdminToolbar';
 import { TableSkeleton, ToolbarSkeleton } from '../AdminSkeletons';
 import { LandlordDocumentsModal } from '../LandlordDocumentsModal';
 import { formatDate, type PushToast } from '../sections';
@@ -126,7 +133,9 @@ export function LandlordsSection({ token, push }: { token: string; push: PushToa
     },
     {
       header: 'Joined',
-      cell: row => <span className="whitespace-nowrap text-gray-ink">{formatDate(row.created_at)}</span>,
+      cell: row => (
+        <span className="whitespace-nowrap text-gray-ink">{formatDate(row.created_at)}</span>
+      ),
     },
     {
       header: 'Actions',

@@ -14,15 +14,7 @@ vi.mock('@tanstack/react-router', () => ({
     useParams: () => ({ id: '10' }),
     useSearch: () => ({}),
   }),
-  Link: ({
-    to,
-    children,
-    className,
-  }: {
-    to: unknown;
-    children: ReactNode;
-    className?: string;
-  }) => (
+  Link: ({ to, children, className }: { to: unknown; children: ReactNode; className?: string }) => (
     <a href={String(to)} className={className}>
       {children}
     </a>
@@ -148,10 +140,20 @@ test('card note renders Shared access for shared role and Shared with N landlord
       JSON.stringify({
         data: {
           properties: [
-            makeListProperty({ id: 1, name: 'Shared Villa', role: 'shared', shared_landlord_count: 1 }),
+            makeListProperty({
+              id: 1,
+              name: 'Shared Villa',
+              role: 'shared',
+              shared_landlord_count: 1,
+            }),
             makeListProperty({ id: 2, name: 'Owner Two', role: 'owner', shared_landlord_count: 2 }),
             makeListProperty({ id: 3, name: 'Owner One', role: 'owner', shared_landlord_count: 1 }),
-            makeListProperty({ id: 4, name: 'Solo House', role: 'owner', shared_landlord_count: 0 }),
+            makeListProperty({
+              id: 4,
+              name: 'Solo House',
+              role: 'owner',
+              shared_landlord_count: 0,
+            }),
           ],
           total_count: 4,
         },
@@ -230,7 +232,13 @@ test('edit page remove dialog sends reason, disables while pending, and displays
       return new Response(
         JSON.stringify({
           data: {
-            property: { id: 10, name: 'Haven House', status: 'available', total_rooms: 1, occupied_rooms: 0 },
+            property: {
+              id: 10,
+              name: 'Haven House',
+              status: 'available',
+              total_rooms: 1,
+              occupied_rooms: 0,
+            },
             rooms: [{ id: 1, price: 5000 }],
           },
         }),

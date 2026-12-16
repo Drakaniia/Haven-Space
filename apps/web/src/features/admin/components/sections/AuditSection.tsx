@@ -4,17 +4,33 @@ import { getAuditLog } from '../../admin.api';
 import type { AdminAuditLogEntry } from '@haven-space/contracts/admin';
 import { StatusBadge } from '../../../../shared/ui/StatusBadge';
 import { AdminSection } from '../AdminSection';
-import { FilterChips, NoMatches, SearchField, TableToolbar, countBy, matchesQuery } from '../AdminToolbar';
+import {
+  FilterChips,
+  NoMatches,
+  SearchField,
+  TableToolbar,
+  countBy,
+  matchesQuery,
+} from '../AdminToolbar';
 import { AuditLogSkeleton, ToolbarSkeleton } from '../AdminSkeletons';
 import { AUDIT_ENTITY_LABELS, auditActor, describeAuditEntry } from '../audit-format';
 import { dayKey, dayLabel, formatTime } from '../sections';
 
-const ENTITY_ORDER = ['users', 'properties', 'applications', 'landlord_verification', 'message_report'];
+const ENTITY_ORDER = [
+  'users',
+  'properties',
+  'applications',
+  'landlord_verification',
+  'message_report',
+];
 const MAX_TARGETS = 6;
 
 /** "#4, #9, #12 +3 more" — the full list stays available as a tooltip. */
 function targetList(ids: number[]): string {
-  const shown = ids.slice(0, MAX_TARGETS).map(id => `#${id}`).join(', ');
+  const shown = ids
+    .slice(0, MAX_TARGETS)
+    .map(id => `#${id}`)
+    .join(', ');
   return ids.length > MAX_TARGETS ? `${shown} +${ids.length - MAX_TARGETS} more` : shown;
 }
 
@@ -61,7 +77,12 @@ export function AuditSection({ token }: { token: string }) {
       entries.filter(
         entry =>
           (entity === 'all' || entry.entity === entity) &&
-          matchesQuery(query, entry.actor_name, entry.actor_email, describeAuditEntry(entry).summary)
+          matchesQuery(
+            query,
+            entry.actor_name,
+            entry.actor_email,
+            describeAuditEntry(entry).summary
+          )
       ),
     [entries, entity, query]
   );
@@ -172,10 +193,7 @@ function AuditEntry({ entry }: { entry: AdminAuditLogEntry }) {
             <span className="text-muted"> · {entry.actor_email}</span>
           ) : null}
           {entry.ids.length ? (
-            <span title={entry.ids.map(id => `#${id}`).join(', ')}>
-              {' '}
-              · {targetList(entry.ids)}
-            </span>
+            <span title={entry.ids.map(id => `#${id}`).join(', ')}> · {targetList(entry.ids)}</span>
           ) : null}
           {description.detail ? <span> · {description.detail}</span> : null}
         </p>

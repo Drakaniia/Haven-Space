@@ -167,7 +167,9 @@ export function ApplicationsSection({ token, push }: { token: string; push: Push
     { header: 'Status', cell: row => <StatusBadge status={row.status} /> },
     {
       header: 'Applied',
-      cell: row => <span className="whitespace-nowrap text-gray-ink">{formatDate(row.created_at)}</span>,
+      cell: row => (
+        <span className="whitespace-nowrap text-gray-ink">{formatDate(row.created_at)}</span>
+      ),
     },
   ];
 

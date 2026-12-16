@@ -8,7 +8,11 @@ import { PageHeader } from '../../../shared/ui/PageHeader';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { StatusBadge } from '../../../shared/ui/StatusBadge';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
-import { RoommatePhoto, errorMessage, formatDay } from '../../../features/roommates/components/RoommateBits';
+import {
+  RoommatePhoto,
+  errorMessage,
+  formatDay,
+} from '../../../features/roommates/components/RoommateBits';
 import {
   OCCUPATION_LABEL,
   listRoommateRequests,
@@ -40,7 +44,8 @@ function RoommateRequestsPage() {
     enabled: Boolean(token),
   });
   const respond = useMutation({
-    mutationFn: ({ id, action }: { id: number; action: Action }) => respondRoommateRequest(token!, id, action),
+    mutationFn: ({ id, action }: { id: number; action: Action }) =>
+      respondRoommateRequest(token!, id, action),
     onSuccess: (_data, { action }) => {
       void queryClient.invalidateQueries({ queryKey: ['roommates'] });
       push({
@@ -49,8 +54,8 @@ function RoommateRequestsPage() {
           action === 'accept'
             ? 'Request accepted — you can now message each other.'
             : action === 'cancel'
-              ? 'Request withdrawn.'
-              : 'Request declined.',
+            ? 'Request withdrawn.'
+            : 'Request declined.',
       });
     },
     onError: (error: Error) => {
@@ -117,7 +122,11 @@ function RequestList({
             <li key={row.id}>
               <Card className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <RoommatePhoto name={row.counterpart.display_name} url={row.counterpart.photo_url} size={48} />
+                  <RoommatePhoto
+                    name={row.counterpart.display_name}
+                    url={row.counterpart.photo_url}
+                    size={48}
+                  />
                   <div className="min-w-0">
                     <Link
                       to="/boarder/roommates/$userId"
@@ -128,7 +137,9 @@ function RequestList({
                     </Link>
                     <p className="text-sm text-muted">
                       {[
-                        row.counterpart.occupation_type ? OCCUPATION_LABEL[row.counterpart.occupation_type] : null,
+                        row.counterpart.occupation_type
+                          ? OCCUPATION_LABEL[row.counterpart.occupation_type]
+                          : null,
                         row.counterpart.preferred_city,
                         formatDay(row.created_at),
                       ]
@@ -136,24 +147,43 @@ function RequestList({
                         .join(' · ')}
                     </p>
                     {row.message ? (
-                      <p className="mt-2 whitespace-pre-line text-sm text-gray-ink">“{row.message}”</p>
+                      <p className="mt-2 whitespace-pre-line text-sm text-gray-ink">
+                        “{row.message}”
+                      </p>
                     ) : null}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {row.status !== 'pending' ? (
-                    <StatusBadge status={row.status === 'accepted' && row.ended_at ? 'ended' : row.status} label={row.status === 'accepted' && row.ended_at ? 'Disconnected' : STATUS_LABEL[row.status]} />
+                    <StatusBadge
+                      status={row.status === 'accepted' && row.ended_at ? 'ended' : row.status}
+                      label={
+                        row.status === 'accepted' && row.ended_at
+                          ? 'Disconnected'
+                          : STATUS_LABEL[row.status]
+                      }
+                    />
                   ) : row.direction === 'incoming' ? (
                     <>
                       <Button size="sm" disabled={busy} onClick={() => onAct(row.id, 'accept')}>
                         Accept
                       </Button>
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => onAct(row.id, 'reject')}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => onAct(row.id, 'reject')}
+                      >
                         Decline
                       </Button>
                     </>
                   ) : (
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => onAct(row.id, 'cancel')}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => onAct(row.id, 'cancel')}
+                    >
                       Withdraw
                     </Button>
                   )}

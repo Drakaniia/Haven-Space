@@ -288,8 +288,8 @@ function ApplicationsPage() {
               {pendingReject ? `${pendingReject.first_name} ${pendingReject.last_name}` : ''}
             </strong>{' '}
             applied for {pendingReject?.room_title ?? 'a room'} at{' '}
-            {pendingReject?.property_title ?? 'your property'}. A rejected application can&apos;t
-            be accepted later from this page.
+            {pendingReject?.property_title ?? 'your property'}. A rejected application can&apos;t be
+            accepted later from this page.
           </>
         }
         confirmLabel="Reject application"

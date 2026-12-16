@@ -23,8 +23,8 @@ export function LandlordInvite() {
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-gray-ink">
             List your rooms, schedule tours, review applications and confirm rent as it comes in.
-            Your boarders see the same records you do, so there is less to argue about at the end
-            of the month.
+            Your boarders see the same records you do, so there is less to argue about at the end of
+            the month.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link to="/for-landlords" className={buttonClasses({ variant: 'outline', size: 'lg' })}>

@@ -78,7 +78,11 @@ function stylePinButton(button: HTMLButtonElement, price: number, active: boolea
   button.appendChild(tail);
 }
 
-function createPinElement(property: Pinned, active: boolean, onClick: () => void): HTMLButtonElement {
+function createPinElement(
+  property: Pinned,
+  active: boolean,
+  onClick: () => void
+): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.listingPin = String(property.id);
@@ -418,12 +422,7 @@ export function ListingMap({
       className={`relative isolate z-0 overflow-hidden rounded-2xl border border-border bg-subtle shadow-card ${className}`}
     >
       {accessToken ? (
-        <div
-          ref={container}
-          role="region"
-          aria-label="Map of listings"
-          className="h-full w-full"
-        />
+        <div ref={container} role="region" aria-label="Map of listings" className="h-full w-full" />
       ) : (
         <div
           role="region"

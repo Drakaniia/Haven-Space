@@ -29,15 +29,15 @@ cp apps/api/.dev.vars.example apps/api/.dev.vars
 
 Key bindings expected by `apps/api/src/env.ts`:
 
-| Variable | Purpose |
-| --- | --- |
-| `JWT_SECRET` | HMAC-SHA256 signing secret for access and refresh tokens |
-| `GOOGLE_CLIENT_ID` | Google OAuth 2.0 client ID |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth 2.0 client secret |
-| `GOOGLE_REDIRECT_URI` | OAuth callback URL |
-| `UPLOADTHING_TOKEN` | UploadThing API token for photo and document uploads |
-| `GEMINI_API_KEY` | Gemini API key for Haven AI chat (`/api/ai/chat`) |
-| `APP_ENV` | Set to `local` or `development` locally (controls CORS & simulation guard) |
+| Variable               | Purpose                                                                    |
+| ---------------------- | -------------------------------------------------------------------------- |
+| `JWT_SECRET`           | HMAC-SHA256 signing secret for access and refresh tokens                   |
+| `GOOGLE_CLIENT_ID`     | Google OAuth 2.0 client ID                                                 |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth 2.0 client secret                                             |
+| `GOOGLE_REDIRECT_URI`  | OAuth callback URL                                                         |
+| `UPLOADTHING_TOKEN`    | UploadThing API token for photo and document uploads                       |
+| `GEMINI_API_KEY`       | Gemini API key for Haven AI chat (`/api/ai/chat`)                          |
+| `APP_ENV`              | Set to `local` or `development` locally (controls CORS & simulation guard) |
 
 ## 3. Initialize Local D1 Database
 
@@ -61,10 +61,10 @@ pnpm dev
 
 Or run each workspace app individually:
 
-| Command | Service | URL |
-| --- | --- | --- |
-| `pnpm web:dev` | TanStack Start frontend (`@haven-space/web`) | `http://localhost:3000` |
-| `pnpm cf:api:dev` | Hono API Worker (`@haven-space/api`) | `http://localhost:8000` |
-| `pnpm docs:dev` | Starlight documentation (`@haven-space/docs`) | `http://localhost:4321` |
+| Command           | Service                                       | URL                     |
+| ----------------- | --------------------------------------------- | ----------------------- |
+| `pnpm web:dev`    | TanStack Start frontend (`@haven-space/web`)  | `http://localhost:3000` |
+| `pnpm cf:api:dev` | Hono API Worker (`@haven-space/api`)          | `http://localhost:8000` |
+| `pnpm docs:dev`   | Starlight documentation (`@haven-space/docs`) | `http://localhost:4321` |
 
 When running locally in the browser, `apps/web/src/shared/api/config.ts` resolves the API base URL to `http://localhost:8000` (and supports a `?apiBaseUrl=` query override).

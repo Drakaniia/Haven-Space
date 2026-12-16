@@ -227,7 +227,9 @@ describe('property card contract', () => {
     expect(read('routes', 'landlord', 'properties', '$id', 'rooms.tsx')).toContain(
       'PropertyRoomsGrid'
     );
-    expect(read('features', 'rooms', 'components', 'LandlordRoomList.tsx')).toContain('RoomFormModal');
+    expect(read('features', 'rooms', 'components', 'LandlordRoomList.tsx')).toContain(
+      'RoomFormModal'
+    );
   });
 
   test('admin moderation keeps its own inline rooms inspector', () => {

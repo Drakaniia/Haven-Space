@@ -20,21 +20,36 @@ const TOTAL = BUDGET.reduce((sum, b) => sum + b.php, 0);
 const peso = (n: number) => `₱${n.toLocaleString('en-PH')}`;
 
 /** Staggered entrance; `i` is the order on the slide. */
-const In = ({ i = 0, children, className = '' }: { i?: number; children: ReactNode; className?: string }) => (
-  <div className={`pitch-in ${className}`} style={{ animationDelay: `${150 + i * 140}ms` } as CSSProperties}>
+const In = ({
+  i = 0,
+  children,
+  className = '',
+}: {
+  i?: number;
+  children: ReactNode;
+  className?: string;
+}) => (
+  <div
+    className={`pitch-in ${className}`}
+    style={{ animationDelay: `${150 + i * 140}ms` } as CSSProperties}
+  >
     {children}
   </div>
 );
 
 const Kicker = ({ children }: { children: ReactNode }) => (
   <In>
-    <p className="mb-4 text-xs font-bold tracking-[0.3em] text-primary-light uppercase sm:text-sm">{children}</p>
+    <p className="mb-4 text-xs font-bold tracking-[0.3em] text-primary-light uppercase sm:text-sm">
+      {children}
+    </p>
   </In>
 );
 
 const Title = ({ i = 1, children }: { i?: number; children: ReactNode }) => (
   <In i={i}>
-    <h2 className="font-display text-4xl leading-[1.05] font-semibold text-cream sm:text-6xl">{children}</h2>
+    <h2 className="font-display text-4xl leading-[1.05] font-semibold text-cream sm:text-6xl">
+      {children}
+    </h2>
   </In>
 );
 
@@ -61,10 +76,16 @@ const SLIDES: { name: string; bg?: string; body: ReactNode }[] = [
     body: (
       <div className="text-center">
         <In>
-          <img src="/assets/images/Haven_Space_Logo.png" alt="" className="mx-auto mb-6 h-20 w-20 rounded-2xl" />
+          <img
+            src="/assets/images/Haven_Space_Logo.png"
+            alt=""
+            className="mx-auto mb-6 h-20 w-20 rounded-2xl"
+          />
         </In>
         <In i={1}>
-          <h1 className="font-display text-6xl font-semibold text-cream sm:text-8xl">Haven Space</h1>
+          <h1 className="font-display text-6xl font-semibold text-cream sm:text-8xl">
+            Haven Space
+          </h1>
         </In>
         <In i={2}>
           <p className="mt-5 font-display text-2xl text-cream/80 italic sm:text-3xl">
@@ -108,8 +129,8 @@ const SLIDES: { name: string; bg?: string; body: ReactNode }[] = [
         <Title>One place where boarders and landlords meet.</Title>
         <In i={2}>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-cream/80">
-            Haven Space lists verified rooms on a map, handles applications and bookings, and gives landlords a
-            dashboard for payments, boarders, and announcements.
+            Haven Space lists verified rooms on a map, handles applications and bookings, and gives
+            landlords a dashboard for payments, boarders, and announcements.
           </p>
         </In>
         <In i={3}>
@@ -155,14 +176,22 @@ const SLIDES: { name: string; bg?: string; body: ReactNode }[] = [
         <Kicker>Target market</Kicker>
         <Title>College students in Bukidnon — and the landlords who house them.</Title>
         <div className="mt-10 grid gap-8 sm:grid-cols-3">
-          <Stat i={2} value="40,000+" label="College students in Bukidnon (est.) — CMU, BukSU, Valencia colleges" />
+          <Stat
+            i={2}
+            value="40,000+"
+            label="College students in Bukidnon (est.) — CMU, BukSU, Valencia colleges"
+          />
           <Stat i={3} value="~60%" label="Live away from home and need a room near campus (est.)" />
-          <Stat i={4} value="500+" label="Boarding houses around Musuan, Malaybalay, Valencia (est.)" />
+          <Stat
+            i={4}
+            value="500+"
+            label="Boarding houses around Musuan, Malaybalay, Valencia (est.)"
+          />
         </div>
         <In i={5}>
           <p className="mt-10 max-w-2xl text-cream/70">
-            Start where we live and study. Win one province, then copy the playbook to every university town in
-            Mindanao.
+            Start where we live and study. Win one province, then copy the playbook to every
+            university town in Mindanao.
           </p>
         </In>
       </>
@@ -197,15 +226,20 @@ const SLIDES: { name: string; bg?: string; body: ReactNode }[] = [
         <In i={2}>
           <table className="mt-8 w-full max-w-3xl text-left text-sm sm:text-base">
             <tbody>
-              {BUDGET.map((b) => (
+              {BUDGET.map(b => (
                 <tr key={b.item} className="border-b border-white/10">
                   <td className="py-3 pr-4 text-cream">{b.item}</td>
                   <td className="py-3 pr-4 text-cream/60">{b.note}</td>
-                  <td className="py-3 text-right font-semibold text-cream tabular-nums">{peso(b.php)}</td>
+                  <td className="py-3 text-right font-semibold text-cream tabular-nums">
+                    {peso(b.php)}
+                  </td>
                 </tr>
               ))}
               <tr>
-                <td className="pt-4 font-display text-xl font-semibold text-primary-light" colSpan={2}>
+                <td
+                  className="pt-4 font-display text-xl font-semibold text-primary-light"
+                  colSpan={2}
+                >
                   Total, year one
                 </td>
                 <td className="pt-4 text-right font-display text-xl font-semibold text-primary-light tabular-nums">
@@ -229,7 +263,9 @@ const SLIDES: { name: string; bg?: string; body: ReactNode }[] = [
       <div className="text-center">
         <Kicker>The ask</Kicker>
         <In i={1}>
-          <p className="pitch-glow font-display text-8xl font-semibold text-cream sm:text-[10rem]">{peso(TOTAL)}</p>
+          <p className="pitch-glow font-display text-8xl font-semibold text-cream sm:text-[10rem]">
+            {peso(TOTAL)}
+          </p>
         </In>
         <In i={2}>
           <p className="mx-auto mt-6 max-w-xl text-lg text-cream/80">
@@ -256,10 +292,14 @@ const SLIDES: { name: string; bg?: string; body: ReactNode }[] = [
           </h2>
         </In>
         <In i={2}>
-          <p className="mt-8 font-display text-2xl text-primary-light italic">Help us keep the lights on.</p>
+          <p className="mt-8 font-display text-2xl text-primary-light italic">
+            Help us keep the lights on.
+          </p>
         </In>
         <In i={3}>
-          <p className="mt-10 text-sm tracking-[0.3em] text-cream/60 uppercase">Haven Space · haven-space.pages.dev</p>
+          <p className="mt-10 text-sm tracking-[0.3em] text-cream/60 uppercase">
+            Haven Space · haven-space.pages.dev
+          </p>
         </In>
       </div>
     ),
@@ -281,7 +321,7 @@ function PitchPage() {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const last = SLIDES.length - 1;
-  const go = useCallback((d: number) => setIndex((i) => Math.min(last, Math.max(0, i + d))), [last]);
+  const go = useCallback((d: number) => setIndex(i => Math.min(last, Math.max(0, i + d))), [last]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -289,7 +329,7 @@ function PitchPage() {
       else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) go(-1);
       else if (e.key === 'Home') setIndex(0);
       else if (e.key === 'End') setIndex(last);
-      else if (e.key.toLowerCase() === 'p') setPlaying((p) => !p);
+      else if (e.key.toLowerCase() === 'p') setPlaying(p => !p);
       else if (e.key.toLowerCase() === 'f') {
         if (document.fullscreenElement) void document.exitFullscreen();
         else void document.documentElement.requestFullscreen();
@@ -317,7 +357,11 @@ function PitchPage() {
       <div key={index} className="absolute inset-0" onClick={() => go(1)}>
         {slide.bg ? (
           <>
-            <img src={slide.bg} alt="" className="pitch-kb absolute inset-0 h-full w-full object-cover opacity-35" />
+            <img
+              src={slide.bg}
+              alt=""
+              className="pitch-kb absolute inset-0 h-full w-full object-cover opacity-35"
+            />
             <div className="absolute inset-0 bg-gradient-to-t from-primary-dark via-primary-dark/70 to-primary-dark/30" />
           </>
         ) : (
@@ -352,8 +396,8 @@ function PitchPage() {
                 i < index
                   ? undefined
                   : i === index && playing
-                    ? { animation: `pitch-bar ${SLIDE_MS}ms linear both` }
-                    : { transform: i === index ? 'scaleX(0.15)' : 'scaleX(0)' }
+                  ? { animation: `pitch-bar ${SLIDE_MS}ms linear both` }
+                  : { transform: i === index ? 'scaleX(0.15)' : 'scaleX(0)' }
               }
             />
           </button>
@@ -365,13 +409,27 @@ function PitchPage() {
           {index + 1} / {SLIDES.length}
         </span>
         <div className="flex gap-2">
-          <button type="button" onClick={() => go(-1)} className="rounded-lg px-3 py-1 hover:bg-white/10" aria-label="Previous slide">
+          <button
+            type="button"
+            onClick={() => go(-1)}
+            className="rounded-lg px-3 py-1 hover:bg-white/10"
+            aria-label="Previous slide"
+          >
             ←
           </button>
-          <button type="button" onClick={() => setPlaying((p) => !p)} className="rounded-lg px-3 py-1 hover:bg-white/10">
+          <button
+            type="button"
+            onClick={() => setPlaying(p => !p)}
+            className="rounded-lg px-3 py-1 hover:bg-white/10"
+          >
             {playing ? 'Pause' : 'Play'}
           </button>
-          <button type="button" onClick={() => go(1)} className="rounded-lg px-3 py-1 hover:bg-white/10" aria-label="Next slide">
+          <button
+            type="button"
+            onClick={() => go(1)}
+            className="rounded-lg px-3 py-1 hover:bg-white/10"
+            aria-label="Next slide"
+          >
             →
           </button>
         </div>

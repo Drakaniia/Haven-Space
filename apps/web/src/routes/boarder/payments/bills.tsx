@@ -50,7 +50,9 @@ function BoarderBillsPage() {
         title="My Bills"
         subtitle={
           query.data
-            ? `${peso(outstanding)} outstanding across ${bills.length} bill${bills.length === 1 ? '' : 's'}`
+            ? `${peso(outstanding)} outstanding across ${bills.length} bill${
+                bills.length === 1 ? '' : 's'
+              }`
             : 'Utility and shared-expense bills your landlord assigned to you.'
         }
         actions={
@@ -64,7 +66,11 @@ function BoarderBillsPage() {
 
       {query.isError ? (
         query.error instanceof ApiRequestError && query.error.status === 403 ? (
-          <EmptyState icon="banknotes" title="No bills yet" description="Bills appear here once your booking is confirmed." />
+          <EmptyState
+            icon="banknotes"
+            title="No bills yet"
+            description="Bills appear here once your booking is confirmed."
+          />
         ) : (
           <ErrorState
             message={query.error.message}
@@ -75,7 +81,11 @@ function BoarderBillsPage() {
       ) : null}
 
       {query.data && bills.length === 0 ? (
-        <EmptyState icon="banknotes" title="No bills" description="You have no utility bills right now." />
+        <EmptyState
+          icon="banknotes"
+          title="No bills"
+          description="You have no utility bills right now."
+        />
       ) : null}
 
       {bills.length > 0 ? (
@@ -87,8 +97,8 @@ function BoarderBillsPage() {
                   <p className="font-medium text-ink">{bill.title}</p>
                   <p className="text-xs text-gray-ink">
                     <span className="capitalize">{bill.category}</span> ·{' '}
-                    {formatPaymentDate(bill.period_start)} – {formatPaymentDate(bill.period_end)} · Due{' '}
-                    {formatPaymentDate(bill.due_date)}
+                    {formatPaymentDate(bill.period_start)} – {formatPaymentDate(bill.period_end)} ·
+                    Due {formatPaymentDate(bill.due_date)}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -96,7 +106,10 @@ function BoarderBillsPage() {
                   {bill.status === 'cancelled' ? (
                     <StatusBadge status="cancelled" />
                   ) : bill.share ? (
-                    <StatusBadge status={bill.share.status} label={SHARE_STATUS_LABEL[bill.share.status]} />
+                    <StatusBadge
+                      status={bill.share.status}
+                      label={SHARE_STATUS_LABEL[bill.share.status]}
+                    />
                   ) : null}
                   <Button size="sm" variant="ghost" onClick={() => setViewing(bill)}>
                     Details
@@ -117,7 +130,11 @@ function BoarderBillsPage() {
         </Card>
       ) : null}
 
-      <Modal open={Boolean(viewing)} title={viewing?.title ?? 'Bill'} onClose={() => setViewing(null)}>
+      <Modal
+        open={Boolean(viewing)}
+        title={viewing?.title ?? 'Bill'}
+        onClose={() => setViewing(null)}
+      >
         {viewing ? <BillDetails bill={viewing} /> : null}
       </Modal>
     </div>
@@ -129,10 +146,18 @@ function BillDetails({ bill }: { bill: BoarderBill }) {
   const rows: Array<[string, string]> = [
     ['Property', bill.property_title ?? ''],
     ['Category', bill.category],
-    ['Billing period', `${formatPaymentDate(bill.period_start)} – ${formatPaymentDate(bill.period_end)}`],
+    [
+      'Billing period',
+      `${formatPaymentDate(bill.period_start)} – ${formatPaymentDate(bill.period_end)}`,
+    ],
     ['Due date', formatPaymentDate(bill.due_date)],
     ['Bill total', peso(bill.total)],
-    ['Split', bill.allocation_method === 'equal' ? `Equal among ${bill.included_count} tenants` : 'Set per tenant'],
+    [
+      'Split',
+      bill.allocation_method === 'equal'
+        ? `Equal among ${bill.included_count} tenants`
+        : 'Set per tenant',
+    ],
     ['Your share', peso(share?.amount ?? 0)],
     ['Paid', peso(share?.paid ?? 0)],
     ['Outstanding', peso(share?.outstanding ?? 0)],
@@ -153,7 +178,11 @@ function BillDetails({ bill }: { bill: BoarderBill }) {
       </dl>
       {bill.image_url ? (
         <a href={bill.image_url} target="_blank" rel="noreferrer">
-          <img src={bill.image_url} alt={`Original ${bill.title} bill`} className="max-h-64 rounded-xl border border-border" />
+          <img
+            src={bill.image_url}
+            alt={`Original ${bill.title} bill`}
+            className="max-h-64 rounded-xl border border-border"
+          />
         </a>
       ) : null}
       {share && share.charges.length > 0 ? (

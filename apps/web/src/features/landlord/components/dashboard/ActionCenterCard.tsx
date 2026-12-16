@@ -125,9 +125,7 @@ export function ActionCenterCard({
   );
   const needsVerification = verification && verificationStatus !== 'submitted';
   const summary =
-    open === 0 && !needsVerification
-      ? 'All clear'
-      : `${open + (needsVerification ? 1 : 0)} open`;
+    open === 0 && !needsVerification ? 'All clear' : `${open + (needsVerification ? 1 : 0)} open`;
 
   return (
     <Card padding="p-0" className="flex h-full flex-col overflow-hidden">
@@ -217,7 +215,9 @@ export function ActionCenterCard({
           tone="warning"
           title="Rent due soon"
           detail={
-            rentDue ? 'A friendly reminder now saves a chase later.' : 'No rent falls due this week.'
+            rentDue
+              ? 'A friendly reminder now saves a chase later.'
+              : 'No rent falls due this week.'
           }
           action={
             <Link

@@ -235,7 +235,10 @@ function SettingsForm({
       })}
 
       {otherKeys.length > 0 ? (
-        <SettingsGroup title="Other" description="Settings this console has no dedicated control for yet.">
+        <SettingsGroup
+          title="Other"
+          description="Settings this console has no dedicated control for yet."
+        >
           {otherKeys.map(key => (
             <SettingField
               key={key}
@@ -250,13 +253,15 @@ function SettingsForm({
       <div className="sticky bottom-4 z-20">
         <div className="chrome-float flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border px-4 py-3 shadow-pop">
           <p className="text-sm text-gray-ink" aria-live="polite">
-            {busy
-              ? 'Saving…'
-              : dirty
-                ? `${dirtyKeys.length} unsaved ${dirtyKeys.length === 1 ? 'change' : 'changes'}`
-                : saved
-                  ? <span className="font-medium text-success-ink">Saved.</span>
-                  : 'All changes saved.'}
+            {busy ? (
+              'Saving…'
+            ) : dirty ? (
+              `${dirtyKeys.length} unsaved ${dirtyKeys.length === 1 ? 'change' : 'changes'}`
+            ) : saved ? (
+              <span className="font-medium text-success-ink">Saved.</span>
+            ) : (
+              'All changes saved.'
+            )}
           </p>
           <div className="flex items-center gap-2">
             <Button

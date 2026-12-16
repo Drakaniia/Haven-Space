@@ -1,10 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import {
-  counterpartName,
-  messagePreview,
-  messageThreadPath,
-  relativeTime,
-} from '../messages';
+import { counterpartName, messagePreview, messageThreadPath, relativeTime } from '../messages';
 import type { MessageThread } from '@haven-space/contracts/messages';
 import { Avatar } from '../../../shared/ui/Avatar';
 import { Skeleton } from '../../../shared/ui/Skeleton';

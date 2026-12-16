@@ -75,7 +75,11 @@ export function DashboardStatCards({ data }: { data: DashboardStats }) {
             {peso(revenue.monthly)}
           </p>
           {trend !== 0 ? (
-            <p className={`text-sm font-semibold ${trend > 0 ? 'text-success-ink' : 'text-error-ink'}`}>
+            <p
+              className={`text-sm font-semibold ${
+                trend > 0 ? 'text-success-ink' : 'text-error-ink'
+              }`}
+            >
               {`${trend > 0 ? '▲' : '▼'} ${Math.abs(trend)}% vs last month`}
             </p>
           ) : null}
@@ -88,7 +92,7 @@ export function DashboardStatCards({ data }: { data: DashboardStats }) {
 /** Same silhouette as the loaded card, so the page does not jump on resolve. */
 export function DashboardStatCardsSkeleton() {
   return (
-    <Card padding="p-0" className="flex h-full flex-col" >
+    <Card padding="p-0" className="flex h-full flex-col">
       <div className="space-y-3 px-5 pb-5 pt-5" aria-hidden="true">
         <Skeleton className="h-3 w-20" />
         <Skeleton className="h-10 w-28" />

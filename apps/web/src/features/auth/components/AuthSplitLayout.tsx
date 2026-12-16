@@ -89,10 +89,7 @@ export function AuthSplitLayout({
           d="M40 180 C125 130, 195 162, 290 112 C345 84, 385 74, 420 58 L420 180 Z"
           fill="url(#auth-hill-back)"
         />
-        <path
-          d="M150 180 C235 148, 310 156, 420 102 L420 180 Z"
-          fill="url(#auth-hill-front)"
-        />
+        <path d="M150 180 C235 148, 310 156, 420 102 L420 180 Z" fill="url(#auth-hill-front)" />
       </svg>
 
       {/* Right form panel */}

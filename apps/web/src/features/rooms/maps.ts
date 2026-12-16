@@ -163,7 +163,8 @@ export function addressFromMapboxFeature(
       .join(' ');
   const barangay = ctx?.neighborhood?.name ?? ctx?.locality?.name ?? '';
   const streetParts = [addressLine, barangay].filter(
-    (part, idx, arr) => Boolean(part) && (idx === 0 || !arr[0].toLowerCase().includes(part.toLowerCase()))
+    (part, idx, arr) =>
+      Boolean(part) && (idx === 0 || !arr[0].toLowerCase().includes(part.toLowerCase()))
   );
 
   return {

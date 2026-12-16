@@ -13,7 +13,8 @@ const OPTIONS: {
     value: 'boarder',
     title: 'Boarder',
     tagline: 'I’m looking for a room',
-    description: 'Browse verified boarding houses, apply for a room and keep your stay in one place.',
+    description:
+      'Browse verified boarding houses, apply for a room and keep your stay in one place.',
     icon: 'search',
   },
   {

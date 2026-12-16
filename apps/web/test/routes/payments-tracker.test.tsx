@@ -353,9 +353,7 @@ test('opens the review drawer with the claim’s facts', async () => {
   await screen.findByRole('heading', { name: 'Liam Garcia' });
 
   expect(screen.getByText('Payment submission')).toBeDefined();
-  expect(
-    await screen.findByText('Check the amount and reference before approving.')
-  ).toBeDefined();
+  expect(await screen.findByText('Check the amount and reference before approving.')).toBeDefined();
   expect(screen.getByRole('button', { name: 'Approve payment' })).toBeDefined();
 });
 

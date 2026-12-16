@@ -186,7 +186,9 @@ export function UsersSection({ token, push }: { token: string; push: PushToast }
     { header: 'Status', cell: row => <StatusBadge status={row.account_status} /> },
     {
       header: 'Joined',
-      cell: row => <span className="whitespace-nowrap text-gray-ink">{formatDate(row.created_at)}</span>,
+      cell: row => (
+        <span className="whitespace-nowrap text-gray-ink">{formatDate(row.created_at)}</span>
+      ),
     },
     {
       header: 'Actions',
@@ -201,7 +203,9 @@ export function UsersSection({ token, push }: { token: string; push: PushToast }
                 <Button
                   key={next}
                   size="sm"
-                  variant={next === 'active' ? 'ghost' : next === 'banned' ? 'dangerGhost' : 'warningGhost'}
+                  variant={
+                    next === 'active' ? 'ghost' : next === 'banned' ? 'dangerGhost' : 'warningGhost'
+                  }
                   disabled={busy || selectMode}
                   aria-label={`${STATUS_VERBS[next]} ${name}`}
                   onClick={() => requestStatus(row, next)}

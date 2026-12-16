@@ -115,8 +115,8 @@ function LandlordRecordPaymentPage() {
                 Payments are recorded in full
               </h2>
               <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-gray-ink">
-                The tenancy&apos;s next due date moves to one month after the payment date — you
-                can adjust it before saving.
+                The tenancy&apos;s next due date moves to one month after the payment date — you can
+                adjust it before saving.
               </p>
             </div>
             <div className="px-5 pb-5 sm:px-6 md:pb-0">

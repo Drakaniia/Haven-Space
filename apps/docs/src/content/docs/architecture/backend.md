@@ -24,11 +24,11 @@ Each feature under `apps/api/src/features/<domain>/` separates HTTP handling fro
 
 ## Technical Kernel (`apps/api/src/lib/`)
 
-| Module | Responsibility |
-| --- | --- |
-| `auth.ts` | HMAC-SHA256 JWT (`signJwt`, `verifyJwt`), `authenticateUser`, `authorizeUser` |
-| `bootstrap-admin.ts` | Parses `BOOTSTRAP_ADMIN_EMAILS` via `isBootstrapAdminEmail` |
-| `d1.ts` | `requireD1(env)` guard throwing `500 database_not_configured` if `DB` binding is absent |
-| `http.ts` | `HttpError`, `jsonResponse`, `errorResponse`, `responseFromError`, `isSchemaStaleError` |
-| `uploadthing.ts` | `uploadFilesToUploadThing`, `uploadThingFileKeyFromUrl`, `deleteUploadThingFileByUrl` |
-| `validation.ts` | `isJsonRecord`, `readJsonObject` (enforces JSON `Content-Type` and object shape) |
+| Module               | Responsibility                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| `auth.ts`            | HMAC-SHA256 JWT (`signJwt`, `verifyJwt`), `authenticateUser`, `authorizeUser`           |
+| `bootstrap-admin.ts` | Parses `BOOTSTRAP_ADMIN_EMAILS` via `isBootstrapAdminEmail`                             |
+| `d1.ts`              | `requireD1(env)` guard throwing `500 database_not_configured` if `DB` binding is absent |
+| `http.ts`            | `HttpError`, `jsonResponse`, `errorResponse`, `responseFromError`, `isSchemaStaleError` |
+| `uploadthing.ts`     | `uploadFilesToUploadThing`, `uploadThingFileKeyFromUrl`, `deleteUploadThingFileByUrl`   |
+| `validation.ts`      | `isJsonRecord`, `readJsonObject` (enforces JSON `Content-Type` and object shape)        |

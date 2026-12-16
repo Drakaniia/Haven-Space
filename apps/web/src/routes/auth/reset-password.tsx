@@ -134,8 +134,7 @@ function ResetPasswordPage() {
       title="Choose a new password"
       subtitle={
         <>
-          For <span className="font-semibold text-ink">{email}</span>. Use at least 8
-          characters.
+          For <span className="font-semibold text-ink">{email}</span>. Use at least 8 characters.
         </>
       }
       footer={

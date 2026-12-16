@@ -198,7 +198,8 @@ describe('payment display helpers', () => {
     const events = buildTenantTimeline([
       charge({
         due_date: '2026-12-30',
-        notes: 'Due date kept on Dec 30, 2026 due to late payment on Dec 3, 2026 (was due Nov 30, 2026).',
+        notes:
+          'Due date kept on Dec 30, 2026 due to late payment on Dec 3, 2026 (was due Nov 30, 2026).',
       }),
     ]);
 

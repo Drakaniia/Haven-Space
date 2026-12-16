@@ -34,9 +34,7 @@ export default defineConfig({
         },
         {
           label: 'Database',
-          items: [
-            { label: 'D1 Schema & Migrations', slug: 'database/schema' },
-          ],
+          items: [{ label: 'D1 Schema & Migrations', slug: 'database/schema' }],
         },
         {
           label: 'Deployment & CI',

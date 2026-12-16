@@ -102,8 +102,8 @@ Design reference is now `apps/web` and `docs/assets/screenshot1.png`. The TanSta
 
 ## Scripts
 
-| Command                    | Description                                                                             |
-| -------------------------- | --------------------------------------------------------------------------------------- |
+| Command                 | Description                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------- |
 | `pnpm cf:api:dev`       | Run the Worker API locally                                                              |
 | `pnpm cf:api:test`      | Run Worker API tests                                                                    |
 | `pnpm cf:api:typecheck` | Typecheck Worker API code                                                               |

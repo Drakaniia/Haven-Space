@@ -65,7 +65,9 @@ export function RoomFormFields({
 
   return (
     <div
-      className={`rounded-2xl border bg-surface ${invalid ? 'border-error-border' : 'border-border'}`}
+      className={`rounded-2xl border bg-surface ${
+        invalid ? 'border-error-border' : 'border-border'
+      }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-3 sm:px-5">
         <h3 className="flex items-center gap-2.5 font-semibold text-ink">

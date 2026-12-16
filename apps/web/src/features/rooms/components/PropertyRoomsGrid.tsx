@@ -133,11 +133,7 @@ export function PropertyRoomsGrid({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Total rooms" value={String(stats.total)} tone="total" />
           <StatCard label="Occupied rooms" value={String(stats.occupiedRooms)} tone="occupied" />
-          <StatCard
-            label="Available rooms"
-            value={String(stats.availableRooms)}
-            tone="available"
-          />
+          <StatCard label="Available rooms" value={String(stats.availableRooms)} tone="available" />
           {/* Labelled in full so the number reads unambiguously as the property's
               total tenants over its total capacity (D11, relabelled on request). */}
           <StatCard label="Tenants / capacity" value={stats.occupancyLabel} tone="tenants" />
@@ -179,7 +175,9 @@ export function PropertyRoomsGrid({
                     {option.label}
                     <span
                       className={`min-w-5 rounded-full px-1.5 text-center text-xs font-semibold tabular-nums ${
-                        filter === option.value ? 'bg-surface text-primary-dark' : 'bg-subtle text-gray-ink'
+                        filter === option.value
+                          ? 'bg-surface text-primary-dark'
+                          : 'bg-subtle text-gray-ink'
                       }`}
                     >
                       {counts[option.value]}

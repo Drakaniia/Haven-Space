@@ -80,20 +80,10 @@ const PAGES: Array<[string, ComponentType, typeof LANDLORD_NAV, string]> = [
     LANDLORD_NAV,
     'Record a payment',
   ],
-  [
-    '/landlord/payments/amenities',
-    componentOf(landlordAmenities.Route),
-    LANDLORD_NAV,
-    'Amenities',
-  ],
+  ['/landlord/payments/amenities', componentOf(landlordAmenities.Route), LANDLORD_NAV, 'Amenities'],
   ['/boarder/payments', componentOf(boarderLedger.Route), BOARDER_NAV, 'Payments'],
   ['/boarder/payments/pay', componentOf(boarderPay.Route), BOARDER_NAV, 'Submit a payment'],
-  [
-    '/boarder/payments/amenities',
-    componentOf(boarderAmenities.Route),
-    BOARDER_NAV,
-    'Amenities',
-  ],
+  ['/boarder/payments/amenities', componentOf(boarderAmenities.Route), BOARDER_NAV, 'Amenities'],
 ];
 
 for (const [path, Page, nav, heading] of PAGES) {

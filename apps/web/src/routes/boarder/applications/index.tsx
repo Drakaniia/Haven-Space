@@ -1,7 +1,10 @@
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { overallNextStep, formatApplicationDate } from '../../../features/boarder/components/applicationStatus';
+import {
+  overallNextStep,
+  formatApplicationDate,
+} from '../../../features/boarder/components/applicationStatus';
 import { Button, buttonClasses } from '../../../shared/ui/Button';
 import { Card } from '../../../shared/ui/Card';
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
@@ -141,7 +144,9 @@ function ApplicationsPage() {
         title="Withdraw this application?"
         message={
           confirmWithdraw
-            ? `${confirmWithdraw.property_title ?? 'This landlord'} will no longer see your application${
+            ? `${
+                confirmWithdraw.property_title ?? 'This landlord'
+              } will no longer see your application${
                 confirmWithdraw.status === 'accepted' ? ', and the room offer will be released' : ''
               }.${
                 confirmWithdraw.roommate_proposal_id

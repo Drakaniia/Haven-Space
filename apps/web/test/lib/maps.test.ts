@@ -37,7 +37,9 @@ function bboxOf(url: string): number[] {
 
 test('the default map URL is an OpenStreetMap embed pinned on the locale at city zoom', () => {
   expect(DEFAULT_MAP_ZOOM).toBe(13);
-  expect(DEFAULT_MAP_URL?.startsWith('https://www.openstreetmap.org/export/embed.html?')).toBe(true);
+  expect(DEFAULT_MAP_URL?.startsWith('https://www.openstreetmap.org/export/embed.html?')).toBe(
+    true
+  );
   expect(DEFAULT_MAP_URL).toBe(
     osmEmbedUrlAtZoom(DEFAULT_MAP_CENTER.latitude, DEFAULT_MAP_CENTER.longitude, DEFAULT_MAP_ZOOM)
   );

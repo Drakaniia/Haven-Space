@@ -1,9 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import {
-  PROPERTY_TAB_BAR_KEYS,
-  PROPERTY_TAB_LABELS,
-  type PropertyTabKey,
-} from '../property-tabs';
+import { PROPERTY_TAB_BAR_KEYS, PROPERTY_TAB_LABELS, type PropertyTabKey } from '../property-tabs';
 
 /**
  * The property detail page's tab bar (`landlord-property-detail-page` R6/R7).

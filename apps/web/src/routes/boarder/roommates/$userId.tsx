@@ -84,7 +84,11 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
       push({
         tone: 'success',
         message:
-          action === 'accept' ? 'You are now roommates.' : action === 'cancel' ? 'Request withdrawn.' : 'Request declined.',
+          action === 'accept'
+            ? 'You are now roommates.'
+            : action === 'cancel'
+            ? 'Request withdrawn.'
+            : 'Request declined.',
       });
     },
     onError: fail('Could not update the request.'),
@@ -142,12 +146,20 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
               <Button disabled={respond.isPending} onClick={() => respond.mutate('accept')}>
                 Accept request
               </Button>
-              <Button variant="outline" disabled={respond.isPending} onClick={() => respond.mutate('reject')}>
+              <Button
+                variant="outline"
+                disabled={respond.isPending}
+                onClick={() => respond.mutate('reject')}
+              >
                 Decline
               </Button>
             </>
           ) : (
-            <Button variant="outline" disabled={respond.isPending} onClick={() => respond.mutate('cancel')}>
+            <Button
+              variant="outline"
+              disabled={respond.isPending}
+              onClick={() => respond.mutate('cancel')}
+            >
               Withdraw request
             </Button>
           )}
@@ -161,7 +173,9 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
             <ul className="space-y-1.5 text-sm text-gray-ink">
               {profile.reasons.map(reason => (
                 <li key={reason} className="flex gap-2">
-                  <span aria-hidden className="text-success-ink">✓</span>
+                  <span aria-hidden className="text-success-ink">
+                    ✓
+                  </span>
                   {reason}
                 </li>
               ))}
@@ -175,7 +189,9 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
               <ul className="space-y-1.5 text-sm text-gray-ink">
                 {profile.differences.map(difference => (
                   <li key={difference} className="flex gap-2">
-                    <span aria-hidden className="text-warning-ink">•</span>
+                    <span aria-hidden className="text-warning-ink">
+                      •
+                    </span>
                     {difference}
                   </li>
                 ))}
@@ -287,7 +303,11 @@ function RequestModal({
           send.mutate();
         }}
       >
-        <Field label="Message (optional)" htmlFor="rr-message" error={send.isError ? errorMessage(send.error, 'Could not send.') : null}>
+        <Field
+          label="Message (optional)"
+          htmlFor="rr-message"
+          error={send.isError ? errorMessage(send.error, 'Could not send.') : null}
+        >
           <TextArea
             id="rr-message"
             rows={4}
@@ -342,12 +362,18 @@ function ReportModal({
         }}
       >
         <Field label="Reason" htmlFor="rr-reason">
-          <SelectInput id="rr-reason" value={reason} onChange={event => setReason(event.target.value as ReportReason)}>
-            {(Object.entries(REPORT_REASON_LABEL) as [ReportReason, string][]).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
+          <SelectInput
+            id="rr-reason"
+            value={reason}
+            onChange={event => setReason(event.target.value as ReportReason)}
+          >
+            {(Object.entries(REPORT_REASON_LABEL) as [ReportReason, string][]).map(
+              ([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              )
+            )}
           </SelectInput>
         </Field>
         <Field

@@ -109,7 +109,11 @@ export function DataTable<T>({
               </th>
             ) : null}
             {columns.map(column => (
-              <th key={column.header} scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">
+              <th
+                key={column.header}
+                scope="col"
+                className="whitespace-nowrap px-4 py-3 font-semibold"
+              >
                 {column.header}
               </th>
             ))}

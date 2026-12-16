@@ -15,7 +15,12 @@ import { Skeleton } from '../../../shared/ui/Skeleton';
 import { StatusBadge } from '../../../shared/ui/StatusBadge';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
 import { getProperties } from '../../../features/landlord/properties.api';
-import { getLandlordBill, listLandlordBills, peso, type BillDetail } from '../../../features/payments/utility-bills.api';
+import {
+  getLandlordBill,
+  listLandlordBills,
+  peso,
+  type BillDetail,
+} from '../../../features/payments/utility-bills.api';
 import { useAuth } from '../../../features/auth/auth-context';
 import { PAYMENTS_ERROR_HINT, formatPaymentDate } from '../../../features/payments/payments';
 
@@ -24,7 +29,11 @@ export const Route = createFileRoute('/landlord/payments/bills')({
   component: LandlordBillsPage,
 });
 
-type Panel = { kind: 'create' } | { kind: 'view'; billId: number } | { kind: 'edit'; detail: BillDetail } | null;
+type Panel =
+  | { kind: 'create' }
+  | { kind: 'view'; billId: number }
+  | { kind: 'edit'; detail: BillDetail }
+  | null;
 
 /**
  * Utility bills (issue #100): split electricity, water, internet and similar costs
@@ -72,7 +81,9 @@ function LandlordBillsPage() {
         title="Utility bills"
         subtitle="Split shared costs like electricity, water and internet across your tenants."
         actions={
-          activeProperty ? <Button onClick={() => setPanel({ kind: 'create' })}>New bill</Button> : null
+          activeProperty ? (
+            <Button onClick={() => setPanel({ kind: 'create' })}>New bill</Button>
+          ) : null
         }
       />
 
@@ -101,9 +112,15 @@ function LandlordBillsPage() {
           action={<Button onClick={() => void bills.refetch()}>Retry</Button>}
         />
       ) : !activeProperty ? (
-        <EmptyState title="No properties yet" description="Add a property before creating utility bills." />
+        <EmptyState
+          title="No properties yet"
+          description="Add a property before creating utility bills."
+        />
       ) : rows.length === 0 ? (
-        <EmptyState title="No utility bills" description="Create a bill to split a shared cost across tenants." />
+        <EmptyState
+          title="No utility bills"
+          description="Create a bill to split a shared cost across tenants."
+        />
       ) : (
         <Card className="divide-y divide-border/80 p-0">
           {rows.map(bill => (
@@ -116,8 +133,8 @@ function LandlordBillsPage() {
               <div>
                 <p className="font-medium text-ink">{bill.title}</p>
                 <p className="text-xs capitalize text-gray-ink">
-                  {bill.category} · due {formatPaymentDate(bill.due_date)} · {bill.summary.paid_count}/
-                  {bill.summary.included_count} paid
+                  {bill.category} · due {formatPaymentDate(bill.due_date)} ·{' '}
+                  {bill.summary.paid_count}/{bill.summary.included_count} paid
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -138,8 +155,8 @@ function LandlordBillsPage() {
           panel?.kind === 'create'
             ? 'New utility bill'
             : panel?.kind === 'edit'
-              ? `Edit ${panel.detail.bill.title}`
-              : (detail.data?.data.bill.title ?? 'Bill')
+            ? `Edit ${panel.detail.bill.title}`
+            : detail.data?.data.bill.title ?? 'Bill'
         }
         onClose={() => setPanel(null)}
       >

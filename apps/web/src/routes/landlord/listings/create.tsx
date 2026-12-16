@@ -8,7 +8,10 @@ import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Field, TextInput } from '../../../shared/ui/Field';
 import { PageHeader } from '../../../shared/ui/PageHeader';
-import { LocationPicker, type PickedPoint } from '../../../features/rooms/components/LocationPicker';
+import {
+  LocationPicker,
+  type PickedPoint,
+} from '../../../features/rooms/components/LocationPicker';
 import { RoomFormFields } from '../../../features/rooms/components/RoomFormFields';
 import { ApiRequestError } from '../../../shared/api/http';
 import { createListing, uploadRoomPhotos } from '../../../features/landlord/properties.api';
@@ -63,9 +66,7 @@ function CreateListingPage() {
   });
   const [amenities, setAmenities] = useState<string[]>([]);
   const [point, setPoint] = useState<PickedPoint | null>(null);
-  const [rooms, setRooms] = useState<RoomDraft[]>(() =>
-    createRoomDrafts(1, { capacity: '1' })
-  );
+  const [rooms, setRooms] = useState<RoomDraft[]>(() => createRoomDrafts(1, { capacity: '1' }));
   const [pendingShrink, setPendingShrink] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);

@@ -55,14 +55,18 @@ function NotFoundPage() {
     <main className="paper-grain flex min-h-screen flex-col items-center justify-center px-6 text-center">
       <div className="rise-in flex max-w-md flex-col items-center">
         <Link to="/" className="mb-10 flex items-center gap-2">
-          <img src="/assets/images/Haven_Space_Logo.png" alt="" className="h-8 w-8 object-contain" />
+          <img
+            src="/assets/images/Haven_Space_Logo.png"
+            alt=""
+            className="h-8 w-8 object-contain"
+          />
           <span className="font-display text-lg font-semibold text-ink">Haven Space</span>
         </Link>
         <p className="display-xl text-primary">404</p>
         <h1 className="display-md mt-4 text-ink">This door doesn&apos;t open.</h1>
         <p className="mt-3 text-base leading-relaxed text-gray-ink">
-          The page you&apos;re looking for doesn&apos;t exist or has moved. Let&apos;s get you
-          back somewhere familiar.
+          The page you&apos;re looking for doesn&apos;t exist or has moved. Let&apos;s get you back
+          somewhere familiar.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link

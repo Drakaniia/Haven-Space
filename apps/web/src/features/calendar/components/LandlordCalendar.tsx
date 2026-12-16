@@ -8,7 +8,10 @@ import { getProperties } from '../../landlord/properties.api';
 import { ApiRequestError } from '../../../shared/api/http';
 import { useAuth } from '../../auth/auth-context';
 import type { CalendarEvent } from '@haven-space/contracts/calendar';
-import { ApproveLeaveDialog, type ApproveLeaveDetails } from '../../tenancy/components/ApproveLeaveDialog';
+import {
+  ApproveLeaveDialog,
+  type ApproveLeaveDetails,
+} from '../../tenancy/components/ApproveLeaveDialog';
 import { Button, buttonClasses } from '../../../shared/ui/Button';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorState } from '../../../shared/ui/ErrorState';

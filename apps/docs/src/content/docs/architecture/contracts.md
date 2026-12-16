@@ -16,17 +16,17 @@ import type { AuthUser, LoginResponse } from '@haven-space/contracts/auth';
 
 Available subpaths in `packages/contracts/package.json`:
 
-| Subpath | Source File | Key Exports |
-| --- | --- | --- |
-| `./activity` | `src/activity.ts` | `ACTIVITY_EVENT_TYPES`, `ActivityEventType`, `ActivityEvent`, `ActivityPayload`, `ActivityResponse` |
-| `./admin` | `src/admin.ts` | `AdminSummary`, `AdminUserRow`, `AdminAuditLogEntry`, `AdminPropertyRow`, `AdminApplicationRow`, `AdminSettings`, `AdminLandlordRow`, `AdminPropertyAccessRow`, `LandlordVerificationData` |
-| `./applications` | `src/applications.ts` | `ApplicationSummary`, `ApplicationsResponse`, `CreateApplicationInput`, `TenancyResponse`, `LeaveRequestInput`, `OnboardingStatusResponse` |
-| `./auth` | `src/auth.ts` | `AuthUser`, `NotificationPreferences`, `LoginResponse`, `RegisterInput`, `RegisterResponse`, `ApiErrorBody`, `SavedListingsResponse`, `SimilarProperty`, `PopularLocation` |
-| `./calendar` | `src/calendar.ts` | `CALENDAR_EVENT_TYPES`, `CALENDAR_FAMILIES`, `CalendarEvent`, `CalendarSummary`, `CalendarPayload`, `CalendarResponse` |
-| `./landlord` | `src/landlord.ts` | `Announcement`, `LandlordProperty`, `LandlordPropertyDetail`, `LandlordRoom`, `LandlordBoarder`, `LandlordInvitation`, `NotificationItem` |
-| `./listings` | `src/listings.ts` | `RoomSummary`, `PublicProperty`, `PublicListingsResponse`, `RoomDetail`, `ListingDetail`, `PublicListingsFilters` |
-| `./messages` | `src/messages.ts` | `MessageAttachment`, `MessageThread`, `ThreadMessage`, `MessageThreadResponse`, `SendMessageResponse`, `MessageUnreadCountResponse` |
-| `./payments` | `src/payments.ts` | `PAYMENT_STATUSES`, `PaymentChargeType`, `PaymentCharge`, `PaymentSubmission`, `PaymentLedgerSummary`, `TrackerRow`, `PropertyBillingSettings`, `PaidAmenity`, `TenancyAmenity`, `AmenityUsageLog` |
+| Subpath          | Source File           | Key Exports                                                                                                                                                                                        |
+| ---------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./activity`     | `src/activity.ts`     | `ACTIVITY_EVENT_TYPES`, `ActivityEventType`, `ActivityEvent`, `ActivityPayload`, `ActivityResponse`                                                                                                |
+| `./admin`        | `src/admin.ts`        | `AdminSummary`, `AdminUserRow`, `AdminAuditLogEntry`, `AdminPropertyRow`, `AdminApplicationRow`, `AdminSettings`, `AdminLandlordRow`, `AdminPropertyAccessRow`, `LandlordVerificationData`         |
+| `./applications` | `src/applications.ts` | `ApplicationSummary`, `ApplicationsResponse`, `CreateApplicationInput`, `TenancyResponse`, `LeaveRequestInput`, `OnboardingStatusResponse`                                                         |
+| `./auth`         | `src/auth.ts`         | `AuthUser`, `NotificationPreferences`, `LoginResponse`, `RegisterInput`, `RegisterResponse`, `ApiErrorBody`, `SavedListingsResponse`, `SimilarProperty`, `PopularLocation`                         |
+| `./calendar`     | `src/calendar.ts`     | `CALENDAR_EVENT_TYPES`, `CALENDAR_FAMILIES`, `CalendarEvent`, `CalendarSummary`, `CalendarPayload`, `CalendarResponse`                                                                             |
+| `./landlord`     | `src/landlord.ts`     | `Announcement`, `LandlordProperty`, `LandlordPropertyDetail`, `LandlordRoom`, `LandlordBoarder`, `LandlordInvitation`, `NotificationItem`                                                          |
+| `./listings`     | `src/listings.ts`     | `RoomSummary`, `PublicProperty`, `PublicListingsResponse`, `RoomDetail`, `ListingDetail`, `PublicListingsFilters`                                                                                  |
+| `./messages`     | `src/messages.ts`     | `MessageAttachment`, `MessageThread`, `ThreadMessage`, `MessageThreadResponse`, `SendMessageResponse`, `MessageUnreadCountResponse`                                                                |
+| `./payments`     | `src/payments.ts`     | `PAYMENT_STATUSES`, `PaymentChargeType`, `PaymentCharge`, `PaymentSubmission`, `PaymentLedgerSummary`, `TrackerRow`, `PropertyBillingSettings`, `PaidAmenity`, `TenancyAmenity`, `AmenityUsageLog` |
 
 ## Conventions
 

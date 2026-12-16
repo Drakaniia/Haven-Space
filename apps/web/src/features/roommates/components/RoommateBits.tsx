@@ -89,7 +89,9 @@ export function budgetRange(min: number, max: number): string {
 }
 
 export function formatDay(value: string): string {
-  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value.replace(' ', 'T') + 'Z');
+  const date = new Date(
+    /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value.replace(' ', 'T') + 'Z'
+  );
   return Number.isNaN(date.getTime())
     ? value
     : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -142,7 +144,11 @@ export function RoommateQueryError({ error, retry }: { error: unknown; retry: ()
     <ErrorState
       message={error instanceof Error ? error.message : 'Something went wrong.'}
       action={
-        <button type="button" className={buttonClasses({ variant: 'outline', size: 'sm' })} onClick={retry}>
+        <button
+          type="button"
+          className={buttonClasses({ variant: 'outline', size: 'sm' })}
+          onClick={retry}
+        >
           Try again
         </button>
       }

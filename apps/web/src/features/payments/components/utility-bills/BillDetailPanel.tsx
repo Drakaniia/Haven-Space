@@ -66,11 +66,14 @@ export function BillDetailPanel({
         <StatusBadge status={bill.status} />
         <span className="capitalize text-gray-ink">{bill.category}</span>
         <span className="text-gray-ink">
-          · {formatPaymentDate(bill.period_start)} – {formatPaymentDate(bill.period_end)} · due {formatPaymentDate(bill.due_date)}
+          · {formatPaymentDate(bill.period_start)} – {formatPaymentDate(bill.period_end)} · due{' '}
+          {formatPaymentDate(bill.due_date)}
         </span>
       </div>
       {bill.description ? <p className="text-gray-ink">{bill.description}</p> : null}
-      {bill.cancel_reason ? <p className="text-error-ink">Cancelled: {bill.cancel_reason}</p> : null}
+      {bill.cancel_reason ? (
+        <p className="text-error-ink">Cancelled: {bill.cancel_reason}</p>
+      ) : null}
 
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {stats.map(([label, value]) => (
@@ -83,7 +86,11 @@ export function BillDetailPanel({
 
       {bill.image_url ? (
         <a href={bill.image_url} target="_blank" rel="noreferrer">
-          <img src={bill.image_url} alt={`Original ${bill.title} bill`} className="max-h-48 rounded-xl border border-border" />
+          <img
+            src={bill.image_url}
+            alt={`Original ${bill.title} bill`}
+            className="max-h-48 rounded-xl border border-border"
+          />
         </a>
       ) : null}
 
@@ -91,18 +98,28 @@ export function BillDetailPanel({
         <p className="mb-1 font-medium text-ink">Tenants</p>
         <div className="divide-y divide-border/80">
           {tenants.map(tenant => (
-            <div key={tenant.boarder_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <div
+              key={tenant.boarder_id}
+              className="flex flex-wrap items-center justify-between gap-2 py-2"
+            >
               <div>
                 <p className="font-medium text-ink">
-                  {tenant.boarder_name} <span className="text-xs text-gray-ink">Room {tenant.room_number}</span>
+                  {tenant.boarder_name}{' '}
+                  <span className="text-xs text-gray-ink">Room {tenant.room_number}</span>
                 </p>
-                {!tenant.included ? <p className="text-xs text-gray-ink">Excluded: {tenant.exclusion_reason}</p> : null}
+                {!tenant.included ? (
+                  <p className="text-xs text-gray-ink">Excluded: {tenant.exclusion_reason}</p>
+                ) : null}
                 {tenant.refund_due_cents > 0 ? (
-                  <p className="text-xs text-warning-ink">Refund owed: {peso(tenant.refund_due_cents / 100)}</p>
+                  <p className="text-xs text-warning-ink">
+                    Refund owed: {peso(tenant.refund_due_cents / 100)}
+                  </p>
                 ) : null}
               </div>
               <div className="flex items-center gap-2">
-                {tenant.included ? <span className="font-semibold text-ink">{peso(tenant.amount)}</span> : null}
+                {tenant.included ? (
+                  <span className="font-semibold text-ink">{peso(tenant.amount)}</span>
+                ) : null}
                 {tenant.included ? (
                   <StatusBadge status={tenant.status} label={SHARE_STATUS_LABEL[tenant.status]} />
                 ) : (
@@ -120,7 +137,10 @@ export function BillDetailPanel({
                           await recordLandlordPayment(token, chargeId, { payment_method: 'cash' });
                           return null;
                         },
-                        { onSuccess: () => onChanged(null, `Cash payment recorded for ${tenant.boarder_name}`) }
+                        {
+                          onSuccess: () =>
+                            onChanged(null, `Cash payment recorded for ${tenant.boarder_name}`),
+                        }
                       );
                     }}
                   >
@@ -132,7 +152,12 @@ export function BillDetailPanel({
                     size="sm"
                     variant="ghost"
                     disabled={act.isPending}
-                    onClick={() => run(() => markShareRefunded(token, bill.id, tenant.boarder_id), 'Refund marked as handed back')}
+                    onClick={() =>
+                      run(
+                        () => markShareRefunded(token, bill.id, tenant.boarder_id),
+                        'Refund marked as handed back'
+                      )
+                    }
                   >
                     Mark refunded
                   </Button>
@@ -146,24 +171,50 @@ export function BillDetailPanel({
       {bill.status === 'draft' ? (
         <section className="space-y-2">
           {bill.collection_mode === 'manual' ? (
-            <Field label="Collection date (for tenants marked collected)" htmlFor="bill-collected-on">
-              <TextInput id="bill-collected-on" type="date" value={collectedOn} onChange={e => setCollectedOn(e.target.value)} />
+            <Field
+              label="Collection date (for tenants marked collected)"
+              htmlFor="bill-collected-on"
+            >
+              <TextInput
+                id="bill-collected-on"
+                type="date"
+                value={collectedOn}
+                onChange={e => setCollectedOn(e.target.value)}
+              />
             </Field>
           ) : null}
           {confirmPublish ? (
             <p className="text-gray-ink">
-              Publishing bills {summary.included_count} tenant{summary.included_count === 1 ? '' : 's'} and notifies them. Continue?
+              Publishing bills {summary.included_count} tenant
+              {summary.included_count === 1 ? '' : 's'} and notifies them. Continue?
             </p>
           ) : null}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate(async () => { await deleteBillDraft(token, bill.id); return null; }, { onSuccess: onDeleted })}>
+            <Button
+              variant="ghost"
+              disabled={act.isPending}
+              onClick={() =>
+                act.mutate(
+                  async () => {
+                    await deleteBillDraft(token, bill.id);
+                    return null;
+                  },
+                  { onSuccess: onDeleted }
+                )
+              }
+            >
               Delete draft
             </Button>
             <Button variant="outline" onClick={onEdit}>
               Edit draft
             </Button>
             {confirmPublish ? (
-              <Button disabled={act.isPending} onClick={() => run(() => publishBill(token, bill.id, collectedOn || undefined), 'Bill published')}>
+              <Button
+                disabled={act.isPending}
+                onClick={() =>
+                  run(() => publishBill(token, bill.id, collectedOn || undefined), 'Bill published')
+                }
+              >
                 Confirm publish
               </Button>
             ) : (
@@ -181,18 +232,27 @@ export function BillDetailPanel({
             </Button>
           </div>
           <Field label="Cancel reason" htmlFor="bill-cancel-reason">
-            <TextInput id="bill-cancel-reason" value={cancelReason} onChange={e => setCancelReason(e.target.value)} placeholder="Required to cancel" />
+            <TextInput
+              id="bill-cancel-reason"
+              value={cancelReason}
+              onChange={e => setCancelReason(e.target.value)}
+              placeholder="Required to cancel"
+            />
           </Field>
           <div className="flex justify-end">
             <Button
               variant="ghost"
               disabled={!cancelReason.trim() || act.isPending}
-              onClick={() => run(() => cancelBill(token, bill.id, cancelReason.trim()), 'Bill cancelled')}
+              onClick={() =>
+                run(() => cancelBill(token, bill.id, cancelReason.trim()), 'Bill cancelled')
+              }
             >
               Cancel bill
             </Button>
           </div>
-          <p className="text-xs text-gray-ink">Cancelling stops new payments. Payments already made stay on record.</p>
+          <p className="text-xs text-gray-ink">
+            Cancelling stops new payments. Payments already made stay on record.
+          </p>
         </section>
       ) : null}
 
@@ -202,7 +262,8 @@ export function BillDetailPanel({
           <ul className="space-y-1 text-xs text-gray-ink">
             {events.map(event => (
               <li key={event.id}>
-                {formatPaymentDate(event.created_at)} · {event.actor_name} · {event.action.replaceAll('_', ' ')}
+                {formatPaymentDate(event.created_at)} · {event.actor_name} ·{' '}
+                {event.action.replaceAll('_', ' ')}
               </li>
             ))}
           </ul>

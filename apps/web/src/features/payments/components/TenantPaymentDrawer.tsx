@@ -119,7 +119,9 @@ export function TenantPaymentDrawer({
             <dt className="text-xs font-medium text-gray-ink">Last payment</dt>
             <dd className="mt-0.5 text-sm text-ink">
               {row.last_payment
-                ? `${formatPaymentDate(row.last_payment.date)} · ${formatPeso(row.last_payment.amount)}`
+                ? `${formatPaymentDate(row.last_payment.date)} · ${formatPeso(
+                    row.last_payment.amount
+                  )}`
                 : 'None recorded'}
             </dd>
           </div>

@@ -132,7 +132,11 @@ function DiscoverRoommatesPage() {
             </Field>
           ))}
           <Field label="Sort by" htmlFor="rf-sort">
-            <SelectInput id="rf-sort" value={filters.sort} onChange={event => set('sort', event.target.value)}>
+            <SelectInput
+              id="rf-sort"
+              value={filters.sort}
+              onChange={event => set('sort', event.target.value)}
+            >
               {Object.entries(SORT_LABEL).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}

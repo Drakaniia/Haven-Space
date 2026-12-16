@@ -1,7 +1,7 @@
 name: Checks
 
-# Runs on every push to main and every pull request: typechecks, the D1
-# migration chain, and the web build must pass. Formatting is not enforced in CI
+# Runs on every push to main and every pull request: typechecks, the Drizzle
+# Postgres migration chain, and the web build must pass. Formatting is not enforced in CI
 # (run `pnpm format` locally).
 #
 # The web app (`haven-space` Cloudflare Pages project) is deployed by the
@@ -39,9 +39,8 @@ jobs:
       - name: Typecheck API
         run: pnpm cf:api:typecheck
 
-      # Fails when a migration is renamed/renumbered or its SQL is broken: the
-      # chain is applied to a throwaway local D1, so a bad migration is caught
-      # here instead of leaving the deployed database behind the code.
+      # Fails when a Drizzle migration is missing from the journal or its SQL is
+      # broken: the chain is applied to a throwaway in-memory PGlite Postgres instance.
       - name: Check migrations
         run: pnpm cf:api:migrate:check
 

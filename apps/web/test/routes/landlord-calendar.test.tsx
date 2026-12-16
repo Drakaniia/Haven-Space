@@ -381,7 +381,10 @@ describe('calendar wiring', () => {
   });
 
   test('the page fetches one window per month and keeps the previous month on screen', () => {
-    const page = readFileSync(join(ROOT, 'src/features/calendar/components/LandlordCalendar.tsx'), 'utf8');
+    const page = readFileSync(
+      join(ROOT, 'src/features/calendar/components/LandlordCalendar.tsx'),
+      'utf8'
+    );
 
     expect(page).toContain("['landlord-calendar', from, to, activePropertyId, familyTypes]");
     expect(page).toContain('keepPreviousData');

@@ -59,11 +59,7 @@ export function FAQSection() {
 
         <div className="border-t border-border">
           {FAQS.map((faq, index) => (
-            <details
-              key={faq.question}
-              open={index === 0}
-              className="group border-b border-border"
-            >
+            <details key={faq.question} open={index === 0} className="group border-b border-border">
               <summary className="flex cursor-pointer list-none items-start justify-between gap-6 rounded-lg py-5 text-left [&::-webkit-details-marker]:hidden">
                 <span className="font-display text-lg font-medium leading-snug tracking-[-0.01em] text-ink sm:text-xl">
                   {faq.question}

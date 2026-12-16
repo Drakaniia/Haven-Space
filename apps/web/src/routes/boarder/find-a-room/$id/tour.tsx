@@ -1,8 +1,16 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type FormEvent } from 'react';
-import { FlowSkeleton, FlowSteps, ListingSummary } from '../../../../features/rooms/components/BookingFlow';
-import { cleanRoomType, formatPrice, isRoomAvailable } from '../../../../features/rooms/components/detail-helpers';
+import {
+  FlowSkeleton,
+  FlowSteps,
+  ListingSummary,
+} from '../../../../features/rooms/components/BookingFlow';
+import {
+  cleanRoomType,
+  formatPrice,
+  isRoomAvailable,
+} from '../../../../features/rooms/components/detail-helpers';
 import { Button, buttonClasses } from '../../../../shared/ui/Button';
 import { Card } from '../../../../shared/ui/Card';
 import { ErrorState } from '../../../../shared/ui/ErrorState';
@@ -22,7 +30,11 @@ const TIME_SLOTS = [
   'Evening (6:00 PM – 8:00 PM)',
 ];
 
-const TOUR_STEPS = [{ label: 'Choose a place' }, { label: 'Pick a time' }, { label: 'Landlord confirms' }];
+const TOUR_STEPS = [
+  { label: 'Choose a place' },
+  { label: 'Pick a time' },
+  { label: 'Landlord confirms' },
+];
 
 function tomorrow(): string {
   const date = new Date();
@@ -159,7 +171,15 @@ function TourPage() {
             </p>
           </div>
           <dl className="mt-6 divide-y divide-border rounded-xl border border-border text-sm">
-            <SummaryLine label="Room" value={selectedRoom ? cleanRoomType(selectedRoom) + (selectedRoom.roomNumber ? ` · ${selectedRoom.roomNumber}` : '') : 'Whole property'} />
+            <SummaryLine
+              label="Room"
+              value={
+                selectedRoom
+                  ? cleanRoomType(selectedRoom) +
+                    (selectedRoom.roomNumber ? ` · ${selectedRoom.roomNumber}` : '')
+                  : 'Whole property'
+              }
+            />
             <SummaryLine label="Preferred date" value={readableDate(date)} />
             <SummaryLine label="Preferred time" value={timeSlot} />
           </dl>
@@ -197,7 +217,10 @@ function TourPage() {
       />
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1" aria-label="You're visiting">
+        <aside
+          className="lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1"
+          aria-label="You're visiting"
+        >
           <ListingSummary listing={listing} room={selectedRoom} />
         </aside>
 
@@ -220,7 +243,8 @@ function TourPage() {
                   {availableRooms.map(room => (
                     <option key={room.id} value={room.id}>
                       {cleanRoomType(room)}
-                      {room.roomNumber ? ` · ${room.roomNumber}` : ''} — {formatPrice(room.price)}/mo
+                      {room.roomNumber ? ` · ${room.roomNumber}` : ''} — {formatPrice(room.price)}
+                      /mo
                     </option>
                   ))}
                 </SelectInput>

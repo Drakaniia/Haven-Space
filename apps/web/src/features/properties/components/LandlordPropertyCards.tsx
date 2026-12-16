@@ -83,8 +83,8 @@ export function LandlordPropertyCards({ token, empty }: { token: string; empty: 
                 property.role === 'shared'
                   ? 'Shared access'
                   : sharedCount > 0
-                    ? `Shared with ${sharedCount} landlord${sharedCount === 1 ? '' : 's'}`
-                    : undefined
+                  ? `Shared with ${sharedCount} landlord${sharedCount === 1 ? '' : 's'}`
+                  : undefined
               }
             />
           );

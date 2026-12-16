@@ -55,12 +55,7 @@ export function StepVerification({
         </div>
       </FormSection>
 
-      <WizardActions
-        primaryLabel="Finish"
-        saving={saving}
-        onBack={onBack}
-        onSkip={onSkip}
-      />
+      <WizardActions primaryLabel="Finish" saving={saving} onBack={onBack} onSkip={onSkip} />
     </form>
   );
 }

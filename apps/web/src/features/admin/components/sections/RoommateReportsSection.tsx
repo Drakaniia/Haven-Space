@@ -46,7 +46,11 @@ export function RoommateReportsSection({ token, push }: { token: string; push: P
       push({
         tone: 'success',
         message:
-          kind === 'hide' ? 'Profile hidden from Roommate Finder.' : kind === 'unhide' ? 'Profile restored.' : 'Report dismissed.',
+          kind === 'hide'
+            ? 'Profile hidden from Roommate Finder.'
+            : kind === 'unhide'
+            ? 'Profile restored.'
+            : 'Report dismissed.',
       });
       setPending(null);
     },
@@ -73,7 +77,9 @@ export function RoommateReportsSection({ token, push }: { token: string; push: P
     { header: 'Reason', cell: row => REPORT_REASON_LABEL[row.reason] },
     {
       header: 'Details',
-      cell: row => <p className="max-w-xs whitespace-pre-line text-sm text-gray-ink">{row.details || '—'}</p>,
+      cell: row => (
+        <p className="max-w-xs whitespace-pre-line text-sm text-gray-ink">{row.details || '—'}</p>
+      ),
     },
     { header: 'Reported by', cell: row => row.reporter_name },
     { header: 'Date', cell: row => formatDate(row.created_at) },
@@ -83,11 +89,19 @@ export function RoommateReportsSection({ token, push }: { token: string; push: P
         row.status === 'open' ? (
           <div className="flex flex-wrap gap-2">
             {row.reported_hidden_at ? null : (
-              <Button size="sm" variant="danger" onClick={() => setPending({ kind: 'hide', report: row })}>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => setPending({ kind: 'hide', report: row })}
+              >
                 Hide profile
               </Button>
             )}
-            <Button size="sm" variant="outline" onClick={() => setPending({ kind: 'dismiss', report: row })}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPending({ kind: 'dismiss', report: row })}
+            >
               Dismiss
             </Button>
           </div>
@@ -98,7 +112,11 @@ export function RoommateReportsSection({ token, push }: { token: string; push: P
               label={row.status === 'actioned' ? 'Hidden' : 'Dismissed'}
             />
             {row.reported_hidden_at ? (
-              <Button size="sm" variant="ghost" onClick={() => setPending({ kind: 'unhide', report: row })}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setPending({ kind: 'unhide', report: row })}
+              >
                 Unhide
               </Button>
             ) : null}
@@ -107,14 +125,19 @@ export function RoommateReportsSection({ token, push }: { token: string; push: P
     },
   ];
 
-  const name = pending ? (pending.report.reported_display_name ?? pending.report.reported_name) : '';
+  const name = pending ? pending.report.reported_display_name ?? pending.report.reported_name : '';
   const copy = {
     hide: {
       title: `Hide ${name}'s roommate profile?`,
-      message: 'They disappear from discovery and cannot receive new requests. Other open reports about them close too.',
+      message:
+        'They disappear from discovery and cannot receive new requests. Other open reports about them close too.',
       label: 'Hide profile',
     },
-    dismiss: { title: 'Dismiss this report?', message: 'The profile stays visible.', label: 'Dismiss' },
+    dismiss: {
+      title: 'Dismiss this report?',
+      message: 'The profile stays visible.',
+      label: 'Dismiss',
+    },
     unhide: {
       title: `Restore ${name}'s roommate profile?`,
       message: 'It becomes discoverable again if they have it turned on.',

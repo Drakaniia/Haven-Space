@@ -44,7 +44,9 @@ export function FlowSteps({ steps, current }: { steps: FlowStep[]; current: numb
             >
               {done ? <Icon name="check" size={12} /> : index + 1}
             </span>
-            <span className={active ? 'font-semibold text-ink' : done ? 'text-gray-ink' : 'text-muted'}>
+            <span
+              className={active ? 'font-semibold text-ink' : done ? 'text-gray-ink' : 'text-muted'}
+            >
               {step.label}
               {done ? <span className="sr-only"> (done)</span> : null}
             </span>

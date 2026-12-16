@@ -90,7 +90,8 @@ export function PaymentMonitorFilters({
     const method = PAYMENT_METHODS.find(option => option.value === value.method);
     chips.push({ key: 'method', label: method?.label ?? value.method, clear: { method: '' } });
   }
-  if (value.overdue) chips.push({ key: 'overdue', label: 'Overdue only', clear: { overdue: false } });
+  if (value.overdue)
+    chips.push({ key: 'overdue', label: 'Overdue only', clear: { overdue: false } });
   if (value.needsReview) {
     chips.push({ key: 'needsReview', label: 'Needs review only', clear: { needsReview: false } });
   }

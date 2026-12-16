@@ -114,7 +114,9 @@ export function billingModelLabel(model: AmenityBillingModel): string {
   return 'One-time';
 }
 
-export function amenityPriceLabel(item: Pick<PaidAmenity, 'price' | 'billing_model' | 'unit_label' | 'is_included'>): string {
+export function amenityPriceLabel(
+  item: Pick<PaidAmenity, 'price' | 'billing_model' | 'unit_label' | 'is_included'>
+): string {
   if (item.is_included || item.price === 0) {
     return 'Included (₱0)';
   }

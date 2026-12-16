@@ -151,8 +151,8 @@ export function PhotoDropzone({
         inactive
           ? 'cursor-not-allowed border-border bg-subtle/60'
           : dragging
-            ? 'cursor-copy border-primary bg-mint'
-            : 'cursor-pointer border-border-strong bg-cream/60 hover:border-primary/60 hover:bg-mint/50'
+          ? 'cursor-copy border-primary bg-mint'
+          : 'cursor-pointer border-border-strong bg-cream/60 hover:border-primary/60 hover:bg-mint/50'
       }`}
     >
       <span

@@ -191,7 +191,10 @@ const send = <T>(token: string, path: string, method: string, body?: unknown) =>
   );
 
 export const getMyRoommateProfile = (token: string) =>
-  get<Ok<OwnRoommateProfile | null> & { defaults: ProfileDefaults }>(token, '/api/roommates/profile');
+  get<Ok<OwnRoommateProfile | null> & { defaults: ProfileDefaults }>(
+    token,
+    '/api/roommates/profile'
+  );
 
 export const saveRoommateProfile = (token: string, input: RoommateProfileInput) =>
   send<Ok<OwnRoommateProfile>>(token, '/api/roommates/profile', 'PUT', input);
@@ -234,12 +237,18 @@ export const disconnectRoommate = (token: string, connectionId: number) =>
   send<Ok<unknown>>(token, `/api/roommates/connections/${connectionId}`, 'DELETE');
 
 export const openRoommateThread = (token: string, connectionId: number) =>
-  send<Ok<{ thread_id: number }>>(token, `/api/roommates/connections/${connectionId}/thread`, 'POST');
+  send<Ok<{ thread_id: number }>>(
+    token,
+    `/api/roommates/connections/${connectionId}/thread`,
+    'POST'
+  );
 
 export const listPairRooms = (token: string, connectionId: number, city = '') =>
   get<Ok<PairRoom[]>>(
     token,
-    `/api/roommates/connections/${connectionId}/rooms${city ? `?city=${encodeURIComponent(city)}` : ''}`
+    `/api/roommates/connections/${connectionId}/rooms${
+      city ? `?city=${encodeURIComponent(city)}` : ''
+    }`
   );
 
 export const listRoomProposals = (token: string, connectionId: number) =>
@@ -271,7 +280,8 @@ export const reportRoommate = (
   userId: number,
   reason: ReportReason,
   details: string
-) => send<Ok<unknown>>(token, '/api/roommates/reports', 'POST', { user_id: userId, reason, details });
+) =>
+  send<Ok<unknown>>(token, '/api/roommates/reports', 'POST', { user_id: userId, reason, details });
 
 export const GENDER_LABEL: Record<Gender, string> = {
   male: 'Male',

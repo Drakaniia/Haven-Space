@@ -178,7 +178,9 @@ export function Sidebar({
     if (!mobileOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    drawerRef.current?.querySelector<HTMLElement>('a[href], button')?.focus({ preventScroll: true });
+    drawerRef.current
+      ?.querySelector<HTMLElement>('a[href], button')
+      ?.focus({ preventScroll: true });
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') onMobileClose?.();
@@ -201,7 +203,9 @@ export function Sidebar({
         }`}
       >
         <div
-          className={`flex h-16 items-center ${collapsed ? 'justify-center px-2' : 'justify-between px-5'}`}
+          className={`flex h-16 items-center ${
+            collapsed ? 'justify-center px-2' : 'justify-between px-5'
+          }`}
         >
           <Brand collapsed={collapsed} role={user?.role} />
         </div>

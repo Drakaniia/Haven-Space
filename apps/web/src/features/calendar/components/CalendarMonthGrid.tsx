@@ -134,8 +134,8 @@ export function CalendarMonthGrid({
                       selected
                         ? 'bg-mint/70 shadow-[inset_0_0_0_1.5px_var(--color-primary)]'
                         : day.inMonth
-                          ? 'bg-surface'
-                          : 'bg-subtle/45'
+                        ? 'bg-surface'
+                        : 'bg-subtle/45'
                     } ${lastRow && column === 0 ? 'rounded-bl-2xl' : ''} ${
                       lastRow && column === 6 ? 'rounded-br-2xl' : ''
                     }`}
@@ -151,10 +151,10 @@ export function CalendarMonthGrid({
                           isToday
                             ? 'bg-primary-strong text-white shadow-[0_1px_2px_rgb(28_32_25/0.2)]'
                             : selected
-                              ? 'text-primary-dark hover:bg-surface'
-                              : day.inMonth
-                                ? 'text-ink hover:bg-subtle'
-                                : 'text-muted hover:bg-subtle'
+                            ? 'text-primary-dark hover:bg-surface'
+                            : day.inMonth
+                            ? 'text-ink hover:bg-subtle'
+                            : 'text-muted hover:bg-subtle'
                         }`}
                       >
                         {day.dayNumber}

@@ -94,7 +94,9 @@ export function overallNextStep(apps: ApplicationSummary[]): {
       step: {
         tone: 'action',
         title: 'Confirm your booking',
-        body: `${accepted.property_title ?? 'A landlord'} accepted your application. Confirm the booking to hold the room before someone else does.`,
+        body: `${
+          accepted.property_title ?? 'A landlord'
+        } accepted your application. Confirm the booking to hold the room before someone else does.`,
       },
     };
   }
@@ -106,7 +108,9 @@ export function overallNextStep(apps: ApplicationSummary[]): {
       step: {
         tone: 'done',
         title: 'Your booking is confirmed',
-        body: `Welcome to ${confirmed.property_title ?? 'your new place'}. Your tenancy, rent and house rules live in your dashboard.`,
+        body: `Welcome to ${
+          confirmed.property_title ?? 'your new place'
+        }. Your tenancy, rent and house rules live in your dashboard.`,
       },
     };
   }

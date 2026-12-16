@@ -141,7 +141,17 @@ export interface ShareChange {
 }
 
 export type BillChangeInput = Partial<
-  Pick<BillDraftInput, 'title' | 'description' | 'image_url' | 'category' | 'due_date' | 'total' | 'allocation_method' | 'tenants'>
+  Pick<
+    BillDraftInput,
+    | 'title'
+    | 'description'
+    | 'image_url'
+    | 'category'
+    | 'due_date'
+    | 'total'
+    | 'allocation_method'
+    | 'tenants'
+  >
 >;
 
 export interface BoarderBill extends UtilityBill {
@@ -173,7 +183,9 @@ export const listEligibleTenants = (
 ) =>
   apiFetch<Ok<{ tenants: EligibleTenant[] }>>(
     base(),
-    `/api/landlord/properties/${propertyId}/utility-bill-tenants?periodStart=${query.periodStart}&periodEnd=${query.periodEnd}&roomIds=${query.roomIds.join(',')}`,
+    `/api/landlord/properties/${propertyId}/utility-bill-tenants?periodStart=${
+      query.periodStart
+    }&periodEnd=${query.periodEnd}&roomIds=${query.roomIds.join(',')}`,
     jsonOptions(token)
   );
 
@@ -209,7 +221,11 @@ export const applyBillChange = (token: string, billId: number, input: BillChange
   );
 
 export const deleteBillDraft = (token: string, billId: number) =>
-  apiFetch<{ success: true }>(base(), `/api/landlord/utility-bills/${billId}`, jsonOptions(token, { method: 'DELETE' }));
+  apiFetch<{ success: true }>(
+    base(),
+    `/api/landlord/utility-bills/${billId}`,
+    jsonOptions(token, { method: 'DELETE' })
+  );
 
 export const publishBill = (token: string, billId: number, collectedOn?: string) =>
   apiFetch<Ok<BillDetail>>(
@@ -232,19 +248,33 @@ export const markShareRefunded = (token: string, billId: number, boarderId: numb
     jsonOptions(token, { method: 'POST' })
   );
 
-export async function uploadBillImage(token: string, propertyId: number, file: File): Promise<string> {
+export async function uploadBillImage(
+  token: string,
+  propertyId: number,
+  file: File
+): Promise<string> {
   const form = new FormData();
   form.append('proof', file);
   // Plain fetch: apiFetch forces a JSON Content-Type, which breaks multipart.
-  const response = await fetch(`${base()}/api/landlord/properties/${propertyId}/utility-bill-image`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    credentials: 'include',
-    body: form,
-  });
-  const body = (await response.json().catch(() => ({}))) as { error?: string; data?: { image_url?: string } };
+  const response = await fetch(
+    `${base()}/api/landlord/properties/${propertyId}/utility-bill-image`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'include',
+      body: form,
+    }
+  );
+  const body = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    data?: { image_url?: string };
+  };
   if (!response.ok || !body.data?.image_url) {
-    throw new ApiRequestError(response.status, body.error ?? 'Failed to upload the bill image', body);
+    throw new ApiRequestError(
+      response.status,
+      body.error ?? 'Failed to upload the bill image',
+      body
+    );
   }
   return body.data.image_url;
 }

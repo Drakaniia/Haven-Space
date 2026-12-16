@@ -17,9 +17,7 @@ import { PageHeader } from '../../../shared/ui/PageHeader';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { StatusBadge } from '../../../shared/ui/StatusBadge';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
-import {
-  ApiRequestError,
-} from '../../../shared/api/http';
+import { ApiRequestError } from '../../../shared/api/http';
 import {
   cancelBoarderAmenitySubscription,
   getBoarderAmenities,
@@ -27,7 +25,11 @@ import {
   requestBoarderAmenityUsage,
 } from '../../../features/payments/amenities.api';
 import { useAuth } from '../../../features/auth/auth-context';
-import { PAYMENTS_ERROR_HINT, formatPaymentDate, formatPeso } from '../../../features/payments/payments';
+import {
+  PAYMENTS_ERROR_HINT,
+  formatPaymentDate,
+  formatPeso,
+} from '../../../features/payments/payments';
 import type { PaidAmenity } from '@haven-space/contracts/payments';
 
 export const Route = createFileRoute('/boarder/payments/amenities')({
@@ -84,10 +86,7 @@ function RequestAmenityModal({
       onClose={onClose}
     >
       <div className="flex flex-col gap-4">
-        <Field
-          label={`Quantity (${amenity?.unit_label ?? 'unit'})`}
-          htmlFor="boarder-amenity-qty"
-        >
+        <Field label={`Quantity (${amenity?.unit_label ?? 'unit'})`} htmlFor="boarder-amenity-qty">
           <TextInput
             id="boarder-amenity-qty"
             type="number"
@@ -157,7 +156,9 @@ function BoarderAmenitiesPage() {
         title="Amenities"
         subtitle={
           data
-            ? `${data.tenancy.property_title} · ${data.tenancy.room_title} · +${formatPeso(data.active_monthly_total)} / mo in active add-ons`
+            ? `${data.tenancy.property_title} · ${data.tenancy.room_title} · +${formatPeso(
+                data.active_monthly_total
+              )} / mo in active add-ons`
             : 'Request property add-ons, track your active amenities, and view amenity bills.'
         }
         actions={
@@ -254,7 +255,9 @@ function BoarderAmenitiesPage() {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {data.catalog.map(item => {
                   const slotsLeft =
-                    item.max_slots !== null ? Math.max(item.max_slots - item.active_slots, 0) : null;
+                    item.max_slots !== null
+                      ? Math.max(item.max_slots - item.active_slots, 0)
+                      : null;
                   const full = slotsLeft !== null && slotsLeft <= 0;
 
                   return (
@@ -271,9 +274,7 @@ function BoarderAmenitiesPage() {
                             </p>
                           </div>
                         </div>
-                        {item.is_included ? (
-                          <StatusBadge status="active" label="Included" />
-                        ) : null}
+                        {item.is_included ? <StatusBadge status="active" label="Included" /> : null}
                       </div>
 
                       {item.description ? (
@@ -282,7 +283,9 @@ function BoarderAmenitiesPage() {
 
                       {slotsLeft !== null ? (
                         <p className="mt-2 text-xs text-gray-ink">
-                          {full ? 'No slots available' : `${slotsLeft} of ${item.max_slots} slots left`}
+                          {full
+                            ? 'No slots available'
+                            : `${slotsLeft} of ${item.max_slots} slots left`}
                         </p>
                       ) : null}
 
@@ -296,8 +299,8 @@ function BoarderAmenitiesPage() {
                             {full && item.billing_model !== 'per_use'
                               ? 'Full'
                               : item.billing_model === 'per_use'
-                                ? 'Request usage'
-                                : 'Request add-on'}
+                              ? 'Request usage'
+                              : 'Request add-on'}
                           </Button>
                         ) : (
                           <span className="text-xs text-gray-ink">Assigned by landlord</span>

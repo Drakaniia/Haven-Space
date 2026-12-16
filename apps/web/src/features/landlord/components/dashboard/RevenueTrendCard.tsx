@@ -112,10 +112,7 @@ export function RevenueTrendCard({
         </div>
         <div className="flex items-center gap-2">
           {sample && hasProperties ? <StatusBadge status="draft" label="Sample data" /> : null}
-          <Link
-            to="/landlord/payments"
-            className={buttonClasses({ variant: 'ghost', size: 'sm' })}
-          >
+          <Link to="/landlord/payments" className={buttonClasses({ variant: 'ghost', size: 'sm' })}>
             View payments
             <Icon name="chevronRight" size={14} />
           </Link>
@@ -150,8 +147,14 @@ export function RevenueTrendCard({
               <AreaChart data={points} margin={{ top: 28, right: 12, bottom: 0, left: 0 }}>
                 <defs>
                   <linearGradient id="revenue-wash" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" style={{ stopColor: 'var(--color-primary)', stopOpacity: 0.18 }} />
-                    <stop offset="100%" style={{ stopColor: 'var(--color-primary)', stopOpacity: 0 }} />
+                    <stop
+                      offset="0%"
+                      style={{ stopColor: 'var(--color-primary)', stopOpacity: 0.18 }}
+                    />
+                    <stop
+                      offset="100%"
+                      style={{ stopColor: 'var(--color-primary)', stopOpacity: 0 }}
+                    />
                   </linearGradient>
                 </defs>
                 <CartesianGrid stroke="var(--color-border)" vertical={false} />
@@ -199,8 +202,8 @@ export function RevenueTrendCard({
 
           {sample ? (
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              Illustrative trend only — monthly collection history isn&apos;t recorded yet. The
-              real figure for this month is in your portfolio snapshot.
+              Illustrative trend only — monthly collection history isn&apos;t recorded yet. The real
+              figure for this month is in your portfolio snapshot.
             </p>
           ) : null}
 

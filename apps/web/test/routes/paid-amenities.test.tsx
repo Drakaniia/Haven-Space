@@ -20,7 +20,9 @@ afterEach(() => {
 
 const { AuthProvider } = await import('../../src/features/auth/auth-context');
 const { clearStoredAuth, setStoredAuth } = await import('../../src/features/auth/auth-store');
-const { BOARDER_LIMITED_NAV, BOARDER_NAV, LANDLORD_NAV } = await import('../../src/shared/navigation/nav');
+const { BOARDER_LIMITED_NAV, BOARDER_NAV, LANDLORD_NAV } = await import(
+  '../../src/shared/navigation/nav'
+);
 const { CHARGE_TYPE_LABELS } = await import('../../src/features/payments/payments');
 const landlordAmenitiesRoute = await import('../../src/routes/landlord/payments/amenities');
 const boarderAmenitiesRoute = await import('../../src/routes/boarder/payments/amenities');
@@ -58,7 +60,9 @@ function renderWithAuth(Page: ComponentType, role: 'landlord' | 'boarder') {
 
 test('nav places Amenities under Payments for landlord and confirmed boarder only', () => {
   expect(
-    LANDLORD_NAV.some(item => item.to === '/landlord/payments/amenities' && item.group === 'Payments')
+    LANDLORD_NAV.some(
+      item => item.to === '/landlord/payments/amenities' && item.group === 'Payments'
+    )
   ).toBe(true);
   expect(
     BOARDER_NAV.some(item => item.to === '/boarder/payments/amenities' && item.group === 'Payments')

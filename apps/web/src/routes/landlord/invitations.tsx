@@ -12,7 +12,11 @@ import { Icon } from '../../shared/ui/Icon';
 import { PageHeader } from '../../shared/ui/PageHeader';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
-import { acceptInvitation, getInvitations, rejectInvitation } from '../../features/landlord/landlord.api';
+import {
+  acceptInvitation,
+  getInvitations,
+  rejectInvitation,
+} from '../../features/landlord/landlord.api';
 import { useAuth } from '../../features/auth/auth-context';
 import { LANDLORD_NAV } from '../../shared/navigation/nav';
 import type { LandlordInvitation } from '@haven-space/contracts/landlord';

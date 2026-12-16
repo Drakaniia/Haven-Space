@@ -25,11 +25,7 @@ export function Stepper({ currentStep, totalSteps, labels }: StepperProps) {
           const current = index === currentStep;
           const name = labels?.[index] ?? `Step ${index + 1}`;
           return (
-            <li
-              key={index}
-              className="min-w-0 flex-1"
-              aria-current={current ? 'step' : undefined}
-            >
+            <li key={index} className="min-w-0 flex-1" aria-current={current ? 'step' : undefined}>
               <span className="block h-1.5 overflow-hidden rounded-full bg-border">
                 <span
                   className={`block h-full rounded-full bg-primary transition-[width] duration-300 ease-settle motion-reduce:transition-none ${

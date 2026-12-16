@@ -91,14 +91,7 @@ export function Icon({
 
   if (MULTICOLOUR.has(name)) {
     return (
-      <img
-        src={src}
-        alt=""
-        width={size}
-        height={size}
-        className={className}
-        aria-hidden="true"
-      />
+      <img src={src} alt="" width={size} height={size} className={className} aria-hidden="true" />
     );
   }
 

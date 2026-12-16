@@ -16,7 +16,11 @@ import {
 } from '../../../../../features/landlord/properties.api';
 import { useAuth } from '../../../../../features/auth/auth-context';
 import { setPendingToast } from '../../../../../shared/ui/pending-toast';
-import { ROOM_TYPE_OPTIONS, isRoomType, roomTypeLabel } from '../../../../../features/rooms/room-drafts';
+import {
+  ROOM_TYPE_OPTIONS,
+  isRoomType,
+  roomTypeLabel,
+} from '../../../../../features/rooms/room-drafts';
 import { ToastStack, useToasts } from '../../../../../shared/ui/Toast';
 
 interface RoomEditSearch {
@@ -86,8 +90,7 @@ function EditRoomPage() {
       floor_number: room.floor_number ?? '',
       price: String(room.price ?? 0),
       deposit: room.deposit ? String(room.deposit) : '',
-      advance_payment:
-        room.advance_payment == null ? '' : String(room.advance_payment),
+      advance_payment: room.advance_payment == null ? '' : String(room.advance_payment),
       status: room.status ?? 'available',
       capacity: String(room.capacity ?? 1),
       occupied: String(room.occupied ?? 0),
@@ -104,8 +107,7 @@ function EditRoomPage() {
         floor_number: form.floor_number.trim() || null,
         price: Number(form.price),
         deposit: form.deposit === '' ? 0 : Number(form.deposit),
-        advance_payment:
-          form.advance_payment === '' ? null : Number(form.advance_payment),
+        advance_payment: form.advance_payment === '' ? null : Number(form.advance_payment),
         capacity: Number(form.capacity),
         occupied: Number(form.occupied),
         size: form.size === '' ? undefined : Number(form.size),

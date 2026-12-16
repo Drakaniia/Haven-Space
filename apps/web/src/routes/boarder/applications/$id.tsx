@@ -17,7 +17,11 @@ import { Icon } from '../../../shared/ui/Icon';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { StatusBadge } from '../../../shared/ui/StatusBadge';
 import { ApiRequestError } from '../../../shared/api/http';
-import { confirmApplication, deleteApplication, getApplication } from '../../../features/boarder/boarder.api';
+import {
+  confirmApplication,
+  deleteApplication,
+  getApplication,
+} from '../../../features/boarder/boarder.api';
 import { useAuth } from '../../../features/auth/auth-context';
 import { formatPeso, paymentMethodLabel } from '../../../features/payments/payments';
 import { BROWSE_LISTINGS_PATH } from '../../../shared/navigation/routes';
@@ -174,7 +178,9 @@ function ApplicationDetailPage() {
                 { label: 'Applied', value: formatApplicationDate(app.created_at) },
                 {
                   label: 'Payment method',
-                  value: app.payment_method ? paymentMethodLabel(app.payment_method) : 'Not chosen yet',
+                  value: app.payment_method
+                    ? paymentMethodLabel(app.payment_method)
+                    : 'Not chosen yet',
                 },
               ]}
             />
@@ -275,8 +281,8 @@ function NextActionCard({
           Confirm your booking
         </h2>
         <p className="mt-1 max-w-lg text-sm leading-relaxed text-gray-ink">
-          The landlord accepted your application. Choose how you&apos;ll pay to confirm your spot
-          in this room.
+          The landlord accepted your application. Choose how you&apos;ll pay to confirm your spot in
+          this room.
         </p>
         <form
           className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end"
@@ -314,8 +320,8 @@ function NextActionCard({
           Waiting on the landlord
         </h2>
         <p className="mt-1 max-w-lg text-sm leading-relaxed text-gray-ink">
-          Nothing to do right now. You&apos;ll be notified when the landlord accepts or declines.
-          If the room has details you&apos;d like to check, send them a message.
+          Nothing to do right now. You&apos;ll be notified when the landlord accepts or declines. If
+          the room has details you&apos;d like to check, send them a message.
         </p>
       </Card>
     );
@@ -329,8 +335,8 @@ function NextActionCard({
           Your booking is confirmed
         </h2>
         <p className="mt-1 max-w-lg text-sm leading-relaxed text-gray-ink">
-          Your rent, house rules and announcements now live in your dashboard. To end this
-          tenancy, use{' '}
+          Your rent, house rules and announcements now live in your dashboard. To end this tenancy,
+          use{' '}
           <Link to="/boarder/tenancy" className="font-semibold text-primary hover:underline">
             My Tenancy
           </Link>{' '}

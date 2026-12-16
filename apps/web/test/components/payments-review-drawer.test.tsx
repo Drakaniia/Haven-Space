@@ -5,11 +5,7 @@ import type { ReactNode } from 'react';
 
 import { ReviewPaymentDrawer } from '../../src/features/payments/components/ReviewPaymentDrawer';
 import { REQUEST_NEW_PROOF_MESSAGE } from '../../src/features/payments/payment-monitor';
-import type {
-  PaymentCharge,
-  PaymentSubmission,
-  TrackerRow,
-} from '@haven-space/contracts/payments';
+import type { PaymentCharge, PaymentSubmission, TrackerRow } from '@haven-space/contracts/payments';
 
 /**
  * The review drawer (spec `landlord-payments-monitoring` §8, §19).
