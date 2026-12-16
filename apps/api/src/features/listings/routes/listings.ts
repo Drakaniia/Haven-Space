@@ -3,11 +3,8 @@ import type { Context } from 'hono';
 import type { Env } from '../../../env';
 import { requireD1 } from '../../../lib/d1';
 import { errorResponse, jsonResponse } from '../../../lib/http';
-import {
-  getPublicListingDetail,
-  listPublicListings,
-  listSimilarPublicListings,
-} from '../repositories/listings';
+import { getPublicListingDetail, listPublicListings } from '../repositories/listings';
+import { listSimilarPublicListings } from '../repositories/similar-listings';
 import {
   formatListingDetail,
   formatPopularLocation,

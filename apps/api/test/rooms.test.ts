@@ -4,11 +4,13 @@ import app from '../src/index';
 import type { Env } from '../src/env';
 import type {
   AmenityRow,
-  DetailPropertyRow,
   PropertyPhotoRow,
-  PublicPropertyRow,
   RoomPhotoRow,
   RoomRow,
+} from '../src/features/listings/repositories/listing-relations';
+import type {
+  DetailPropertyRow,
+  PublicPropertyRow,
 } from '../src/features/listings/repositories/listings';
 import type { PopularLocationRow } from '../src/features/listings/repositories/locations';
 

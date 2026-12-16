@@ -3,11 +3,8 @@ import { Hono, type Context } from 'hono';
 import type { Env } from '../../../env';
 import { requireD1 } from '../../../lib/d1';
 import { jsonResponse } from '../../../lib/http';
-import {
-  listAllMapProperties,
-  type MapPropertyRow,
-  type PropertyPhotoRow,
-} from '../repositories/listings';
+import type { PropertyPhotoRow } from '../repositories/listing-relations';
+import { listAllMapProperties, type MapPropertyRow } from '../repositories/map-listings';
 
 const propertiesRoutes = new Hono<{ Bindings: Env }>();
 

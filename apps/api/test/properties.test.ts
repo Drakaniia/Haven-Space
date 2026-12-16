@@ -2,7 +2,11 @@ import { describe, expect, it } from 'bun:test';
 
 import app from '../src/index';
 import type { Env } from '../src/env';
-import type { AmenityRow, MapPropertyRow, PropertyPhotoRow } from '../src/features/listings/repositories/listings';
+import type {
+  AmenityRow,
+  PropertyPhotoRow,
+} from '../src/features/listings/repositories/listing-relations';
+import type { MapPropertyRow } from '../src/features/listings/repositories/map-listings';
 
 interface D1Response {
   first?: unknown;

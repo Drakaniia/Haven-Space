@@ -1,12 +1,11 @@
+import type { PropertyPhotoRow, RoomRow } from '../repositories/listing-relations';
 import {
   PLACEHOLDER_IMAGE,
   type DetailPropertyRow,
   type PublicListingFilters,
   type PublicPropertyRow,
-  type PropertyPhotoRow,
-  type RoomRow,
-  type SimilarPropertyRow,
 } from '../repositories/listings';
+import type { SimilarPropertyRow } from '../repositories/similar-listings';
 import type { PopularLocationRow } from '../repositories/locations';
 
 export function parseLimit(value: string | null, defaultLimit: number, maxLimit: number): number {
