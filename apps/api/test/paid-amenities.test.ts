@@ -321,4 +321,38 @@ describe('paid amenities under Payments', () => {
       await close();
     }
   });
+
+  it('deletes only unused catalog items and only for the owner', async () => {
+    const { env, close } = await setup();
+    try {
+      const createRes = await api(env, '/api/landlord/properties/10/amenities', 3, {
+        method: 'POST',
+        body: JSON.stringify({
+          items: [
+            { name: 'Unused Locker', billing_model: 'monthly', price: 100 },
+            { name: 'Used Parking', billing_model: 'monthly', price: 600 },
+          ],
+        }),
+      });
+      const created = ((await createRes.json()) as { data: Array<{ id: number; name: string }> })
+        .data;
+      const unusedId = created.find(a => a.name === 'Unused Locker')!.id;
+      const usedId = created.find(a => a.name === 'Used Parking')!.id;
+
+      await api(env, `/api/boarder/payments/amenities/${usedId}/request`, 2, {
+        method: 'POST',
+        body: JSON.stringify({ quantity: 1 }),
+      });
+
+      const del = (id: number, userId: number) =>
+        api(env, `/api/landlord/payments/amenities/${id}`, userId, { method: 'DELETE' });
+
+      expect((await del(unusedId, 4)).status).toBe(404);
+      expect((await del(usedId, 3)).status).toBe(409);
+      expect((await del(unusedId, 3)).status).toBe(200);
+      expect((await del(unusedId, 3)).status).toBe(404);
+    } finally {
+      await close();
+    }
+  });
 });

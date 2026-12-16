@@ -19,6 +19,7 @@ import {
 } from '../../../features/payments/components/LandlordAmenitySections';
 import { Button } from '../../../shared/ui/Button';
 import { Card } from '../../../shared/ui/Card';
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { SelectInput } from '../../../shared/ui/Field';
@@ -32,6 +33,7 @@ import {
   approveAmenityUsage,
   cancelLandlordAmenitySubscription,
   createLandlordAmenities,
+  deleteLandlordAmenity,
   getLandlordAmenities,
   updateLandlordAmenity,
 } from '../../../features/payments/amenities.api';
@@ -56,6 +58,7 @@ function LandlordAmenitiesPage() {
   });
   const [assigning, setAssigning] = useState<PaidAmenity | null>(null);
   const [logging, setLogging] = useState<PaidAmenity | null>(null);
+  const [deleting, setDeleting] = useState<PaidAmenity | null>(null);
   const [editingSub, setEditingSub] = useState<TenancyAmenity | null>(null);
   const [rejecting, setRejecting] = useState<{
     kind: 'subscription' | 'usage';
@@ -104,6 +107,19 @@ function LandlordAmenitiesPage() {
       refresh();
     },
     onError: err => push({ tone: 'error', message: err.message }),
+  });
+
+  const deleteAmenity = useMutation({
+    mutationFn: (item: PaidAmenity) => deleteLandlordAmenity(token!, item.id),
+    onSuccess: (_, item) => {
+      push({ tone: 'success', message: `${item.name} deleted` });
+      setDeleting(null);
+      refresh();
+    },
+    onError: err => {
+      push({ tone: 'error', message: err.message });
+      setDeleting(null);
+    },
   });
 
   const approveSub = useMutation({
@@ -248,6 +264,7 @@ function LandlordAmenitiesPage() {
             setCatalogModal={setCatalogModal}
             setAssigning={setAssigning}
             setLogging={setLogging}
+            setDeleting={setDeleting}
           />
 
           <AmenityActivitySection
@@ -319,6 +336,16 @@ function LandlordAmenitiesPage() {
           refresh();
         }}
         onError={msg => push({ tone: 'error', message: msg })}
+      />
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title={`Delete ${deleting?.name ?? 'amenity'}?`}
+        message="This removes it from the catalog for good. Amenities with subscriptions, usage or charges cannot be deleted. Archive those instead."
+        confirmLabel="Delete"
+        busy={deleteAmenity.isPending}
+        onConfirm={() => deleting && deleteAmenity.mutate(deleting)}
+        onCancel={() => setDeleting(null)}
       />
 
       <ToastStack toasts={toasts} onDismiss={dismiss} />
