@@ -8,7 +8,6 @@ import { findLandlordRoomProperty } from '../../landlord/repositories/landlord-r
 import {
   UtilityBillError,
   cancelBill,
-  changePublishedBill,
   findBillForLandlord,
   getBillDetail,
   isUtilityCategory,
@@ -20,10 +19,13 @@ import {
   pesosToCents,
   publishBill,
   saveDraft,
-  type BillChangeInput,
   type BillFieldsInput,
   type BillTenantInput,
 } from '../repositories';
+import {
+  changePublishedBill,
+  type BillChangeInput,
+} from '../repositories/utility-bill-corrections';
 import {
   isoDate,
   landlordUser,

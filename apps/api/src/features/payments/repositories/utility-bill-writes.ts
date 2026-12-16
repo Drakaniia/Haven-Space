@@ -6,7 +6,7 @@
 import { manilaToday } from './helpers';
 import { insertNotification } from './notify';
 import { createSubmission, settleCharge } from './submissions';
-import { centsToPesos, pesosToCents, reconcileShare } from './utility-bill-math';
+import { centsToPesos } from './utility-bill-math';
 import {
   UtilityBillError,
   billRoomIds,
@@ -36,9 +36,9 @@ export interface BillFieldsInput {
   image_url: string | null;
 }
 
-const OPEN = ['pending', 'awaiting_verification', 'overdue'];
+export const OPEN = ['pending', 'awaiting_verification', 'overdue'];
 
-function snapshotStatements(db: D1Database, billId: number, rows: BillTenantRow[]) {
+export function snapshotStatements(db: D1Database, billId: number, rows: BillTenantRow[]) {
   return [
     db.prepare('DELETE FROM utility_bill_tenants WHERE bill_id = ?').bind(billId),
     ...rows.map(row =>
@@ -67,7 +67,7 @@ function snapshotStatements(db: D1Database, billId: number, rows: BillTenantRow[
   ];
 }
 
-function insertShareStatement(
+export function insertShareStatement(
   db: D1Database,
   bill: UtilityBillRow,
   row: BillTenantRow,
@@ -118,7 +118,13 @@ export async function saveDraft(
     fields.period_start,
     fields.period_end
   );
-  const rows = buildTenantSnapshot(eligible, choices, fields.total_cents, fields.allocation_method, false);
+  const rows = buildTenantSnapshot(
+    eligible,
+    choices,
+    fields.total_cents,
+    fields.allocation_method,
+    false
+  );
   const values = [
     fields.category,
     fields.title,
@@ -166,7 +172,12 @@ export async function saveDraft(
   return id;
 }
 
-async function rebuildSnapshot(db: D1Database, bill: UtilityBillRow, current: BillTenantRow[], choices?: BillTenantInput[]) {
+export async function rebuildSnapshot(
+  db: D1Database,
+  bill: UtilityBillRow,
+  current: BillTenantRow[],
+  choices?: BillTenantInput[]
+) {
   const eligible = await listEligibleTenants(
     db,
     bill.property_id,
@@ -183,10 +194,19 @@ async function rebuildSnapshot(db: D1Database, bill: UtilityBillRow, current: Bi
       amount: centsToPesos(row.amount_cents),
       collected: Boolean(row.collected),
     }));
-  const rows = buildTenantSnapshot(eligible, resolved, bill.total_cents, bill.allocation_method, true);
+  const rows = buildTenantSnapshot(
+    eligible,
+    resolved,
+    bill.total_cents,
+    bill.allocation_method,
+    true
+  );
   const previous = new Map(current.map(row => [row.boarder_id, row]));
   // Refunds already handed back follow the tenant across corrections.
-  return rows.map(row => ({ ...row, refunded_cents: previous.get(row.boarder_id)?.refunded_cents ?? 0 }));
+  return rows.map(row => ({
+    ...row,
+    refunded_cents: previous.get(row.boarder_id)?.refunded_cents ?? 0,
+  }));
 }
 
 export async function publishBill(
@@ -205,7 +225,9 @@ export async function publishBill(
   const included = rows.filter(row => row.included && row.amount_cents > 0);
   await db.batch([
     ...snapshotStatements(db, bill.id, rows),
-    ...included.map(row => insertShareStatement(db, bill, row, row.amount_cents, bill.title, actorId)),
+    ...included.map(row =>
+      insertShareStatement(db, bill, row, row.amount_cents, bill.title, actorId)
+    ),
     db
       .prepare(
         `
@@ -248,7 +270,12 @@ export async function publishBill(
       message: collected
         ? `Your share of ₱${amount.toFixed(2)} was recorded as collected on ${collectedOn}.`
         : `Your share is ₱${amount.toFixed(2)}, due ${bill.due_date}.`,
-      metadata: { bill_id: bill.id, charge_id: charge?.id ?? null, amount, due_date: bill.due_date },
+      metadata: {
+        bill_id: bill.id,
+        charge_id: charge?.id ?? null,
+        amount,
+        due_date: bill.due_date,
+      },
     });
   }
   await logBillEvent(db, bill.id, actorId, 'published', {
@@ -259,189 +286,6 @@ export async function publishBill(
       amount: centsToPesos(row.amount_cents),
     })),
   });
-}
-
-export interface BillChangeInput {
-  title?: string;
-  description?: string | null;
-  category?: string;
-  image_url?: string | null;
-  due_date?: string;
-  total_cents?: number;
-  allocation_method?: 'equal' | 'manual';
-  tenants?: BillTenantInput[];
-}
-
-export interface ShareChange {
-  boarder_id: number;
-  before: number;
-  after: number;
-  included_before: boolean;
-  included_after: boolean;
-  paid: number;
-  refund_due: number;
-  action: 'none' | 'new_share' | 'update_share' | 'extra_charge' | 'remove_share' | 'refund';
-  blocked: boolean;
-}
-
-/**
- * Correct a published bill. With `dryRun` only the per-tenant diff comes back, so the
- * landlord confirms exactly what changes. Paid charges are never rewritten: a raise
- * becomes an extra charge, a cut on a paid share becomes a refund due.
- */
-export async function changePublishedBill(
-  db: D1Database,
-  bill: UtilityBillRow,
-  input: BillChangeInput,
-  actorId: number,
-  dryRun: boolean
-): Promise<ShareChange[]> {
-  if (bill.status !== 'published') {
-    throw new UtilityBillError(409, 'Only a published bill can be corrected', 'not_published');
-  }
-  const next: UtilityBillRow = {
-    ...bill,
-    title: input.title ?? bill.title,
-    description: input.description === undefined ? bill.description : input.description,
-    category: input.category ?? bill.category,
-    image_url: input.image_url === undefined ? bill.image_url : input.image_url,
-    due_date: input.due_date ?? bill.due_date,
-    total_cents: input.total_cents ?? bill.total_cents,
-    allocation_method: input.allocation_method ?? bill.allocation_method,
-  };
-  const current = await listBillTenants(db, bill.id);
-  const rows = await rebuildSnapshot(db, next, current, input.tenants);
-  const charges = await listShareCharges(db, bill.id);
-  const before = new Map(current.map(row => [row.boarder_id, row]));
-  const plans = rows.map(row => {
-    const own = charges.filter(charge => charge.boarder_id === row.boarder_id);
-    const old = before.get(row.boarder_id);
-    const paid = summarizeShare(own, row).paid_cents;
-    const plan = reconcileShare({
-      targetCents: row.included ? row.amount_cents : 0,
-      paidCents: paid,
-      refundedCents: row.refunded_cents,
-      open: own
-        .filter(charge => OPEN.includes(charge.status))
-        .map(charge => ({ id: charge.id, amountCents: pesosToCents(charge.amount) ?? 0, status: charge.status })),
-    });
-    const wasIncluded = Boolean(old?.included);
-    const action: ShareChange['action'] =
-      plan.refundDueCents > 0 && plan.refundDueCents !== summarizeShare(own, old ?? row).refund_due_cents
-        ? 'refund'
-        : plan.createCents > 0
-          ? paid > 0
-            ? 'extra_charge'
-            : 'new_share'
-          : plan.updates.length > 0
-            ? 'update_share'
-            : plan.cancels.length > 0
-              ? 'remove_share'
-              : 'none';
-    const change: ShareChange = {
-      boarder_id: row.boarder_id,
-      before: centsToPesos(old?.included ? old.amount_cents : 0),
-      after: centsToPesos(row.included ? row.amount_cents : 0),
-      included_before: wasIncluded,
-      included_after: Boolean(row.included),
-      paid: centsToPesos(paid),
-      refund_due: centsToPesos(plan.refundDueCents),
-      action,
-      blocked: plan.blocked,
-    };
-    return { row, plan, change };
-  });
-  const changes = plans.map(plan => plan.change);
-  if (dryRun) {
-    return changes;
-  }
-  if (changes.some(change => change.blocked)) {
-    throw new UtilityBillError(
-      409,
-      'Review the pending payment claims on this bill before changing those shares',
-      'pending_verification'
-    );
-  }
-
-  await db.batch([
-    db
-      .prepare(
-        `
-          UPDATE utility_bills
-          SET title = ?, description = ?, category = ?, image_url = ?, due_date = ?,
-              total_cents = ?, allocation_method = ?, updated_at = CURRENT_TIMESTAMP
-          WHERE id = ? AND status = 'published'
-        `
-      )
-      .bind(
-        next.title,
-        next.description,
-        next.category,
-        next.image_url,
-        next.due_date,
-        next.total_cents,
-        next.allocation_method,
-        bill.id
-      ),
-    ...snapshotStatements(db, bill.id, rows),
-    // Title and due date follow onto every still-open share.
-    db
-      .prepare(
-        `
-          UPDATE payments SET description = ?, due_date = ?, updated_at = CURRENT_TIMESTAMP
-          WHERE utility_bill_id = ? AND status IN ('pending', 'awaiting_verification', 'overdue')
-        `
-      )
-      .bind(next.title, next.due_date, bill.id),
-    ...plans.flatMap(({ row, plan, change }) => [
-      ...plan.updates.map(update =>
-        db
-          .prepare('UPDATE payments SET amount = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
-          .bind(centsToPesos(update.amountCents), update.id)
-      ),
-      ...plan.cancels.map(id =>
-        db
-          .prepare("UPDATE payments SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE id = ?")
-          .bind(id)
-      ),
-      ...(plan.createCents > 0
-        ? [
-            insertShareStatement(
-              db,
-              next,
-              row,
-              plan.createCents,
-              change.action === 'extra_charge' ? `${next.title} (adjustment)` : next.title,
-              actorId
-            ),
-          ]
-        : []),
-    ]),
-  ]);
-
-  for (const change of changes) {
-    if (change.action === 'none' && change.before === change.after) {
-      continue;
-    }
-    await insertNotification(db, {
-      userId: change.boarder_id,
-      type: 'utility_bill',
-      title: `Bill updated: ${next.title}`,
-      message: !change.included_after
-        ? change.refund_due > 0
-          ? `You were removed from this bill. ₱${change.refund_due.toFixed(2)} will be refunded to you.`
-          : 'You were removed from this bill and owe nothing on it.'
-        : change.refund_due > 0
-          ? `Your share changed to ₱${change.after.toFixed(2)}. ₱${change.refund_due.toFixed(2)} will be refunded to you.`
-          : `Your share changed from ₱${change.before.toFixed(2)} to ₱${change.after.toFixed(2)}, due ${next.due_date}.`,
-      metadata: { bill_id: bill.id, amount: change.after, refund_due: change.refund_due },
-    });
-  }
-  await logBillEvent(db, bill.id, actorId, 'corrected', {
-    fields: Object.keys(input).filter(key => key !== 'tenants'),
-    changes: changes.filter(change => change.action !== 'none' || change.before !== change.after),
-  });
-  return changes;
 }
 
 /** Stop collection: open shares close, paid history and pending claims stay for review. */
@@ -481,7 +325,9 @@ export async function cancelBill(
         userId: tenant.boarder_id,
         type: 'utility_bill',
         title: `Bill cancelled: ${bill.title}`,
-        message: `This bill was cancelled${reason ? `: ${reason}` : ''}. Payments already made stay on record.`,
+        message: `This bill was cancelled${
+          reason ? `: ${reason}` : ''
+        }. Payments already made stay on record.`,
         metadata: { bill_id: bill.id },
       });
     }
@@ -499,13 +345,17 @@ export async function markRefunded(
   if (!tenant) {
     throw new UtilityBillError(404, 'Tenant not on this bill', 'not_found');
   }
-  const own = (await listShareCharges(db, bill.id)).filter(charge => charge.boarder_id === boarderId);
+  const own = (await listShareCharges(db, bill.id)).filter(
+    charge => charge.boarder_id === boarderId
+  );
   const due = summarizeShare(own, tenant).refund_due_cents;
   if (due <= 0) {
     throw new UtilityBillError(409, 'No refund is due to this tenant', 'no_refund_due');
   }
   await db
-    .prepare('UPDATE utility_bill_tenants SET refunded_cents = refunded_cents + ? WHERE bill_id = ? AND boarder_id = ?')
+    .prepare(
+      'UPDATE utility_bill_tenants SET refunded_cents = refunded_cents + ? WHERE bill_id = ? AND boarder_id = ?'
+    )
     .bind(due, bill.id, boarderId)
     .run();
   await insertNotification(db, {
@@ -515,6 +365,9 @@ export async function markRefunded(
     message: `₱${centsToPesos(due).toFixed(2)} was refunded to you on ${manilaToday()}.`,
     metadata: { bill_id: bill.id, amount: centsToPesos(due) },
   });
-  await logBillEvent(db, bill.id, actorId, 'refunded', { boarder_id: boarderId, amount: centsToPesos(due) });
+  await logBillEvent(db, bill.id, actorId, 'refunded', {
+    boarder_id: boarderId,
+    amount: centsToPesos(due),
+  });
   return centsToPesos(due);
 }
