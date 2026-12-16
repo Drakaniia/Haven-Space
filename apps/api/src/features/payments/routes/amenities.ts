@@ -6,22 +6,27 @@ import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject, type JsonRecord } from '../../../lib/validation';
 import type { AmenityBillingModel } from '@haven-space/contracts/payments';
 import {
-  AmenityRuleError,
-  type CreatePaidAmenityInput,
-  approveTenancyAmenity,
-  assignTenancyAmenity,
-  cancelTenancyAmenity,
   createPaidAmenities,
   listBoarderAmenities,
   listLandlordPropertyAmenities,
-  logAmenityUsage,
+  updatePaidAmenity,
+} from '../repositories/amenities';
+import {
+  cancelTenancyAmenity,
   rejectTenancyAmenity,
+  updateTenancyAmenity,
+} from '../repositories/amenity-subscription-changes';
+import {
+  approveTenancyAmenity,
+  assignTenancyAmenity,
   requestBoarderAmenity,
+} from '../repositories/amenity-subscriptions';
+import { AmenityRuleError, type CreatePaidAmenityInput } from '../repositories/amenity-types';
+import {
+  logAmenityUsage,
   requestBoarderAmenityUsage,
   reviewAmenityUsage,
-  updatePaidAmenity,
-  updateTenancyAmenity,
-} from '../repositories';
+} from '../repositories/amenity-usage';
 
 import {
   isoDate,
@@ -274,8 +279,7 @@ export function registerAmenityRoutes(router: Hono<{ Bindings: Env }>) {
       return errorResponse(400, 'due_date must be YYYY-MM-DD');
     }
 
-    const quantity =
-      body.quantity !== undefined ? (positiveNumber(body.quantity) ?? 0) : 1;
+    const quantity = body.quantity !== undefined ? positiveNumber(body.quantity) ?? 0 : 1;
 
     if (quantity <= 0) {
       return errorResponse(400, 'quantity must be positive');
@@ -442,8 +446,8 @@ export function registerAmenityRoutes(router: Hono<{ Bindings: Env }>) {
           .map(value => routeId(String(value)))
           .filter((value): value is number => value !== null)
       : body.application_id !== undefined
-        ? [routeId(String(body.application_id))].filter((value): value is number => value !== null)
-        : [];
+      ? [routeId(String(body.application_id))].filter((value): value is number => value !== null)
+      : [];
 
     if (appIds.length === 0) {
       return errorResponse(400, 'Choose at least one active tenancy');
@@ -461,11 +465,15 @@ export function registerAmenityRoutes(router: Hono<{ Bindings: Env }>) {
         application_ids: appIds,
         quantity: body.quantity !== undefined ? Number(body.quantity) : null,
         previous_reading:
-          body.previous_reading !== undefined && body.previous_reading !== null && body.previous_reading !== ''
+          body.previous_reading !== undefined &&
+          body.previous_reading !== null &&
+          body.previous_reading !== ''
             ? Number(body.previous_reading)
             : null,
         current_reading:
-          body.current_reading !== undefined && body.current_reading !== null && body.current_reading !== ''
+          body.current_reading !== undefined &&
+          body.current_reading !== null &&
+          body.current_reading !== ''
             ? Number(body.current_reading)
             : null,
         due_date: dueDate ?? null,
@@ -562,8 +570,7 @@ export function registerAmenityRoutes(router: Hono<{ Bindings: Env }>) {
     }
 
     const body = await readJsonObject(c.req.raw);
-    const quantity =
-      body.quantity !== undefined ? (positiveNumber(body.quantity) ?? 0) : 1;
+    const quantity = body.quantity !== undefined ? positiveNumber(body.quantity) ?? 0 : 1;
 
     if (quantity <= 0) {
       return errorResponse(400, 'quantity must be positive');
