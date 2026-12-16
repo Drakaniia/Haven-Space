@@ -36,11 +36,11 @@
       "triggers": {
         "crons": ["0 17 * * *"]
       },
-      // Replace with your staging Hyperdrive config ID before running `pnpm cf:api:deploy:staging`.
+      // `haven-space-db-staging` Hyperdrive config: PlanetScale `haven-space-db` branch `staging`.
       "hyperdrive": [
         {
           "binding": "HYPERDRIVE",
-          "id": "00000000000000000000000000000000"
+          "id": "aa511ae6497448518e44ad3fa73b3ae6"
         }
       ]
     }
