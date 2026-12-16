@@ -7,7 +7,7 @@ import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Icon } from '../../../shared/ui/Icon';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { StatusBadge } from '../../../shared/ui/StatusBadge';
-import { getPaymentHistory } from '../payments.api';
+import { getPaymentHistory } from '../payment-tracker.api';
 import { useAuth } from '../../auth/auth-context';
 import { formatDateTime, formatPaymentDate, formatPeso, roomLabel } from '../payments';
 import { monitorStatusMeta } from '../payment-monitor';

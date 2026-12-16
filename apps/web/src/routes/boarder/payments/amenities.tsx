@@ -25,7 +25,7 @@ import {
   getBoarderAmenities,
   requestBoarderAmenity,
   requestBoarderAmenityUsage,
-} from '../../../features/payments/payments.api';
+} from '../../../features/payments/amenities.api';
 import { useAuth } from '../../../features/auth/auth-context';
 import { PAYMENTS_ERROR_HINT, formatPaymentDate, formatPeso } from '../../../features/payments/payments';
 import type { PaidAmenity } from '@haven-space/contracts/payments';

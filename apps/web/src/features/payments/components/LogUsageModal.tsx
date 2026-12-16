@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button } from '../../../shared/ui/Button';
 import { Field, TextInput } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
-import { logLandlordAmenityUsage } from '../payments.api';
+import { logLandlordAmenityUsage } from '../amenities.api';
 import { formatPeso, manilaToday } from '../payments';
 import type { AmenityBoarderOption, PaidAmenity } from '@haven-space/contracts/payments';
 import { defaultDueDatePlus3 } from './amenity-presets';

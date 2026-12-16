@@ -1,4 +1,4 @@
-import type { CreatePaidAmenityPayload } from '../payments.api';
+import type { CreatePaidAmenityPayload } from '../amenities.api';
 import { formatPeso } from '../payments';
 import type { AmenityBillingModel, PaidAmenity } from '@haven-space/contracts/payments';
 

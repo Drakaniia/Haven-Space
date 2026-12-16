@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button } from '../../../shared/ui/Button';
 import { Field, SelectInput, TextInput } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
-import { assignLandlordAmenity, updateAmenitySubscription } from '../payments.api';
+import { assignLandlordAmenity, updateAmenitySubscription } from '../amenities.api';
 import { formatPeso, manilaToday } from '../payments';
 import type {
   AmenityBoarderOption,

@@ -16,7 +16,8 @@ import { Icon } from '../../../shared/ui/Icon';
 import { PageHeader } from '../../../shared/ui/PageHeader';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
 import { getProperties } from '../../landlord/landlord.api';
-import { fetchLandlordPaymentsCsv, getPaymentTracker } from '../payments.api';
+import { fetchLandlordPaymentsCsv } from '../payments.api';
+import { getPaymentTracker } from '../payment-tracker.api';
 import { useAuth } from '../../auth/auth-context';
 import { formatPaymentDate, manilaToday, monthLabel } from '../payments';
 import {

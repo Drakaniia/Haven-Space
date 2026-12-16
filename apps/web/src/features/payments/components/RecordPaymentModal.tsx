@@ -5,11 +5,8 @@ import { Button } from '../../../shared/ui/Button';
 import { Field, SelectInput, TextArea, TextInput } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
 import { Spinner } from '../../../shared/ui/Spinner';
-import {
-  getPaymentHistory,
-  recordLandlordPayment,
-  uploadLandlordProof,
-} from '../payments.api';
+import { recordLandlordPayment, uploadLandlordProof } from '../payments.api';
+import { getPaymentHistory } from '../payment-tracker.api';
 import { prepareReceiptImage } from '../receipt-image';
 import {
   PAYMENT_METHODS,

@@ -10,7 +10,7 @@ import {
   rejectAmenityUsage,
   updateLandlordAmenity,
   type CreatePaidAmenityPayload,
-} from '../payments.api';
+} from '../amenities.api';
 import type { AmenityBillingModel, PaidAmenity } from '@haven-space/contracts/payments';
 import { AMENITY_ICON_OPTIONS, AMENITY_PRESETS } from './amenity-presets';
 
