@@ -11,7 +11,7 @@ import type { PaymentCharge, PropertyBillingSettings } from '@haven-space/contra
  */
 export const PAYMENTS_ERROR_HINT =
   'This usually means the API is running without the latest database migration. Run ' +
-  '`bun run --cwd apps/api migrate:local`, then try again.';
+  '`pnpm --filter @haven-space/api db:migrate`, then try again.';
 
 export const PAYMENT_METHODS = [
   { value: 'cash', label: 'Cash' },

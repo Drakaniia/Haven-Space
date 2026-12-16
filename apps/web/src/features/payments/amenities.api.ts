@@ -61,6 +61,17 @@ export function updateLandlordAmenity(
   );
 }
 
+export function deleteLandlordAmenity(
+  token: string,
+  amenityId: number
+): Promise<{ success: true; data: { id: number } }> {
+  return apiFetch(
+    base(),
+    `/api/landlord/payments/amenities/${amenityId}`,
+    jsonOptions(token, { method: 'DELETE' })
+  );
+}
+
 export function assignLandlordAmenity(
   token: string,
   propertyId: number,

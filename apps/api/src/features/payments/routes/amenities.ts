@@ -7,6 +7,7 @@ import { readJsonObject, type JsonRecord } from '../../../lib/validation';
 import type { AmenityBillingModel } from '@haven-space/contracts/payments';
 import {
   createPaidAmenities,
+  deletePaidAmenity,
   listLandlordPropertyAmenities,
   updatePaidAmenity,
 } from '../repositories/amenities';
@@ -209,6 +210,31 @@ export function registerAmenityRoutes(router: Hono<{ Bindings: Env }>) {
     }
 
     return jsonResponse({ success: true, data: updated });
+  });
+
+  router.delete('/api/landlord/payments/amenities/:amenityId', async c => {
+    const db = requireDb(c.env);
+    const user = await landlordUser(c);
+
+    if (user instanceof Response) {
+      return user;
+    }
+
+    const amenityId = routeId(c.req.param('amenityId'));
+    const result = amenityId ? await deletePaidAmenity(db, amenityId, user.user_id) : null;
+
+    if (!result) {
+      return errorResponse(404, 'Amenity not found');
+    }
+
+    if (result === 'in_use') {
+      return errorResponse(
+        409,
+        'This amenity has subscriptions, usage or charges. Archive it instead.'
+      );
+    }
+
+    return jsonResponse({ success: true, data: { id: amenityId } });
   });
 
   registerAmenitySubscriptionRoutes(router);
