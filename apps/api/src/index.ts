@@ -3,7 +3,7 @@ import { cors } from 'hono/cors';
 
 import type { Env } from './env';
 import { createHyperdriveDb } from './db';
-import { attachRequestDb, detachRequestDb } from './lib/db';
+import { runWithDb } from './lib/db';
 import { HttpError, jsonResponse, responseFromError } from './lib/http';
 import accountRoutes from './features/account/routes/account';
 import adminRoutes from './features/admin/routes/index';
@@ -87,11 +87,9 @@ const SIMULATION_ENVS = new Set(['local', 'test', 'development', 'dev']);
 app.use('*', async (c, next) => {
   if (!c.env.TEST_DB && c.env.HYPERDRIVE?.connectionString) {
     const { db, close } = createHyperdriveDb(c.env.HYPERDRIVE.connectionString);
-    attachRequestDb(c.env, db);
     try {
-      await next();
+      await runWithDb(db, next);
     } finally {
-      detachRequestDb(c.env);
       try {
         c.executionCtx.waitUntil(close());
       } catch {
