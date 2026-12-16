@@ -43,6 +43,22 @@ export const roommateProfiles = pgTable(
     social: text('social').notNull().default('balanced'),
     other_habits: text('other_habits').notNull().default(''),
     about_me: text('about_me').notNull().default(''),
+    // Issue #112: social profile. Nullable lifestyle answers mean "not shared";
+    // nullable preferred_* columns mean "no preference".
+    availability_status: text('availability_status').notNull().default('looking_for_roommate'),
+    show_age: boolean('show_age').notNull().default(true),
+    show_gender: boolean('show_gender').notNull().default(true),
+    drinking: text('drinking'),
+    visitors: text('visitors'),
+    pets: text('pets'),
+    cooking: text('cooking'),
+    interests: text('interests')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    preferred_sleep_schedule: text('preferred_sleep_schedule'),
+    preferred_cleanliness: text('preferred_cleanliness'),
+    preferred_environment: text('preferred_environment'),
     is_active: boolean('is_active').notNull().default(true),
     is_discoverable: boolean('is_discoverable').notNull().default(true),
     hidden_at: timestamp('hidden_at', { withTimezone: true, mode: 'string' }),
@@ -78,7 +94,10 @@ export const roommateProfiles = pgTable(
       'roommate_profiles_cleanliness_check',
       sql`${t.cleanliness} IN ('very', 'moderate', 'flexible')`
     ),
-    check('roommate_profiles_smoking_check', sql`${t.smoking} IN ('smoker', 'non_smoker')`),
+    check(
+      'roommate_profiles_smoking_check',
+      sql`${t.smoking} IN ('smoker', 'non_smoker', 'prefer_not_to_say')`
+    ),
     check(
       'roommate_profiles_environment_check',
       sql`${t.environment} IN ('quiet', 'moderate', 'flexible')`
@@ -86,6 +105,38 @@ export const roommateProfiles = pgTable(
     check(
       'roommate_profiles_social_check',
       sql`${t.social} IN ('introverted', 'balanced', 'outgoing')`
+    ),
+    check(
+      'roommate_profiles_availability_check',
+      sql`${t.availability_status} IN ('looking_for_room', 'looking_for_roommate', 'currently_boarding', 'open_to_relocation', 'not_looking')`
+    ),
+    check(
+      'roommate_profiles_drinking_check',
+      sql`${t.drinking} IN ('never', 'occasionally', 'frequently', 'prefer_not_to_say')`
+    ),
+    check(
+      'roommate_profiles_visitors_check',
+      sql`${t.visitors} IN ('rarely', 'sometimes', 'frequently')`
+    ),
+    check(
+      'roommate_profiles_pets_check',
+      sql`${t.pets} IN ('likes_pets', 'dislikes_pets', 'has_pets', 'no_preference')`
+    ),
+    check(
+      'roommate_profiles_cooking_check',
+      sql`${t.cooking} IN ('frequently', 'sometimes', 'rarely')`
+    ),
+    check(
+      'roommate_profiles_pref_sleep_check',
+      sql`${t.preferred_sleep_schedule} IN ('early', 'night', 'flexible')`
+    ),
+    check(
+      'roommate_profiles_pref_cleanliness_check',
+      sql`${t.preferred_cleanliness} IN ('very', 'moderate', 'flexible')`
+    ),
+    check(
+      'roommate_profiles_pref_environment_check',
+      sql`${t.preferred_environment} IN ('quiet', 'moderate', 'flexible')`
     ),
     index('idx_roommate_profiles_discover').on(t.is_active, t.is_discoverable, t.hidden_at),
   ]
@@ -108,6 +159,27 @@ export const roommateBlocks = pgTable(
     primaryKey({ columns: [t.blocker_id, t.blocked_id] }),
     check('roommate_blocks_self_check', sql`${t.blocker_id} <> ${t.blocked_id}`),
     index('idx_roommate_blocks_blocked').on(t.blocked_id),
+  ]
+);
+
+/** Bookmarks (issue #112 §8): private to the saver, never notified. */
+export const roommateSavedProfiles = pgTable(
+  'roommate_saved_profiles',
+  {
+    user_id: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    saved_user_id: integer('saved_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    created_at: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .notNull()
+      .defaultNow(),
+  },
+  t => [
+    primaryKey({ columns: [t.user_id, t.saved_user_id] }),
+    check('roommate_saved_profiles_self_check', sql`${t.user_id} <> ${t.saved_user_id}`),
+    index('idx_roommate_saved_profiles_saved').on(t.saved_user_id),
   ]
 );
 

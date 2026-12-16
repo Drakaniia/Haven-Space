@@ -8,6 +8,13 @@
       "when": 1797425662947,
       "tag": "0000_initial_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797435743076,
+      "tag": "0001_roommate_social_profiles",
+      "breakpoints": true
     }
   ]
 }

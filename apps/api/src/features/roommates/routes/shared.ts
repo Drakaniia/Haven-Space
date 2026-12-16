@@ -104,6 +104,63 @@ function flag(body: JsonRecord, field: string, fallback: boolean): boolean {
   return typeof body[field] === 'boolean' ? body[field] : fallback;
 }
 
+/** A nullable choice: missing, null or '' means "not shared" / "no preference". */
+function optionalChoice<T extends string>(
+  body: JsonRecord,
+  field: string,
+  options: readonly T[]
+): T | null {
+  const value = body[field];
+  return value === undefined || value === null || value === ''
+    ? null
+    : choice(body, field, options);
+}
+
+export const MAX_INTERESTS = 20;
+const MAX_INTEREST_LENGTH = 30;
+
+/** Trimmed, de-duplicated (case-insensitive) list of short interest tags. */
+function interests(body: JsonRecord): string[] {
+  const value = body.interests ?? [];
+
+  if (!Array.isArray(value)) {
+    throw badField('interests', 'interests must be a list');
+  }
+
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const entry of value) {
+    const tag = typeof entry === 'string' ? entry.trim().replace(/\s+/g, ' ') : '';
+
+    if (!tag || tag.length > MAX_INTEREST_LENGTH) {
+      throw badField('interests', `each interest must be 1 to ${MAX_INTEREST_LENGTH} characters`);
+    }
+
+    if (!seen.has(tag.toLowerCase())) {
+      seen.add(tag.toLowerCase());
+      result.push(tag);
+    }
+  }
+
+  if (result.length > MAX_INTERESTS) {
+    throw badField('interests', `choose at most ${MAX_INTERESTS} interests`);
+  }
+
+  return result;
+}
+
+const SLEEP = ['early', 'night', 'flexible'] as const;
+const CLEANLINESS = ['very', 'moderate', 'flexible'] as const;
+const ENVIRONMENT = ['quiet', 'moderate', 'flexible'] as const;
+export const AVAILABILITY = [
+  'looking_for_room',
+  'looking_for_roommate',
+  'currently_boarding',
+  'open_to_relocation',
+  'not_looking',
+] as const;
+
 function isIsoDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 }
@@ -125,7 +182,7 @@ export function ageFrom(birthDate: string, now: Date = new Date()): number {
 
 const MAX_BUDGET = 1_000_000;
 
-/** Server-side validation for the whole profile form (issue #101 §10). */
+/** Server-side validation for the whole profile form (issues #101 §10, #112). */
 export function parseProfileInput(body: JsonRecord, now: Date = new Date()): RoommateProfileInput {
   const birthDate = text(body, 'birth_date', 10, true);
 
@@ -179,15 +236,39 @@ export function parseProfileInput(body: JsonRecord, now: Date = new Date()): Roo
       'any',
     ] as const),
     max_roommates: wholeNumber(body, 'max_roommates', 1, 10),
-    sleep_schedule: choice(body, 'sleep_schedule', ['early', 'night', 'flexible'] as const),
-    cleanliness: choice(body, 'cleanliness', ['very', 'moderate', 'flexible'] as const),
-    smoking: choice(body, 'smoking', ['smoker', 'non_smoker'] as const),
+    sleep_schedule: choice(body, 'sleep_schedule', SLEEP),
+    cleanliness: choice(body, 'cleanliness', CLEANLINESS),
+    smoking: choice(body, 'smoking', ['smoker', 'non_smoker', 'prefer_not_to_say'] as const),
     smoking_strict: flag(body, 'smoking_strict', false),
-    environment: choice(body, 'environment', ['quiet', 'moderate', 'flexible'] as const),
+    environment: choice(body, 'environment', ENVIRONMENT),
     social: choice(body, 'social', ['introverted', 'balanced', 'outgoing'] as const),
     other_habits: text(body, 'other_habits', 500, false),
     about_me: text(body, 'about_me', 1000, false),
     is_discoverable: flag(body, 'is_discoverable', true),
+    availability_status:
+      body.availability_status === undefined
+        ? 'looking_for_roommate'
+        : choice(body, 'availability_status', AVAILABILITY),
+    show_age: flag(body, 'show_age', true),
+    show_gender: flag(body, 'show_gender', true),
+    drinking: optionalChoice(body, 'drinking', [
+      'never',
+      'occasionally',
+      'frequently',
+      'prefer_not_to_say',
+    ] as const),
+    visitors: optionalChoice(body, 'visitors', ['rarely', 'sometimes', 'frequently'] as const),
+    pets: optionalChoice(body, 'pets', [
+      'likes_pets',
+      'dislikes_pets',
+      'has_pets',
+      'no_preference',
+    ] as const),
+    cooking: optionalChoice(body, 'cooking', ['frequently', 'sometimes', 'rarely'] as const),
+    interests: interests(body),
+    preferred_sleep_schedule: optionalChoice(body, 'preferred_sleep_schedule', SLEEP),
+    preferred_cleanliness: optionalChoice(body, 'preferred_cleanliness', CLEANLINESS),
+    preferred_environment: optionalChoice(body, 'preferred_environment', ENVIRONMENT),
   };
 }
 
@@ -212,22 +293,33 @@ export function linkFor(
   };
 }
 
+const EXCERPT_LENGTH = 160;
+
+function excerpt(value: string): string {
+  const flat = value.trim().replace(/\s+/g, ' ');
+  return flat.length > EXCERPT_LENGTH ? `${flat.slice(0, EXCERPT_LENGTH - 1).trimEnd()}…` : flat;
+}
+
 /**
  * What another boarder may see. Never includes email, phone, address or the
- * exact birth date (issue #101 §4/§10): age only.
+ * exact birth date (issue #101 §4/§10): age only. Age, gender and photo are
+ * dropped here, not in the UI, when the owner hides them (issue #112 §9).
  */
 export function publicProfile(
   profile: RoommateProfileRow,
   match: MatchResult,
   link: RoommateLink | null,
-  full: boolean
+  full: boolean,
+  saved: boolean
 ) {
   const card = {
     user_id: profile.user_id,
     display_name: profile.display_name,
-    age: ageFrom(profile.birth_date),
-    gender: profile.gender,
+    age: profile.show_age ? ageFrom(profile.birth_date) : null,
+    gender: profile.show_gender ? profile.gender : null,
     occupation_type: profile.occupation_type,
+    school_or_workplace: profile.school_or_workplace,
+    availability_status: profile.availability_status,
     photo_url: profile.show_photo ? profile.avatar_url : null,
     preferred_city: profile.preferred_city,
     budget_min: profile.budget_min,
@@ -238,10 +330,13 @@ export function publicProfile(
     smoking: profile.smoking,
     environment: profile.environment,
     social: profile.social,
+    interests: profile.interests ?? [],
+    about_excerpt: excerpt(profile.about_me),
     compatibility: match.score,
     reasons: match.reasons,
     differences: match.differences,
     link,
+    saved,
   };
 
   if (!full) {
@@ -256,5 +351,15 @@ export function publicProfile(
     max_roommates: profile.max_roommates,
     other_habits: profile.other_habits,
     about_me: profile.about_me,
+    drinking: profile.drinking ?? null,
+    visitors: profile.visitors ?? null,
+    pets: profile.pets ?? null,
+    cooking: profile.cooking ?? null,
+    preferred_sleep_schedule: profile.preferred_sleep_schedule ?? null,
+    preferred_cleanliness: profile.preferred_cleanliness ?? null,
+    preferred_environment: profile.preferred_environment ?? null,
+    smoking_strict: Boolean(profile.smoking_strict),
+    breakdown: match.breakdown,
+    shared_interests: match.shared_interests,
   };
 }

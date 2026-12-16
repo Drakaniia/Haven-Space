@@ -8,9 +8,12 @@ import { readJsonObject } from '../../../lib/validation';
 import {
   findRoommateAccountDefaults,
   findRoommateProfile,
+  deleteSavedRoommate,
   findViewableProfile,
+  insertSavedRoommate,
   listActiveLinksForUser,
   listDiscoverableProfiles,
+  listSavedRoommateIds,
   setRoommateProfileFlags,
   upsertRoommateProfile,
   type DiscoverFilters,
@@ -128,18 +131,26 @@ export function registerProfileRoutes(routes: Hono<{ Bindings: Env }>) {
       environment: queryChoice(c.req.query('environment'), ['quiet', 'moderate', 'flexible']),
       social: queryChoice(c.req.query('social'), ['introverted', 'balanced', 'outgoing']),
       smoking: queryChoice(c.req.query('smoking'), ['smoker', 'non_smoker']),
+      savedOnly: c.req.query('saved') === '1',
     };
     const sort = queryChoice(c.req.query('sort'), SORTS) ?? 'compatibility';
-    const [candidates, links] = await Promise.all([
+    const [candidates, links, saved] = await Promise.all([
       listDiscoverableProfiles(db, user.user_id, filters),
       listActiveLinksForUser(db, user.user_id),
+      listSavedRoommateIds(db, user.user_id),
     ]);
 
     const cards = candidates
       .map(profile => ({ profile, match: computeMatch(viewer, profile) }))
       .filter(({ match }) => match.eligible)
       .map(({ profile, match }) =>
-        publicProfile(profile, match, linkFor(links.get(profile.user_id), user.user_id), false)
+        publicProfile(
+          profile,
+          match,
+          linkFor(links.get(profile.user_id), user.user_id),
+          false,
+          saved.has(profile.user_id)
+        )
       );
 
     const sorters: Record<
@@ -168,7 +179,10 @@ export function registerProfileRoutes(routes: Hono<{ Bindings: Env }>) {
     }
 
     const match = computeMatch(viewer, profile);
-    const links = await listActiveLinksForUser(db, user.user_id);
+    const [links, saved] = await Promise.all([
+      listActiveLinksForUser(db, user.user_id),
+      listSavedRoommateIds(db, user.user_id),
+    ]);
     const link = linkFor(links.get(targetId), user.user_id);
 
     // An existing request or connection keeps the profile visible even if
@@ -177,6 +191,32 @@ export function registerProfileRoutes(routes: Hono<{ Bindings: Env }>) {
       throw new HttpError(404, 'Roommate profile not found');
     }
 
-    return jsonResponse({ data: publicProfile(profile, match, link, true) });
+    return jsonResponse({ data: publicProfile(profile, match, link, true, saved.has(targetId)) });
+  });
+
+  /** Bookmark (issue #112 §8): private, idempotent, and never notifies the owner. */
+  routes.put('/api/roommates/saved/:userId', async c => {
+    const db = requireDb(c.env);
+    const user = await requireBoarder(c);
+    const targetId = requireRouteId(c.req.param('userId'));
+    const viewer = await requireOwnProfile(db, user.user_id);
+    const profile = await findViewableProfile(db, user.user_id, targetId);
+
+    // Same visibility rule as opening the profile, so saving reveals nothing new.
+    if (!profile || !computeMatch(viewer, profile).eligible) {
+      throw new HttpError(404, 'Roommate profile not found');
+    }
+
+    await insertSavedRoommate(db, user.user_id, targetId);
+    return jsonResponse({ data: { user_id: targetId, saved: true } });
+  });
+
+  routes.delete('/api/roommates/saved/:userId', async c => {
+    const db = requireDb(c.env);
+    const user = await requireBoarder(c);
+    const targetId = requireRouteId(c.req.param('userId'));
+
+    await deleteSavedRoommate(db, user.user_id, targetId);
+    return jsonResponse({ data: { user_id: targetId, saved: false } });
   });
 }
