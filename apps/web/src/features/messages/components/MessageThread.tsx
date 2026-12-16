@@ -7,7 +7,6 @@ import {
   inquiryDraft,
   latestMessageId,
   messagesPath,
-  relativeTime,
   REPORT_REASONS,
 } from '../messages';
 import { ApiRequestError } from '../../../shared/api/http';
@@ -25,16 +24,14 @@ import type {
   MessageThread as MessageThreadRow,
   ThreadMessage,
 } from '@haven-space/contracts/messages';
-import { Avatar } from '../../../shared/ui/Avatar';
 import { Button } from '../../../shared/ui/Button';
-import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { Field, SelectInput, TextArea } from '../../../shared/ui/Field';
-import { Modal } from '../../../shared/ui/Modal';
-import { Skeleton } from '../../../shared/ui/Skeleton';
 import { Spinner } from '../../../shared/ui/Spinner';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
 import { MessageComposer } from './MessageComposer';
+import { MessageThreadGroups } from './MessageThreadGroups';
+import { MessageThreadHeader } from './MessageThreadHeader';
+import { MessageThreadReportModal } from './MessageThreadReportModal';
 
 interface PendingMessage extends ThreadMessage {
   pending: true;
@@ -298,67 +295,16 @@ export function MessageThread({
         <span aria-hidden="true">←</span> All conversations
       </Link>
 
-      <header className="flex items-start justify-between gap-3 border-b border-border bg-surface px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar
-            user={{
-              avatar_url: row.counterpart_avatar_url,
-              first_name: row.counterpart_first_name,
-              last_name: row.counterpart_last_name,
-            }}
-            size={40}
-          />
-          <div className="min-w-0">
-            <h2 className="truncate font-semibold text-ink">{title}</h2>
-            {originPropertyTitle ? (
-              <p className="truncate text-xs text-gray-ink">About {originPropertyTitle}</p>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="relative shrink-0">
-          <button
-            type="button"
-            aria-label="Conversation actions"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(value => !value)}
-            onKeyDown={event => {
-              if (event.key === 'Escape') setMenuOpen(false);
-            }}
-            className="rounded-full px-2 py-1 text-lg leading-none text-gray-ink hover:bg-subtle"
-          >
-            ⋯
-          </button>
-          {menuOpen ? (
-            <div className="absolute right-0 z-30 mt-1 w-56 rounded-lg border border-border bg-surface py-1 shadow-lg">
-              <button
-                type="button"
-                className="block w-full px-3 py-2 text-left text-sm text-gray-ink hover:bg-subtle"
-                onClick={() => block.mutate(row.blocked_by_me !== 1)}
-              >
-                {row.blocked_by_me === 1 ? 'Unblock this person' : 'Block this person'}
-              </button>
-              <button
-                type="button"
-                className="block w-full px-3 py-2 text-left text-sm text-gray-ink hover:bg-subtle"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setReportOpen(true);
-                }}
-              >
-                Report conversation
-              </button>
-              <button
-                type="button"
-                className="block w-full px-3 py-2 text-left text-sm text-error-ink hover:bg-error-tint"
-                onClick={() => remove.mutate()}
-              >
-                Delete for me
-              </button>
-            </div>
-          ) : null}
-        </div>
-      </header>
+      <MessageThreadHeader
+        row={row}
+        title={title}
+        originPropertyTitle={originPropertyTitle}
+        menuOpen={menuOpen}
+        setMenuOpen={setMenuOpen}
+        setReportOpen={setReportOpen}
+        block={block}
+        remove={remove}
+      />
 
       <p aria-live="polite" className="sr-only">
         {announcement}
@@ -379,70 +325,7 @@ export function MessageThread({
           </div>
         ) : null}
 
-        {groups.length === 0 ? (
-          <p className="py-8 text-center text-sm text-gray-ink">
-            No messages yet — say hello to {title}.
-          </p>
-        ) : (
-          groups.map(group => (
-            <section key={group.key}>
-              <p className="mb-3 text-center text-xs font-medium uppercase tracking-wider text-muted">
-                {group.label}
-              </p>
-              <ul className="space-y-3">
-                {group.messages.map(message => {
-                  const mine = message.sender_id === me;
-                  const chipTitle = message.property_id
-                    ? payload.properties[String(message.property_id)]
-                    : null;
-
-                  return (
-                    <li
-                      key={message.id}
-                      className={`flex ${mine ? 'justify-end' : 'justify-start'}`}
-                    >
-                      <div
-                        className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm shadow-card ${
-                          mine ? 'bg-mint text-ink' : 'bg-surface text-ink'
-                        } ${'pending' in message ? 'opacity-60' : ''}`}
-                      >
-                        {chipTitle ? (
-                          <p className="mb-1 inline-block rounded-full bg-subtle px-2 py-0.5 text-[11px] text-gray-ink">
-                            {chipTitle}
-                          </p>
-                        ) : null}
-                        {message.body ? (
-                          <p className="whitespace-pre-wrap break-words">{message.body}</p>
-                        ) : null}
-                        {message.attachments.length > 0 ? (
-                          <ul className="mt-2 flex flex-wrap gap-2">
-                            {message.attachments.map((attachment, index) => (
-                              <li key={`${message.id}-${index}`}>
-                                <a href={attachment.url} target="_blank" rel="noreferrer">
-                                  <img
-                                    src={attachment.url}
-                                    alt={`Attached image ${index + 1}`}
-                                    className="h-28 w-28 rounded-lg object-cover"
-                                  />
-                                </a>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                        <p
-                          className="mt-1 text-right text-[11px] text-gray-ink"
-                          title={new Date(message.created_at).toLocaleString()}
-                        >
-                          {'pending' in message ? 'Sending…' : relativeTime(message.created_at)}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))
-        )}
+        <MessageThreadGroups groups={groups} title={title} me={me} payload={payload} />
       </div>
 
       <div className="border-t border-border bg-surface/60 p-3">
@@ -481,59 +364,15 @@ export function MessageThread({
         )}
       </div>
 
-      <Modal open={reportOpen} title="Report conversation" onClose={() => setReportOpen(false)}>
-        <div className="flex flex-col gap-4">
-          <Field label="What is wrong?" htmlFor="report_reason">
-            <SelectInput
-              id="report_reason"
-              value={reportReason}
-              onChange={event => setReportReason(event.target.value)}
-            >
-              {REPORT_REASONS.map(reason => (
-                <option key={reason.value} value={reason.value}>
-                  {reason.label}
-                </option>
-              ))}
-            </SelectInput>
-          </Field>
-          <Field label="Anything to add? (optional)" htmlFor="report_details">
-            <TextArea
-              id="report_details"
-              rows={3}
-              maxLength={500}
-              value={reportDetails}
-              onChange={event => setReportDetails(event.target.value)}
-            />
-          </Field>
-          <p className="text-xs text-gray-ink">
-            Reports are reviewed by our team. Admins see that a report exists — never your messages.
-          </p>
-          <Button type="button" disabled={report.isPending} onClick={() => report.mutate()}>
-            {report.isPending ? 'Submitting…' : 'Submit report'}
-          </Button>
-        </div>
-      </Modal>
-    </div>
-  );
-}
-
-/** Skeleton used while the inbox decides which thread to show. */
-export function EmptyThreadPane() {
-  return (
-    <EmptyState
-      icon="chat"
-      title="Select a conversation"
-      description="Pick a conversation on the left, or contact a landlord from a listing."
-    />
-  );
-}
-
-export function ThreadSkeleton() {
-  return (
-    <div className="space-y-3 rounded-2xl border border-border bg-surface p-4">
-      <Skeleton className="h-4 w-1/3" />
-      <Skeleton className="h-3 w-2/3" />
-      <Skeleton className="h-16 w-full" />
+      <MessageThreadReportModal
+        reportOpen={reportOpen}
+        setReportOpen={setReportOpen}
+        reportReason={reportReason}
+        setReportReason={setReportReason}
+        reportDetails={reportDetails}
+        setReportDetails={setReportDetails}
+        report={report}
+      />
     </div>
   );
 }

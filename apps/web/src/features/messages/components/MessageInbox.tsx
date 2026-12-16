@@ -6,7 +6,8 @@ import { ApiRequestError } from '../../../shared/api/http';
 import { useAuth } from '../../auth/auth-context';
 import { PageHeader } from '../../../shared/ui/PageHeader';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
-import { EmptyThreadPane, MessageThread } from './MessageThread';
+import { MessageThread } from './MessageThread';
+import { EmptyThreadPane } from './ThreadPlaceholders';
 import { ThreadList } from './ThreadList';
 
 /**
