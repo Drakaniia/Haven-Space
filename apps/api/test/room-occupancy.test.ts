@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import app from '../src/index';
 import type { Env } from '../src/env';
-import { freeRoom, occupyRoom } from '../src/features/applications/repositories/applications';
+import { freeRoom, occupyRoom } from '../src/features/applications/repositories/application-writes';
 
 /**
  * Per-room occupancy (spec `create-listing-room-details` R9) is SQL-level

@@ -1,4 +1,4 @@
-import { freeRoom } from '../../applications/repositories/applications';
+import { freeRoom } from '../../applications/repositories/application-writes';
 import { cancelTenancyAmenitiesForApplications } from '../../payments/repositories/amenities';
 import { formatLongDate } from './helpers';
 import {

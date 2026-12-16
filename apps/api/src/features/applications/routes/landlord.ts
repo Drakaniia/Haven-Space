@@ -5,12 +5,11 @@ import { canTransition } from '../application-status';
 import { authenticateUser, authorizeUser } from '../../../lib/auth';
 import { requireD1 } from '../../../lib/d1';
 import { errorResponse, jsonResponse } from '../../../lib/http';
+import { updateApplicationStatus, verifyBoarderEmail } from '../repositories/application-writes';
 import {
   findApplicationById,
   listLandlordApplications,
   listLinkedApplications,
-  updateApplicationStatus,
-  verifyBoarderEmail,
 } from '../repositories/applications';
 import {
   canAccessApplication,

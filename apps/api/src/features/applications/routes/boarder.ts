@@ -9,15 +9,17 @@ import {
   cancelOtherBoarderApplications,
   confirmApplicationBooking,
   createApplication,
-  findApplicationById,
-  findApplicationRoom,
-  findExistingApplicationForRoom,
   hardDeleteApplication,
-  listBoarderApplications,
-  listLinkedApplications,
   occupyRoom,
   softDeleteApplication,
   updateBoarderStatus,
+} from '../repositories/application-writes';
+import {
+  findApplicationById,
+  findApplicationRoom,
+  findExistingApplicationForRoom,
+  listBoarderApplications,
+  listLinkedApplications,
 } from '../repositories/applications';
 import { generateScheduleForApplication } from '../../payments/repositories';
 import { insertNotification } from '../../payments/repositories/notify';

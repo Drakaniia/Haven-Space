@@ -6,9 +6,9 @@ import { HttpError, jsonResponse } from '../../../lib/http';
 import { readJsonObject } from '../../../lib/validation';
 import {
   createLinkedApplications,
-  findExistingApplicationForRoom,
   hardDeleteApplication,
-} from '../../applications/repositories/applications';
+} from '../../applications/repositories/application-writes';
+import { findExistingApplicationForRoom } from '../../applications/repositories/applications';
 import { isNotificationMuted } from '../../account/repositories/notification-preferences';
 import { insertNotification } from '../../payments/repositories/notify';
 import {
