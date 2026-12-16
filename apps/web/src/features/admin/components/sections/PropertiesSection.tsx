@@ -21,33 +21,23 @@ import { ConfirmDialog } from '../../../../shared/ui/ConfirmDialog';
 import { Skeleton } from '../../../../shared/ui/Skeleton';
 import { StatusBadge } from '../../../../shared/ui/StatusBadge';
 import { AdminSection } from '../AdminSection';
-import {
-  FilterChips,
-  NoMatches,
-  SearchField,
-  TableToolbar,
-  countBy,
-  matchesQuery,
-  resultCount,
-} from '../AdminToolbar';
-import { BULK_SELECT_CLASSES, BulkActionBar } from '../BulkActionBar';
+import { NoMatches, SearchField, TableToolbar, countBy, resultCount } from '../AdminToolbar';
+import { BulkActionBar } from '../BulkActionBar';
 import { ToolbarSkeleton } from '../AdminSkeletons';
 import type { PushToast } from '../sections';
+import {
+  BulkPropertyActionSelect,
+  ModerationFilterChips,
+  PropertyModerationActions,
+  filterModerationRows,
+  type ModerationFilter,
+} from './PropertyModerationControls';
 
 type PendingConfirm = {
   title: string;
   message: ReactNode;
   confirmLabel: string;
   run: () => void;
-};
-
-type ModerationFilter = 'all' | 'pending_review' | 'published' | 'flagged' | 'rejected';
-
-/** The moderation status each action produces, so a card never offers a no-op. */
-const ACTION_RESULT: Record<string, string> = {
-  publish: 'published',
-  reject: 'rejected',
-  flag: 'flagged',
 };
 
 /**
@@ -118,22 +108,12 @@ export function PropertiesSection({ token, push }: { token: string; push: PushTo
   const overCap = selected.size > 100;
   const rows = properties.data?.data ?? [];
 
-  const moderationCounts = useMemo(() => countBy(rows, row => row.listing_moderation_status), [rows]);
+  const moderationCounts = useMemo(
+    () => countBy(rows, row => row.listing_moderation_status),
+    [rows]
+  );
   const visible = useMemo(
-    () =>
-      rows.filter(
-        row =>
-          (moderation === 'all' || row.listing_moderation_status === moderation) &&
-          matchesQuery(
-            query,
-            row.title,
-            `${row.landlord_first} ${row.landlord_last}`,
-            row.landlord_email,
-            row.address,
-            row.city,
-            row.province
-          )
-      ),
+    () => filterModerationRows(rows, moderation, query),
     [rows, moderation, query]
   );
   const visibleIds = new Set(visible.map(row => row.id));
@@ -201,44 +181,14 @@ export function PropertiesSection({ token, push }: { token: string; push: PushTo
   }
 
   function cardActions(row: AdminPropertyRow) {
-    const offers = (action: string) => ACTION_RESULT[action] !== row.listing_moderation_status;
     const busy = patchProperty.isPending && patchProperty.variables?.propertyId === row.id;
     return (
-      <>
-        {offers('publish') ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy || selectMode}
-            aria-label={`Publish ${row.title}`}
-            onClick={() => requestAction(row, 'publish')}
-          >
-            Publish
-          </Button>
-        ) : null}
-        {offers('reject') ? (
-          <Button
-            variant="dangerGhost"
-            size="sm"
-            disabled={busy || selectMode}
-            aria-label={`Reject ${row.title}`}
-            onClick={() => requestAction(row, 'reject')}
-          >
-            Reject
-          </Button>
-        ) : null}
-        {offers('flag') ? (
-          <Button
-            variant="warningGhost"
-            size="sm"
-            disabled={busy || selectMode}
-            aria-label={`Flag ${row.title}`}
-            onClick={() => requestAction(row, 'flag')}
-          >
-            Flag
-          </Button>
-        ) : null}
-      </>
+      <PropertyModerationActions
+        row={row}
+        busy={busy}
+        selectMode={selectMode}
+        requestAction={requestAction}
+      />
     );
   }
 
@@ -290,21 +240,10 @@ export function PropertiesSection({ token, push }: { token: string; push: PushTo
             value={query}
             onChange={setQuery}
           />
-          <FilterChips<ModerationFilter>
-            label="Filter by moderation status"
-            value={moderation}
-            onChange={setModeration}
-            options={[
-              { value: 'all', label: 'All' },
-              {
-                value: 'pending_review',
-                label: 'Pending review',
-                count: moderationCounts.pending_review ?? 0,
-              },
-              { value: 'published', label: 'Published', count: moderationCounts.published ?? 0 },
-              { value: 'flagged', label: 'Flagged', count: moderationCounts.flagged ?? 0 },
-              { value: 'rejected', label: 'Rejected', count: moderationCounts.rejected ?? 0 },
-            ]}
+          <ModerationFilterChips
+            moderation={moderation}
+            setModeration={setModeration}
+            moderationCounts={moderationCounts}
           />
         </TableToolbar>
       }
@@ -362,16 +301,7 @@ export function PropertiesSection({ token, push }: { token: string; push: PushTo
           }}
           actionLabel="Action"
           actionControl={
-            <select
-              aria-label="Bulk property action"
-              value={bulkAction}
-              onChange={event => setBulkAction(event.target.value)}
-              className={BULK_SELECT_CLASSES}
-            >
-              <option value="publish">publish</option>
-              <option value="reject">reject</option>
-              <option value="flag">flag</option>
-            </select>
+            <BulkPropertyActionSelect bulkAction={bulkAction} setBulkAction={setBulkAction} />
           }
         />
       )}
