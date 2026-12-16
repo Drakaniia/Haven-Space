@@ -6,9 +6,21 @@
  * meaningful location. Keeping the location and zoom in one module means the pin, the zoom and
  * the page copy can only change together — prefer these constants over literal map URLs.
  *
- * Every map in the app is OpenStreetMap: the embeds below, the listing-detail embed and the
- * Leaflet location picker. No map provider API key is needed.
+ * Every static map embed (`MapEmbed`, listing detail) uses OpenStreetMap. Interactive maps
+ * (`ListingMap`, `LocationPicker`) use Mapbox GL JS and Geocoding API v6 (`VITE_MAPBOX_ACCESS_TOKEN`).
  */
+
+export const DEFAULT_MAPBOX_STYLE = 'mapbox://styles/mapbox/streets-v12';
+
+export function getMapboxAccessToken(): string {
+  const token = (import.meta.env?.VITE_MAPBOX_ACCESS_TOKEN as string | undefined) ?? '';
+  return token.trim();
+}
+
+export function getMapboxStyle(): string {
+  const style = (import.meta.env?.VITE_MAPBOX_STYLE as string | undefined) ?? '';
+  return style.trim() || DEFAULT_MAPBOX_STYLE;
+}
 
 /** The place every embedded map pins. Also used in the map pages' copy. */
 export const MAP_LOCATION_QUERY = 'Malaybalay, Bukidnon';
@@ -119,41 +131,45 @@ export interface PickedAddress {
   province: string;
 }
 
-interface NominatimAddress {
-  house_number?: string;
-  road?: string;
-  neighbourhood?: string;
-  suburb?: string;
-  village?: string;
-  hamlet?: string;
-  quarter?: string;
-  city?: string;
-  town?: string;
-  municipality?: string;
-  county?: string;
-  province?: string;
-  state?: string;
-  region?: string;
+export interface MapboxGeocodeFeature {
+  geometry?: { coordinates?: [number, number] };
+  properties?: {
+    name?: string;
+    context?: {
+      address?: { name?: string; address_number?: string; street_name?: string };
+      street?: { name?: string };
+      neighborhood?: { name?: string };
+      locality?: { name?: string };
+      place?: { name?: string };
+      district?: { name?: string };
+      region?: { name?: string };
+    };
+  };
 }
 
 /**
- * A Nominatim reverse-geocode result as the form's street/city/province. Philippine
- * results put the barangay in `village`/`suburb`/`quarter`, the city in `city` or
- * `town`, and the province in `province` or `state` (with `region` a level above).
+ * A Mapbox Geocoding API v6 feature as the form's street/city/province. Philippine results put
+ * the barangay in `neighborhood`/`locality`, the city in `place`, and the province in `district`
+ * or `region`.
  */
-export function addressFromNominatim(result: { address?: NominatimAddress } | null): PickedAddress {
-  const a = result?.address ?? {};
-  const street = [
-    [a.house_number, a.road].filter(Boolean).join(' '),
-    a.quarter ?? a.neighbourhood ?? a.suburb ?? a.village ?? a.hamlet,
-  ]
-    .filter(Boolean)
-    .join(', ');
+export function addressFromMapboxFeature(
+  feature: MapboxGeocodeFeature | null | undefined
+): PickedAddress {
+  const ctx = feature?.properties?.context;
+  const addressLine =
+    ctx?.address?.name ||
+    [ctx?.address?.address_number, ctx?.address?.street_name ?? ctx?.street?.name]
+      .filter(Boolean)
+      .join(' ');
+  const barangay = ctx?.neighborhood?.name ?? ctx?.locality?.name ?? '';
+  const streetParts = [addressLine, barangay].filter(
+    (part, idx, arr) => Boolean(part) && (idx === 0 || !arr[0].toLowerCase().includes(part.toLowerCase()))
+  );
 
   return {
-    street,
-    city: a.city ?? a.town ?? a.municipality ?? a.county ?? '',
-    province: a.province ?? a.state ?? a.region ?? '',
+    street: streetParts.join(', '),
+    city: ctx?.place?.name ?? '',
+    province: ctx?.district?.name ?? ctx?.region?.name ?? '',
   };
 }
 

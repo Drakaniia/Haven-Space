@@ -34,7 +34,7 @@ export function FindARoomContent({
   const [view, setView] = useState<'map' | 'grid'>('map');
   // The listing whose card is hovered or whose pin was pressed; lights both at once.
   const [activeId, setActiveId] = useState<number | null>(null);
-  // The side map is a desktop column; false during SSR so Leaflet never loads on a phone.
+  // The side map is a desktop column; false during SSR so Mapbox never loads on a phone.
   const [isDesktop, setIsDesktop] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   // The map opens in place so a visitor never loses their filters or scroll position
@@ -300,6 +300,7 @@ export function FindARoomContent({
               properties={properties}
               activeId={activeId}
               onSelect={selectFromMap}
+              detailTo={detailTo}
               className="sticky top-36 h-[calc(100vh-10rem)] min-h-[24rem]"
             />
           ) : null}

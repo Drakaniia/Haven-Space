@@ -8,7 +8,7 @@ import {
   DEFAULT_MAP_ZOOM,
   MAP_LOCATION_QUERY,
   USER_LOCATION_MAP_ZOOM,
-  addressFromNominatim,
+  addressFromMapboxFeature,
   mapUrlForCoordinates,
   osmEmbedUrl,
   osmEmbedUrlAtZoom,
@@ -111,27 +111,34 @@ test('mapUrlForCoordinates handles negative coordinates and a custom zoom', () =
   expect((south + north) / 2).toBeCloseTo(-8.5, 5);
 });
 
-test('a pin drop fills street, city and province from a Philippine reverse geocode', () => {
+test('a pin drop fills street, city and province from a Philippine Mapbox v6 geocode', () => {
   expect(
-    addressFromNominatim({
-      address: {
-        house_number: '12',
-        road: 'Rizal Street',
-        quarter: 'Barangay 9',
-        city: 'Malaybalay',
-        state: 'Bukidnon',
-        region: 'Northern Mindanao',
+    addressFromMapboxFeature({
+      properties: {
+        context: {
+          address: { name: '12 Rizal Street', address_number: '12', street_name: 'Rizal Street' },
+          neighborhood: { name: 'Barangay 9' },
+          place: { name: 'Malaybalay' },
+          district: { name: 'Bukidnon' },
+          region: { name: 'Northern Mindanao' },
+        },
       },
     })
   ).toEqual({ street: '12 Rizal Street, Barangay 9', city: 'Malaybalay', province: 'Bukidnon' });
 
-  // Towns, explicit provinces, and a result with no address at all.
+  // Locality/region fallbacks and an empty feature.
   expect(
-    addressFromNominatim({
-      address: { village: 'Poblacion', town: 'Valencia', province: 'Bukidnon' },
+    addressFromMapboxFeature({
+      properties: {
+        context: {
+          locality: { name: 'Poblacion' },
+          place: { name: 'Valencia' },
+          region: { name: 'Bukidnon' },
+        },
+      },
     })
   ).toEqual({ street: 'Poblacion', city: 'Valencia', province: 'Bukidnon' });
-  expect(addressFromNominatim(null)).toEqual({ street: '', city: '', province: '' });
+  expect(addressFromMapboxFeature(null)).toEqual({ street: '', city: '', province: '' });
 });
 
 test('the listing picker sends the pin with the create and edit payloads', () => {

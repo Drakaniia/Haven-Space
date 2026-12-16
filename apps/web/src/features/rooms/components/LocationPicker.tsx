@@ -1,24 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
-import type { LeafletMouseEvent, Map as LeafletMap, Marker } from 'leaflet';
+import type { Map as MapboxMap, MapMouseEvent, Marker } from 'mapbox-gl';
 
 import { Button } from '../../../shared/ui/Button';
 import { TextInput } from '../../../shared/ui/Field';
-import { DEFAULT_MAP_CENTER, addressFromNominatim, type PickedAddress } from '../maps';
+import {
+  DEFAULT_MAP_CENTER,
+  addressFromMapboxFeature,
+  getMapboxAccessToken,
+  getMapboxStyle,
+  type MapboxGeocodeFeature,
+  type PickedAddress,
+} from '../maps';
 
 export interface PickedPoint {
   latitude: number;
   longitude: number;
 }
 
-const NOMINATIM = 'https://nominatim.openstreetmap.org';
+const MAPBOX_GEOCODE_V6 = 'https://api.mapbox.com/search/geocode/v6';
+
+function createPinElement(): HTMLElement {
+  const pin = document.createElement('span');
+  pin.className =
+    'block h-5 w-5 cursor-grab rounded-full border-[3px] border-white bg-primary shadow-md active:cursor-grabbing';
+  return pin;
+}
 
 /**
- * Listing location picker: OpenStreetMap tiles through Leaflet, no API key.
+ * Listing location picker: Mapbox GL JS map with Mapbox Geocoding API v6.
  * Click the map or drag the pin to set the property's coordinates; the street,
- * city and province are filled from OSM's reverse geocoder. The search box is
+ * city and province are filled from Mapbox's reverse geocoder. The search box is
  * the keyboard path to the same result.
  *
- * Leaflet touches `window` at import, so it loads in an effect, never during SSR.
+ * Mapbox GL touches `window` and WebGL at runtime, so it loads in an effect, never during SSR.
  */
 export function LocationPicker({
   value,
@@ -32,7 +46,7 @@ export function LocationPicker({
   disabled?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
-  const map = useRef<LeafletMap | null>(null);
+  const map = useRef<MapboxMap | null>(null);
   const marker = useRef<Marker | null>(null);
   const place = useRef<(point: PickedPoint, lookUp: boolean) => void>(() => undefined);
   // Callbacks change every render; the map is built once and reads them from refs.
@@ -41,45 +55,56 @@ export function LocationPicker({
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<string | null>(null);
 
+  const accessToken = getMapboxAccessToken();
+
   useEffect(() => {
+    if (!accessToken) return;
     let cancelled = false;
 
     void (async () => {
-      const L = (await import('leaflet')).default;
-      await import('leaflet/dist/leaflet.css');
+      const mapboxgl = (await import('mapbox-gl')).default;
+      await import('mapbox-gl/dist/mapbox-gl.css');
 
       if (cancelled || !container.current || map.current) return;
 
+      mapboxgl.accessToken = accessToken;
       const start = value ?? DEFAULT_MAP_CENTER;
-      const instance = L.map(container.current, { scrollWheelZoom: false }).setView(
-        [start.latitude, start.longitude],
-        value ? 17 : 13
-      );
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors',
-      }).addTo(instance);
-
-      // A CSS pin rather than Leaflet's image icon, whose asset paths break under bundlers.
-      const icon = L.divIcon({
-        className: '',
-        html: '<span class="block h-5 w-5 -translate-x-1/2 -translate-y-full rounded-full border-[3px] border-white bg-primary shadow-md"></span>',
-        iconSize: [0, 0],
+      const instance = new mapboxgl.Map({
+        container: container.current,
+        style: getMapboxStyle(),
+        center: [start.longitude, start.latitude],
+        zoom: value ? 17 : 13,
+        scrollZoom: false,
       });
+
+      instance.addControl(new mapboxgl.NavigationControl({ showCompass: true }), 'top-right');
+      if (!disabled) {
+        instance.addControl(
+          new mapboxgl.GeolocateControl({
+            positionOptions: { enableHighAccuracy: true },
+            trackUserLocation: false,
+            showUserHeading: false,
+          }),
+          'top-right'
+        );
+      }
 
       place.current = (point, lookUp) => {
         if (!marker.current) {
-          marker.current = L.marker([point.latitude, point.longitude], {
-            icon,
+          marker.current = new mapboxgl.Marker({
+            element: createPinElement(),
             draggable: !disabled,
-            keyboard: false,
-          }).addTo(instance);
+            anchor: 'bottom',
+          })
+            .setLngLat([point.longitude, point.latitude])
+            .addTo(instance);
+
           marker.current.on('dragend', () => {
-            const at = marker.current!.getLatLng();
+            const at = marker.current!.getLngLat();
             place.current({ latitude: at.lat, longitude: at.lng }, true);
           });
         } else {
-          marker.current.setLatLng([point.latitude, point.longitude]);
+          marker.current.setLngLat([point.longitude, point.latitude]);
         }
 
         const rounded = {
@@ -93,34 +118,54 @@ export function LocationPicker({
 
       if (value) place.current(value, false);
       if (!disabled) {
-        instance.on('click', (event: LeafletMouseEvent) =>
-          place.current({ latitude: event.latlng.lat, longitude: event.latlng.lng }, true)
+        instance.on('click', (event: MapMouseEvent) =>
+          place.current({ latitude: event.lngLat.lat, longitude: event.lngLat.lng }, true)
         );
       }
 
       map.current = instance;
-      // The form may lay out after the map mounts; recompute the tile grid once it has.
-      window.setTimeout(() => instance.invalidateSize(), 0);
+      // The form may lay out after the map mounts; resize once it settles.
+      window.setTimeout(() => instance.resize(), 0);
     })();
 
     return () => {
       cancelled = true;
+      marker.current?.remove();
+      marker.current = null;
       map.current?.remove();
       map.current = null;
-      marker.current = null;
     };
     // Built once per mount: later `value` changes come from the map itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [disabled]);
+  }, [disabled, accessToken]);
+
+  useEffect(() => {
+    if (!container.current) return;
+    const observer = new ResizeObserver(() => {
+      map.current?.resize();
+    });
+    observer.observe(container.current);
+    return () => observer.disconnect();
+  }, [accessToken]);
 
   async function reverseGeocode(point: PickedPoint) {
+    if (!accessToken) return;
     setStatus('Looking up the address…');
     try {
-      const response = await fetch(
-        `${NOMINATIM}/reverse?format=jsonv2&addressdetails=1&lat=${point.latitude}&lon=${point.longitude}`,
-        { headers: { Accept: 'application/json' } }
-      );
-      const address = addressFromNominatim(response.ok ? await response.json() : null);
+      const params = new URLSearchParams({
+        longitude: String(point.longitude),
+        latitude: String(point.latitude),
+        country: 'PH',
+        limit: '1',
+        access_token: accessToken,
+      });
+      const response = await fetch(`${MAPBOX_GEOCODE_V6}/reverse?${params.toString()}`, {
+        headers: { Accept: 'application/json' },
+      });
+      const payload = response.ok
+        ? ((await response.json()) as { features?: MapboxGeocodeFeature[] })
+        : null;
+      const address = addressFromMapboxFeature(payload?.features?.[0]);
 
       if (address.street || address.city || address.province) {
         latest.current.onAddress(address);
@@ -136,26 +181,38 @@ export function LocationPicker({
   async function search() {
     const text = query.trim();
     if (!text) return;
+    if (!accessToken) {
+      setStatus('Mapbox token is not configured. Enter the address manually below.');
+      return;
+    }
 
     setStatus('Searching…');
     try {
-      const response = await fetch(
-        `${NOMINATIM}/search?format=jsonv2&addressdetails=1&limit=1&countrycodes=ph&q=${encodeURIComponent(
-          text
-        )}`,
-        { headers: { Accept: 'application/json' } }
-      );
-      const [hit] = response.ok ? ((await response.json()) as Array<Record<string, unknown>>) : [];
+      const params = new URLSearchParams({
+        q: text,
+        country: 'PH',
+        limit: '1',
+        proximity: `${DEFAULT_MAP_CENTER.longitude},${DEFAULT_MAP_CENTER.latitude}`,
+        access_token: accessToken,
+      });
+      const response = await fetch(`${MAPBOX_GEOCODE_V6}/forward?${params.toString()}`, {
+        headers: { Accept: 'application/json' },
+      });
+      const payload = response.ok
+        ? ((await response.json()) as { features?: MapboxGeocodeFeature[] })
+        : null;
+      const hit = payload?.features?.[0];
+      const coords = hit?.geometry?.coordinates;
 
-      if (!hit) {
+      if (!hit || !coords) {
         setStatus('No match. Try a barangay, street or landmark, or click the map.');
         return;
       }
 
-      const point = { latitude: Number(hit.lat), longitude: Number(hit.lon) };
-      map.current?.setView([point.latitude, point.longitude], 17);
+      const point = { latitude: Number(coords[1]), longitude: Number(coords[0]) };
+      map.current?.flyTo({ center: [point.longitude, point.latitude], zoom: 17 });
       place.current(point, false);
-      latest.current.onAddress(addressFromNominatim(hit as never));
+      latest.current.onAddress(addressFromMapboxFeature(hit));
       setStatus('Pin placed. Drag it onto the exact building if needed.');
     } catch {
       setStatus('Search is unavailable right now. Click the map to place the pin.');
@@ -184,12 +241,23 @@ export function LocationPicker({
         </div>
       )}
 
-      <div
-        ref={container}
-        role="application"
-        aria-label="Property location map. Click to place the pin."
-        className="relative z-0 h-72 w-full overflow-hidden rounded-xl border border-border sm:h-96"
-      />
+      {accessToken ? (
+        <div
+          ref={container}
+          role="application"
+          aria-label="Property location map. Click to place the pin."
+          className="relative z-0 h-72 w-full overflow-hidden rounded-xl border border-border sm:h-96"
+        />
+      ) : (
+        <div
+          role="application"
+          aria-label="Property location map unavailable"
+          className="flex h-72 w-full items-center justify-center rounded-xl border border-border bg-subtle p-6 text-center text-sm text-gray-ink sm:h-96"
+        >
+          Map unavailable: set <code className="mx-1 font-mono">VITE_MAPBOX_ACCESS_TOKEN</code> to
+          enable Mapbox.
+        </div>
+      )}
 
       <p aria-live="polite" className="text-xs text-gray-ink">
         {status ??

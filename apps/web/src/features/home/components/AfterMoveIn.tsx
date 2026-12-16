@@ -35,18 +35,16 @@ export function AfterMoveIn() {
         </div>
       </div>
 
-      {/* The screenshot carries its own transparent margin; the crop keeps the app in frame. */}
+      {/* Composite of real boarder screens; its bottom fades to transparent over the section. */}
       <div className="mx-auto mt-10 max-w-[1400px] px-2 sm:px-6">
-        <div className="aspect-[23/10] overflow-hidden">
-          <img
-            src="/assets/images/public/main.png"
-            alt="The Haven Space boarder dashboard, showing lease progress, the next rent payment, room announcements and payment history"
-            width={1905}
-            height={1101}
-            loading="lazy"
-            className="h-full w-full object-cover"
-          />
-        </div>
+        <img
+          src="/assets/images/public/boarder-dashboard.webp"
+          alt="The Haven Space boarder dashboard, showing the next rent payment, the boarder's room, a message from the landlord and a house announcement"
+          width={2400}
+          height={1120}
+          loading="lazy"
+          className="h-auto w-full"
+        />
       </div>
 
       <div className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8 lg:pb-28">
