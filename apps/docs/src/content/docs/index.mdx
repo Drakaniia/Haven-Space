@@ -1,0 +1,38 @@
+---
+title: Haven Space Documentation
+description: Technical documentation for the Haven Space boarding house platform.
+template: splash
+hero:
+  tagline: Boarding house platform connecting boarders and landlords, built on TanStack Start, Hono, Cloudflare Workers, and D1.
+  actions:
+    - text: Local Setup
+      link: /getting-started/local-setup/
+      icon: right-arrow
+    - text: System Architecture
+      link: /architecture/overview/
+      icon: document
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## Documentation Sections
+
+<CardGrid stagger>
+  <Card title="Getting Started" icon="rocket">
+    Set up the pnpm workspace, apply local D1 migrations, configure environment variables, and run the dev servers.
+    [Read Local Setup](/getting-started/local-setup/)
+  </Card>
+  <Card title="Architecture" icon="puzzle">
+    Explore the TanStack Start frontend, Hono Cloudflare Worker API, and shared `@haven-space/contracts` package.
+    [Read System Overview](/architecture/overview/)
+  </Card>
+  <Card title="API Reference" icon="open-book">
+    Browse authentication flows, middleware conventions, and every REST endpoint across all feature domains.
+    [Read Endpoints](/api/endpoints/)
+  </Card>
+  <Card title="Database & Deployment" icon="setting">
+    Inspect the Cloudflare D1 migration chain (`0001`–`0028`), Cloudflare Pages assembly, and GitHub Actions CI.
+    [Read D1 Schema](/database/schema/)
+  </Card>
+</CardGrid>
