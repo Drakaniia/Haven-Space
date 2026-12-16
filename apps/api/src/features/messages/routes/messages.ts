@@ -8,35 +8,43 @@ import { uploadFilesToUploadThing } from '../../../lib/uploadthing';
 import { isJsonRecord, readJsonObject } from '../../../lib/validation';
 import { insertAdminAuditLog } from '../../admin/repositories/admin-dashboard';
 import {
+  findInquiryProperty,
+  findMessageUser,
+  landlordHasBoarderLink,
+  listPropertyTitles,
+} from '../repositories/message-context';
+import {
+  findActiveThreadBlock,
+  insertMessageReport,
+  setThreadBlock,
+} from '../repositories/message-moderation';
+import {
   countRecentBoarderThreads,
   countRecentThreadMessages,
-  countUnreadMessagesForUser,
-  findActiveThreadBlock,
-  findInquiryProperty,
   findMessageThreadById,
   findMessageThreadByPair,
-  findMessageThreadSummary,
-  findMessageUser,
-  insertMessage,
-  insertMessageNotification,
-  insertMessageReport,
   insertMessageThread,
-  landlordHasBoarderLink,
-  listAttachmentsForMessages,
-  listMessageThreadsForUser,
-  listThreadMessages,
-  listPropertyTitles,
-  markThreadRead,
   restoreThreadForSide,
   setThreadOriginProperty,
-  setThreadBlock,
   softDeleteThreadForSide,
   touchThreadAfterSend,
-  type MessageAttachmentInput,
-  type MessageRow,
   type MessageSide,
   type MessageThreadRow,
 } from '../repositories/messages';
+import {
+  insertMessage,
+  insertMessageNotification,
+  listAttachmentsForMessages,
+  listThreadMessages,
+  markThreadRead,
+  type MessageAttachmentInput,
+  type MessageRow,
+} from '../repositories/thread-messages';
+import {
+  countUnreadMessagesForUser,
+  findMessageThreadSummary,
+  listMessageThreadsForUser,
+} from '../repositories/thread-summaries';
 import { maxPhotoSizeBytes } from '../../landlord/routes/shared';
 import { findActiveConnectionBetween } from '../../roommates/repositories';
 
@@ -404,7 +412,7 @@ messageRoutes.post('/api/messages/threads/:id/messages', async c => {
 
   // Roommate threads carry no listing chips; rooms are coordinated through proposals.
   let propertyId =
-    thread.kind === 'roommate' ? null : (positiveInt(body.property_id) ?? thread.property_id);
+    thread.kind === 'roommate' ? null : positiveInt(body.property_id) ?? thread.property_id;
 
   if (propertyId && propertyId !== thread.property_id) {
     const property = await findInquiryProperty(db, propertyId);
