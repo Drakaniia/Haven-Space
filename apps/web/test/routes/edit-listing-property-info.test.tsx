@@ -186,7 +186,12 @@ describe('the PUT body this form sends (R2/R3)', () => {
 });
 
 describe('the Edit listing page', () => {
-  const edit = read('routes', 'landlord', 'listings', '$id', 'edit.tsx');
+  // The page's sections live in feature components; the contract covers them together.
+  const edit = [
+    read('routes', 'landlord', 'listings', '$id', 'edit.tsx'),
+    read('features', 'properties', 'components', 'EditListingFormFields.tsx'),
+    read('features', 'properties', 'components', 'EditListingParts.tsx'),
+  ].join('\n');
 
   test('keeps the property-wide fields and drops the room-shaping ones (D1/R1)', () => {
     for (const kept of [

@@ -170,7 +170,10 @@ test('a pin drop fills street, city and province from a Philippine reverse geoco
 
 test('the listing picker sends the pin with the create and edit payloads', () => {
   const create = readFileSync(join(SRC_DIR, 'routes/landlord/listings/create.tsx'), 'utf8');
-  const edit = readFileSync(join(SRC_DIR, 'routes/landlord/listings/$id/edit.tsx'), 'utf8');
+  const edit = readFileSync(
+    join(SRC_DIR, 'features/properties/components/EditListingFormFields.tsx'),
+    'utf8'
+  );
 
   expect(create).toContain('<LocationPicker');
   expect(create).toContain('propertyLatitude: point?.latitude');
