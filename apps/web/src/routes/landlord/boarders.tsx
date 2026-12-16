@@ -3,18 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Protected } from '../../features/auth/components/Protected';
 import { RoleShell } from '../../shared/layout/RoleShell';
-import { MessageButton } from '../../features/messages/components/MessageButton';
 import { Button, buttonClasses } from '../../shared/ui/Button';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
-import { DataTable } from '../../shared/ui/DataTable';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { ErrorState } from '../../shared/ui/ErrorState';
-import { Field, SelectInput, TextInput } from '../../shared/ui/Field';
 import { Icon } from '../../shared/ui/Icon';
 import { PageHeader } from '../../shared/ui/PageHeader';
-import { Modal } from '../../shared/ui/Modal';
 import { Skeleton } from '../../shared/ui/Skeleton';
-import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { ToastStack, useToasts } from '../../shared/ui/Toast';
 import {
   ApproveLeaveDialog,
@@ -32,7 +27,16 @@ import {
 } from '../../features/landlord/landlord.api';
 import { useAuth } from '../../features/auth/auth-context';
 import { LANDLORD_NAV } from '../../shared/navigation/nav';
-import { formatPaymentDate, formatPeso } from '../../features/payments/payments';
+import {
+  EMPTY_FORM,
+  fullName,
+  isLeaving,
+  type BoarderForm,
+  type StatusFilter,
+} from '../../features/landlord/boarders';
+import { BoarderFilters } from '../../features/landlord/components/BoarderFilters';
+import { BoarderFormModal } from '../../features/landlord/components/BoarderFormModal';
+import { BoardersTable } from '../../features/landlord/components/BoardersTable';
 import type { LandlordBoarder } from '@haven-space/contracts/landlord';
 
 export const Route = createFileRoute('/landlord/boarders')({
@@ -42,44 +46,6 @@ export const Route = createFileRoute('/landlord/boarders')({
     </Protected>
   ),
 });
-
-interface BoarderForm {
-  id: number | null;
-  first_name: string;
-  last_name: string;
-  email: string;
-  room_id: string;
-  move_in_date: string;
-}
-
-const EMPTY_FORM: BoarderForm = {
-  id: null,
-  first_name: '',
-  last_name: '',
-  email: '',
-  room_id: '',
-  move_in_date: '',
-};
-
-type StatusFilter = 'all' | 'staying' | 'leaving';
-
-const STATUS_FILTERS: Array<{ value: StatusFilter; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'staying', label: 'Staying' },
-  { value: 'leaving', label: 'Leaving' },
-];
-
-function fullName(row: Pick<LandlordBoarder, 'first_name' | 'last_name'>): string {
-  return `${row.first_name} ${row.last_name}`.trim();
-}
-
-function initials(row: Pick<LandlordBoarder, 'first_name' | 'last_name'>): string {
-  return `${row.first_name[0] ?? ''}${row.last_name[0] ?? ''}`.toUpperCase();
-}
-
-function isLeaving(row: LandlordBoarder): boolean {
-  return row.leave_request_status === 'pending' || row.leave_request_status === 'approved';
-}
 
 function BoardersPage() {
   const { token } = useAuth();
@@ -280,52 +246,15 @@ function BoardersPage() {
         />
       ) : (
         <>
-          <div className="mb-5 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,16rem)_minmax(0,18rem)_auto]">
-            <Field label="Property" htmlFor="propertyId">
-              <SelectInput
-                id="propertyId"
-                value={effectivePropertyId}
-                onChange={e => setPropertyId(e.target.value)}
-              >
-                {propertyList.length === 0 ? <option value="">Loading properties…</option> : null}
-                {propertyList.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </SelectInput>
-            </Field>
-            <Field label="Search" htmlFor="boarder-search">
-              <TextInput
-                id="boarder-search"
-                type="search"
-                placeholder="Name, email or room"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-              />
-            </Field>
-            <div
-              role="group"
-              aria-label="Filter boarders by status"
-              className="flex h-11 items-center gap-0.5 self-end rounded-xl bg-subtle p-1 sm:col-span-2 sm:w-fit lg:col-span-1"
-            >
-              {STATUS_FILTERS.map(option => (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={statusFilter === option.value}
-                  onClick={() => setStatusFilter(option.value)}
-                  className={`inline-flex h-full flex-1 items-center justify-center rounded-lg px-3.5 text-sm font-semibold transition-[background-color,color,box-shadow] duration-150 ${
-                    statusFilter === option.value
-                      ? 'bg-surface text-ink shadow-card'
-                      : 'text-gray-ink hover:text-ink'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <BoarderFilters
+            effectivePropertyId={effectivePropertyId}
+            setPropertyId={setPropertyId}
+            propertyList={propertyList}
+            search={search}
+            setSearch={setSearch}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+          />
 
           {pendingLeaveCount > 0 ? (
             <p className="mb-4 flex items-center gap-2.5 rounded-2xl border border-warning-border bg-warning-tint px-4 py-3 text-sm font-medium text-warning-ink">
@@ -386,130 +315,12 @@ function BoardersPage() {
             />
           ) : (
             <>
-              <DataTable<LandlordBoarder>
-                rows={visibleRows}
-                keyFor={row => row.id}
-                columns={[
-                  {
-                    header: 'Boarder',
-                    cell: row => (
-                      <div className="flex min-w-[12rem] items-center gap-3">
-                        <span
-                          aria-hidden="true"
-                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-subtle text-[11px] font-semibold text-gray-ink"
-                        >
-                          {initials(row)}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-ink">{fullName(row)}</p>
-                          <p className="truncate text-xs text-gray-ink">
-                            {row.email ?? 'No email'}
-                          </p>
-                        </div>
-                      </div>
-                    ),
-                  },
-                  { header: 'Room', cell: row => row.room_title ?? '—' },
-                  {
-                    header: 'Rent',
-                    cell: row => (
-                      <span className="whitespace-nowrap font-semibold text-ink">
-                        {formatPeso(row.rent)}
-                      </span>
-                    ),
-                  },
-                  {
-                    header: 'Moved in',
-                    cell: row => (
-                      <span className="whitespace-nowrap text-gray-ink">
-                        {row.move_in_date ? formatPaymentDate(row.move_in_date) : '—'}
-                      </span>
-                    ),
-                  },
-                  {
-                    header: 'Status',
-                    cell: row => {
-                      if (row.leave_request_status === 'pending') {
-                        return (
-                          <div>
-                            <StatusBadge status="pending" label="Leave requested" />
-                            {row.intended_leave_date ? (
-                              <p className="mt-1 text-xs text-gray-ink">
-                                Leaves {formatPaymentDate(row.intended_leave_date)}
-                              </p>
-                            ) : null}
-                            {/* The balance owed through the leave date is visible
-                                before the landlord clicks Approve. */}
-                            {row.outstanding_amount > 0 ? (
-                              <p className="mt-1 text-xs font-semibold text-warning-ink">
-                                {formatPeso(row.outstanding_amount)} due
-                              </p>
-                            ) : null}
-                          </div>
-                        );
-                      }
-                      if (row.leave_request_status === 'approved') {
-                        return (
-                          <div>
-                            <StatusBadge status="approved" label="Leaving approved" />
-                            {row.intended_leave_date ? (
-                              <p className="mt-1 text-xs text-gray-ink">
-                                Leaves {formatPaymentDate(row.intended_leave_date)}
-                              </p>
-                            ) : null}
-                            {row.approved_by_name ? (
-                              <p className="mt-1 text-xs text-gray-ink">
-                                Approved by {row.approved_by_name} on{' '}
-                                {formatPaymentDate(row.approved_at)}
-                              </p>
-                            ) : null}
-                          </div>
-                        );
-                      }
-                      return <StatusBadge status="active" />;
-                    },
-                  },
-                  {
-                    header: 'Actions',
-                    cell: row => {
-                      const isPendingLeave = row.leave_request_status === 'pending';
-                      const isApprovedLeave = row.leave_request_status === 'approved';
-                      return (
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          {isPendingLeave ? (
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                setApproveError(null);
-                                setPendingApprove(row);
-                              }}
-                            >
-                              Approve
-                            </Button>
-                          ) : null}
-                          {/* `row.id` is the boarder's user id (the application's own id
-                              is `application_id`), which is exactly what a thread needs
-                              (F7 correction, R17). */}
-                          <MessageButton role="landlord" counterpartId={row.id} />
-                          {isApprovedLeave ? null : (
-                            <>
-                              <Button variant="ghost" size="sm" onClick={() => openEdit(row)}>
-                                Edit
-                              </Button>
-                              <Button
-                                variant="dangerGhost"
-                                size="sm"
-                                onClick={() => setPendingRemove(row)}
-                              >
-                                Remove
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      );
-                    },
-                  },
-                ]}
+              <BoardersTable
+                visibleRows={visibleRows}
+                setApproveError={setApproveError}
+                setPendingApprove={setPendingApprove}
+                openEdit={openEdit}
+                setPendingRemove={setPendingRemove}
               />
               <p className="mt-3 text-sm text-gray-ink">
                 Showing {visibleRows.length} of {boarderList.length}{' '}
@@ -520,83 +331,16 @@ function BoardersPage() {
         </>
       )}
 
-      <Modal
-        open={modalOpen}
-        title={form.id === null ? 'Add boarder' : 'Edit boarder'}
-        onClose={() => setModalOpen(false)}
-      >
-        <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="First name" htmlFor="first_name">
-              <TextInput
-                id="first_name"
-                required
-                autoComplete="off"
-                value={form.first_name}
-                onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))}
-              />
-            </Field>
-            <Field label="Last name" htmlFor="last_name">
-              <TextInput
-                id="last_name"
-                required
-                autoComplete="off"
-                value={form.last_name}
-                onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))}
-              />
-            </Field>
-          </div>
-          <Field label="Email" htmlFor="email">
-            <TextInput
-              id="email"
-              type="email"
-              required
-              autoComplete="off"
-              value={form.email}
-              onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-            />
-          </Field>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Room" htmlFor="room_id">
-              <SelectInput
-                id="room_id"
-                required
-                value={form.room_id}
-                onChange={e => setForm(f => ({ ...f, room_id: e.target.value }))}
-              >
-                <option value="">Select a room</option>
-                {availableRooms.map(room => (
-                  <option key={room.id} value={room.id}>
-                    {room.room_number} — {formatPeso(room.price)} ({room.status})
-                  </option>
-                ))}
-              </SelectInput>
-            </Field>
-            <Field label="Move-in date" htmlFor="move_in_date">
-              <TextInput
-                id="move_in_date"
-                type="date"
-                value={form.move_in_date}
-                onChange={e => setForm(f => ({ ...f, move_in_date: e.target.value }))}
-              />
-            </Field>
-          </div>
-          {form.id === null && availableRooms.length === 0 && !rooms.isLoading ? (
-            <p className="text-sm text-warning-ink">
-              Every room in this property is occupied. Free up or add a room before adding a
-              boarder.
-            </p>
-          ) : null}
-          <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
-            <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? 'Saving…' : form.id === null ? 'Add boarder' : 'Save changes'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <BoarderFormModal
+        modalOpen={modalOpen}
+        setModalOpen={setModalOpen}
+        form={form}
+        setForm={setForm}
+        handleSubmit={handleSubmit}
+        availableRooms={availableRooms}
+        rooms={rooms}
+        save={save}
+      />
 
       <ApproveLeaveDialog
         details={approveDetails}

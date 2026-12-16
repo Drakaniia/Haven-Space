@@ -225,7 +225,9 @@ test('the listing CTA carries the listing into the thread (R14/§4.4)', () => {
 
 test('the non-inbox entry points name a real counterpart (R17)', () => {
   // Landlord side: the tenant row's `id` is the boarder's user id.
-  expect(source('routes', 'landlord', 'boarders.tsx')).toContain('counterpartId={row.id}');
+  expect(source('features', 'landlord', 'components', 'BoardersTable.tsx')).toContain(
+    'counterpartId={row.id}'
+  );
   // Landlord applications use the application's boarder id, boarders its landlord id.
   expect(source('routes', 'landlord', 'applications.tsx')).toContain(
     'counterpartId={row.boarder_id}'
