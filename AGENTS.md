@@ -37,7 +37,7 @@ pinned once in `pnpm-workspace.yaml` `catalog`.
   there is no root barrel.
 - `/scripts`: Build scripts (`build/build-pages.mjs` assembles the Cloudflare Pages bundle, `setup/` holds install helpers, `tools/` holds utilities).
 - `/docs`: Detailed project documentation (design, schemas, manuals).
-- `.github/workflows/ci.yml`: CI checks on every push to and pull request into `main` or `staging` — typechecks (api, contracts, web), the D1 migration check, and the web build. The web app is deployed by the Cloudflare Pages git integration (bot previews on pull requests, production on push to `main`).
+- `.github/workflows/ci.yml`: CI checks on every push to and pull request into `main` or `staging` — typechecks (api, contracts, web), the D1 migration check, and the web build. The web app is deployed by the Cloudflare Pages git integration (bot previews on pull requests, production on push to `main`). The `deploy-api` job deploys the API Worker after the checks pass on a push to `main` (`haven-space-api`) or `staging` (`haven-space-api-staging`); it does not run database migrations, so apply them before merging.
 
 ## Key Commands
 
@@ -87,7 +87,7 @@ output dir `apps/web/dist/pages` (assembled by `scripts/build/build-pages.mjs`).
   must pass on an up-to-date branch, and force pushes and deletion are blocked.
 - A hotfix PR merged straight into `main` must be merged back into `staging` right after.
 - Pushes to `staging` get a Cloudflare Pages branch preview at `https://staging.haven-space.pages.dev`.
-- Deploy the staging API Worker (`haven-space-api-staging`) with `pnpm cf:api:deploy:staging`.
+- CI deploys the staging API Worker (`haven-space-api-staging`) on every push to `staging`; deploy it by hand with `pnpm cf:api:deploy:staging`.
   It uses the `haven-space-db-staging` Hyperdrive config, which points at the `staging` branch of
   the PlanetScale `haven-space-db` database (a point-in-time clone of production `main`, so it
   holds real user data). Never point staging at the production database. To refresh the clone,
