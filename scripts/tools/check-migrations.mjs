@@ -1,78 +1,66 @@
 #!/usr/bin/env node
 /**
- * Guards the D1 migration chain before it reaches a database.
+ * Guards the Drizzle Postgres migration chain (`apps/api/drizzle/`) before it
+ * reaches a database.
  *
- * D1 tracks applied migrations by *filename*, so the numbering is the ordering:
- * a renamed or renumbered file makes an already-applied migration look pending,
- * and re-applying it fails halfway through the chain (`duplicate column name`),
- * leaving every later migration unapplied — the API then answers 503
- * `database_schema_stale` and pages that load data render an error boundary.
- *
- * Checks, all of which fail the run:
- *   - every file is `NNNN_lower_snake_case.sql`
- *   - numbers are unique and run 0001..N with no gaps
- *   - no file is empty
- *
- * The SQL itself is validated by applying the whole chain to a throwaway local
- * D1 (`pnpm cf:api:migrate:check`), which CI runs after this check.
+ * Checks:
+ *   - `meta/_journal.json` exists and parses cleanly
+ *   - every journal entry's `.sql` file exists and is non-empty
+ *   - every `.sql` file in `apps/api/drizzle/` is registered in `meta/_journal.json`
+ *   - migration indices are contiguous 0..N-1 with no gaps
  *
  * Usage:
  *   node scripts/tools/check-migrations.mjs [dir]
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const DIR = process.argv[2] ?? join(ROOT, 'apps', 'api', 'migrations');
-
-const NAME_PATTERN = /^(\d{4})_[a-z0-9]+(?:_[a-z0-9]+)*\.sql$/;
-
-const files = readdirSync(DIR)
-  .filter(name => name.toLowerCase().endsWith('.sql'))
-  .sort();
+const DIR = process.argv[2] ?? join(ROOT, 'apps', 'api', 'drizzle');
+const JOURNAL_PATH = join(DIR, 'meta', '_journal.json');
 
 const errors = [];
-const seen = new Map();
 
-for (const file of files) {
-  const match = NAME_PATTERN.exec(file);
-  if (!match) {
-    errors.push(
-      `${file}: name must be NNNN_lower_snake_case.sql (e.g. 0025_messages_threads.sql)`
-    );
-    continue;
+if (!existsSync(JOURNAL_PATH)) {
+  errors.push(`Missing Drizzle migration journal at ${JOURNAL_PATH}`);
+} else {
+  const journal = JSON.parse(readFileSync(JOURNAL_PATH, 'utf8'));
+  const entries = Array.isArray(journal.entries) ? journal.entries : [];
+
+  if (entries.length === 0) {
+    errors.push('Drizzle journal has no migration entries');
   }
-  const number = Number(match[1]);
-  if (seen.has(number)) {
-    errors.push(`${file}: number ${match[1]} is already used by ${seen.get(number)}`);
-    continue;
-  }
-  seen.set(number, file);
 
-  if (readFileSync(join(DIR, file), 'utf8').trim() === '') {
-    errors.push(`${file}: migration is empty`);
-  }
-}
+  const journalTags = new Set();
+  entries.forEach((entry, idx) => {
+    if (entry.idx !== idx) {
+      errors.push(`Journal entry "${entry.tag}" has idx ${entry.idx}, expected ${idx}`);
+    }
+    journalTags.add(`${entry.tag}.sql`);
+    const sqlPath = join(DIR, `${entry.tag}.sql`);
+    if (!existsSync(sqlPath)) {
+      errors.push(`Journal entry "${entry.tag}" is missing SQL file ${sqlPath}`);
+    } else if (readFileSync(sqlPath, 'utf8').trim() === '') {
+      errors.push(`${entry.tag}.sql is empty`);
+    }
+  });
 
-if (files.length === 0) {
-  errors.push(`no .sql migrations found in ${DIR}`);
-}
+  const sqlFiles = readdirSync(DIR)
+    .filter(name => name.endsWith('.sql'))
+    .sort();
 
-const expected = files.length;
-for (let number = 1; number <= expected; number += 1) {
-  if (!seen.has(number)) {
-    errors.push(`missing migration number ${String(number).padStart(4, '0')} (expected ${expected} migrations, found ${seen.size})`);
+  for (const file of sqlFiles) {
+    if (!journalTags.has(file)) {
+      errors.push(`${file} is not registered in meta/_journal.json`);
+    }
   }
 }
 
 if (errors.length > 0) {
   console.error('Migration check failed:');
   for (const error of errors) console.error(`  - ${error}`);
-  console.error(
-    '\nNever rename or renumber a migration that may already be applied — add a new one.'
-  );
   process.exit(1);
 }
 
-console.log(`Migration check passed: ${expected} migrations, 0001..${String(expected).padStart(4, '0')}.`);
+console.log(`Drizzle Postgres migration check passed (${DIR}).`);
