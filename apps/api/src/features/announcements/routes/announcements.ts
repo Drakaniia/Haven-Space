@@ -8,17 +8,19 @@ import { isJsonRecord, type JsonRecord } from '../../../lib/validation';
 import {
   createAnnouncement,
   createAnnouncementNotifications,
-  findLandlordAnnouncement,
   incrementAnnouncementView,
+  replaceAnnouncementTargets,
+  softDeleteAnnouncement,
+  updateAnnouncement,
+} from '../repositories/announcement-writes';
+import {
+  findLandlordAnnouncement,
   listAnnouncementBoarders,
   listAnnouncementTargets,
   listBoarderAnnouncements,
   listAccessiblePropertyIds,
   listLandlordAnnouncements,
-  replaceAnnouncementTargets,
-  softDeleteAnnouncement,
   todayDateString,
-  updateAnnouncement,
   formatLandlordAnnouncement,
 } from '../repositories/announcements';
 
