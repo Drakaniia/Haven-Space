@@ -1,0 +1,325 @@
+import { describe, expect, it } from 'bun:test';
+
+import type { Env } from '../src/env';
+import app from '../src/index';
+import { manilaToday } from '../src/features/payments/repositories/helpers';
+import { generateScheduleForApplication } from '../src/features/payments/repositories/schedule';
+import { setup, chargeRow } from './payments.fixtures';
+
+describe('submission and verification', () => {
+  async function firstChargeId(env: Env): Promise<number> {
+    await generateScheduleForApplication(env.DB!, 200);
+
+    return (
+      (
+        await env
+          .DB!.prepare(`SELECT id FROM payments ORDER BY id LIMIT 1`)
+          .bind()
+          .first<{ id: number }>()
+      )?.id ?? 0
+    );
+  }
+
+  it('parks a submitted charge in awaiting_verification, then settles it on approval', async () => {
+    const { sqlite, env } = setup();
+    const chargeId = await firstChargeId(env);
+
+    const submitted = await app.request(
+      `http://localhost/api/boarder/payments/${chargeId}/submissions`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-ID': '2' },
+        body: JSON.stringify({ payment_method: 'gcash', reference_number: 'REF-100' }),
+      },
+      env
+    );
+
+    expect(submitted.status).toBe(201);
+    expect(chargeRow(sqlite, 'deposit')?.status).toBe('awaiting_verification');
+
+    const duplicate = await app.request(
+      `http://localhost/api/boarder/payments/${chargeId}/submissions`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-ID': '2' },
+        body: JSON.stringify({ payment_method: 'gcash', reference_number: 'REF-101' }),
+      },
+      env
+    );
+
+    expect(duplicate.status).toBe(409);
+
+    const submissionId = (
+      sqlite.prepare('SELECT id FROM payment_submissions ORDER BY id LIMIT 1').get() as {
+        id: number;
+      }
+    ).id;
+
+    const verified = await app.request(
+      `http://localhost/api/landlord/submissions/${submissionId}/verify`,
+      { method: 'POST', headers: { 'X-User-ID': '3' } },
+      env
+    );
+
+    expect(verified.status).toBe(200);
+    expect(chargeRow(sqlite, 'deposit')?.status).toBe('paid');
+
+    const settled = sqlite
+      .prepare(
+        'SELECT paid_date, payment_method, reference_number FROM payments WHERE charge_type = ?'
+      )
+      .get('deposit') as { paid_date: string; payment_method: string; reference_number: string };
+
+    expect(settled.payment_method).toBe('gcash');
+    expect(settled.reference_number).toBe('REF-100');
+    expect(settled.paid_date).toBe(manilaToday());
+
+    // Verification is final: a second decision is refused (spec R5).
+    const again = await app.request(
+      `http://localhost/api/landlord/submissions/${submissionId}/verify`,
+      { method: 'POST', headers: { 'X-User-ID': '3' } },
+      env
+    );
+
+    expect(again.status).toBe(409);
+  });
+
+  it('auto-creates the next rent charge on verification using submission date', async () => {
+    const { sqlite, env } = setup();
+    await generateScheduleForApplication(env.DB!, 200);
+    const rentId = chargeRow(sqlite, 'rent', '2026-02-15')!.id;
+
+    // Boarder paid late on 2026-02-20 (due was 2026-02-15): next due stays on 15th (2026-03-15).
+    const subInsert = sqlite
+      .prepare(
+        `
+          INSERT INTO payment_submissions (
+            payment_id, submitted_by, amount, payment_method, reference_number, status, created_at, updated_at
+          )
+          VALUES (?, 2, 6500, 'gcash', 'LATE-1', 'pending', '2026-02-20 02:00:00', '2026-02-20 02:00:00')
+        `
+      )
+      .run(rentId);
+
+    const verified = await app.request(
+      `http://localhost/api/landlord/submissions/${Number(subInsert.lastInsertRowid)}/verify`,
+      { method: 'POST', headers: { 'X-User-ID': '3' } },
+      env
+    );
+
+    expect(verified.status).toBe(200);
+
+    const nextRent = sqlite
+      .prepare(
+        `SELECT due_date, notes, status FROM payments WHERE application_id = 200 AND charge_type = 'rent' AND status = 'pending'`
+      )
+      .get() as { due_date: string; notes: string | null; status: string };
+
+    expect(nextRent.due_date).toBe('2026-03-15');
+    expect(nextRent.notes).toContain('late payment');
+  });
+
+  it('requires a reference number and a valid method', async () => {
+    const { env } = setup();
+    const chargeId = await firstChargeId(env);
+
+    const noReference = await app.request(
+      `http://localhost/api/boarder/payments/${chargeId}/submissions`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-ID': '2' },
+        body: JSON.stringify({ payment_method: 'gcash', reference_number: '  ' }),
+      },
+      env
+    );
+    const badMethod = await app.request(
+      `http://localhost/api/boarder/payments/${chargeId}/submissions`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-ID': '2' },
+        body: JSON.stringify({ payment_method: 'crypto', reference_number: 'REF-1' }),
+      },
+      env
+    );
+
+    expect(noReference.status).toBe(400);
+    expect(badMethod.status).toBe(400);
+  });
+
+  it('accepts a cash declaration without a reference, then the landlord approves it', async () => {
+    const { sqlite, env } = setup();
+    const chargeId = await firstChargeId(env);
+
+    const submitted = await app.request(
+      `http://localhost/api/boarder/payments/${chargeId}/submissions`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-ID': '2' },
+        body: JSON.stringify({
+          payment_method: 'cash',
+          reference_number: '',
+          proof_url: 'https://example.com/ignored.png',
+        }),
+      },
+      env
+    );
+
+    expect(submitted.status).toBe(201);
+
+    const claim = sqlite
+      .prepare('SELECT id, reference_number, proof_url, status FROM payment_submissions')
+      .get() as { id: number; reference_number: string; proof_url: string | null; status: string };
+
+    expect(claim).toMatchObject({ reference_number: '', proof_url: null, status: 'pending' });
+
+    const verified = await app.request(
+      `http://localhost/api/landlord/submissions/${claim.id}/verify`,
+      { method: 'POST', headers: { 'X-User-ID': '3' } },
+      env
+    );
+
+    expect(verified.status).toBe(200);
+    expect(
+      sqlite.prepare('SELECT status, payment_method FROM payments WHERE id = ?').get(chargeId)
+    ).toEqual({ status: 'paid', payment_method: 'cash' });
+    expect(
+      sqlite
+        .prepare(
+          "SELECT COUNT(*) AS n FROM notifications WHERE user_id = 2 AND type = 'payment_verified'"
+        )
+        .get()
+    ).toEqual({ n: 1 });
+  });
+
+  it('accepts a receipt screenshot by its bytes, even with an empty browser type', async () => {
+    const { env } = setup();
+    const chargeId = await firstChargeId(env);
+    const uploads: File[] = [];
+    const uploadEnv: Env = {
+      ...env,
+      UPLOADTHING_UPLOAD_FILES: async files => {
+        uploads.push(...files);
+        return [{ data: { ufsUrl: 'https://utfs.io/f/receipt' }, error: null }] as never;
+      },
+    };
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const form = new FormData();
+    form.append('proof', new File([png], 'IMG_1234', { type: '' }));
+
+    const uploaded = await app.request(
+      `http://localhost/api/boarder/payments/${chargeId}/proof`,
+      { method: 'POST', headers: { 'X-User-ID': '2' }, body: form },
+      uploadEnv
+    );
+
+    expect(uploaded.status).toBe(201);
+    expect(uploads[0]?.type).toBe('image/png');
+
+    const notImage = new FormData();
+    notImage.append('proof', new File(['hello'], 'receipt.png', { type: 'image/png' }));
+    const rejected = await app.request(
+      `http://localhost/api/boarder/payments/${chargeId}/proof`,
+      { method: 'POST', headers: { 'X-User-ID': '2' }, body: notImage },
+      uploadEnv
+    );
+
+    expect(rejected.status).toBe(400);
+  });
+
+  it('returns a rejected claim to the open ledger so it can be resubmitted', async () => {
+    const { sqlite, env } = setup();
+    const chargeId = await firstChargeId(env);
+
+    await app.request(
+      `http://localhost/api/boarder/payments/${chargeId}/submissions`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-ID': '2' },
+        body: JSON.stringify({ payment_method: 'cash', reference_number: 'RECEIPT-9' }),
+      },
+      env
+    );
+
+    const submissionId = (
+      sqlite.prepare('SELECT id FROM payment_submissions ORDER BY id LIMIT 1').get() as {
+        id: number;
+      }
+    ).id;
+
+    const missingReason = await app.request(
+      `http://localhost/api/landlord/submissions/${submissionId}/reject`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-ID': '3' },
+        body: JSON.stringify({}),
+      },
+      env
+    );
+
+    expect(missingReason.status).toBe(400);
+
+    const rejected = await app.request(
+      `http://localhost/api/landlord/submissions/${submissionId}/reject`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-ID': '3' },
+        body: JSON.stringify({ rejection_reason: 'Wrong reference number' }),
+      },
+      env
+    );
+
+    expect(rejected.status).toBe(200);
+    expect(chargeRow(sqlite, 'deposit')?.status).toBe('pending');
+
+    // The boarder can try again with a new reference.
+    const resubmitted = await app.request(
+      `http://localhost/api/boarder/payments/${chargeId}/submissions`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-ID': '2' },
+        body: JSON.stringify({ payment_method: 'cash', reference_number: 'RECEIPT-10' }),
+      },
+      env
+    );
+
+    expect(resubmitted.status).toBe(201);
+  });
+
+  it('lets the landlord record cash in hand and auto-verify it (D29)', async () => {
+    const { sqlite, env } = setup();
+    const chargeId = await firstChargeId(env);
+
+    const denied = await app.request(
+      `http://localhost/api/landlord/charges/${chargeId}/record`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-ID': '4' },
+        body: JSON.stringify({ payment_method: 'cash', reference_number: 'CASH-1' }),
+      },
+      env
+    );
+
+    expect(denied.status).toBe(404);
+
+    const recorded = await app.request(
+      `http://localhost/api/landlord/charges/${chargeId}/record`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-User-ID': '3' },
+        body: JSON.stringify({ payment_method: 'cash', reference_number: 'CASH-1' }),
+      },
+      env
+    );
+
+    expect(recorded.status).toBe(201);
+    expect(chargeRow(sqlite, 'deposit')?.status).toBe('paid');
+
+    const submission = sqlite
+      .prepare('SELECT status, submitted_by, verified_by FROM payment_submissions LIMIT 1')
+      .get() as { status: string; submitted_by: number; verified_by: number };
+
+    expect(submission.status).toBe('verified');
+    expect(submission.submitted_by).toBe(3);
+    expect(submission.verified_by).toBe(3);
+  });
+});
