@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Field, SelectInput, TextArea, TextInput } from '../../../shared/ui/Field';
 import { Icon } from '../../../shared/ui/Icon';
 import { PhotoDropzone } from '../../properties/components/ListingFormParts';
@@ -41,6 +41,15 @@ export function RoomFormFields({
   onRemovePhoto: (photoIndex: number) => void;
 }) {
   const [photoNotice, setPhotoNotice] = useState<string | null>(null);
+  const [previews, setPreviews] = useState<string[]>([]);
+
+  // Revoke each batch of object URLs when the photo list changes so blobs never leak.
+  useEffect(() => {
+    const urls = draft.photos.map(photo => URL.createObjectURL(photo));
+    setPreviews(urls);
+
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, [draft.photos]);
   const fieldId = (name: string) => `room-${index}-${name}`;
   const needsPhotos = draft.photos.length < RECOMMENDED_ROOM_PHOTOS;
   const full = draft.photos.length >= MAX_ROOM_PHOTOS;
@@ -132,7 +141,8 @@ export function RoomFormFields({
           </Field>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        {/* items-end keeps inputs in one row when a long label wraps to two lines. */}
+        <div className="grid grid-cols-2 items-end gap-4 lg:grid-cols-5">
           <Field label="Tenant capacity" htmlFor={fieldId('capacity')}>
             <TextInput
               id={fieldId('capacity')}
@@ -265,20 +275,29 @@ export function RoomFormFields({
           ) : null}
 
           {draft.photos.length > 0 ? (
-            <ul className="flex flex-wrap gap-2">
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {draft.photos.map((photo, photoIndex) => (
                 <li
                   key={`${photo.name}-${photoIndex}`}
-                  className="flex items-center gap-2 rounded-lg border border-border bg-cream py-1 pl-2.5 pr-1 text-xs text-gray-ink"
+                  className="relative aspect-square overflow-hidden rounded-lg border border-border bg-cream"
                 >
-                  <Icon name="photo" size={14} className="shrink-0 text-primary" />
-                  <span className="max-w-[12rem] truncate">{photo.name}</span>
+                  {previews[photoIndex] ? (
+                    <img
+                      src={previews[photoIndex]}
+                      alt={photo.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-full items-center justify-center text-primary">
+                      <Icon name="photo" size={20} />
+                    </span>
+                  )}
                   <button
                     type="button"
                     aria-label={`Remove ${photo.name}`}
                     disabled={disabled}
                     onClick={() => onRemovePhoto(photoIndex)}
-                    className="flex h-6 w-6 items-center justify-center rounded-md text-muted transition-colors hover:bg-subtle hover:text-error-ink"
+                    className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-surface/90 text-ink shadow-sm transition-colors hover:text-error-ink"
                   >
                     <Icon name="close" size={12} />
                   </button>

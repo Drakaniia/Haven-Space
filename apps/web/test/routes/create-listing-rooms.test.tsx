@@ -206,12 +206,12 @@ describe('the inline room form', () => {
     expect(view.getByText(/Only 4 photos per room/)).toBeDefined();
   });
 
-  test('lists chosen photos and removes them by index', () => {
+  test('shows chosen photos as thumbnails and removes them by index', () => {
     const { view, removed } = renderRoom({
       draft: { photos: [file('front.jpg'), file('side.jpg')] },
     });
 
-    expect(view.getByText('front.jpg')).toBeDefined();
+    expect(view.getByAltText('front.jpg')).toBeDefined();
     expect(view.getByText('2 of 4 · 2 recommended')).toBeDefined();
 
     fireEvent.click(view.getByLabelText('Remove front.jpg'));

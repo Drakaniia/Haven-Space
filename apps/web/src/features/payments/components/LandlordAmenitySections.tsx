@@ -127,6 +127,7 @@ export function AmenityCatalogSection({
   setCatalogModal,
   setAssigning,
   setLogging,
+  setDeleting,
 }: {
   data: AmenitiesData;
   addStarterPresets: { isPending: boolean; mutate: () => void };
@@ -134,6 +135,7 @@ export function AmenityCatalogSection({
   setCatalogModal: (modal: { open: boolean; editing: PaidAmenity | null }) => void;
   setAssigning: (item: PaidAmenity) => void;
   setLogging: (item: PaidAmenity) => void;
+  setDeleting: (item: PaidAmenity) => void;
 }) {
   return (
     <section className="space-y-3">
@@ -226,6 +228,9 @@ export function AmenityCatalogSection({
                   onClick={() => toggleActive.mutate(item)}
                 >
                   {item.is_active ? 'Archive' : 'Reactivate'}
+                </Button>
+                <Button size="sm" variant="dangerGhost" onClick={() => setDeleting(item)}>
+                  Delete
                 </Button>
               </div>
             </Card>

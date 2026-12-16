@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, ne, notExists, sql } from 'drizzle-orm';
 
 import {
   amenityUsageLogs,
@@ -215,6 +215,46 @@ export async function updatePaidAmenity(
   const updated = await findCatalogItem(db, amenityId);
 
   return updated ? formatCatalog(updated) : null;
+}
+
+/**
+ * Hard-deletes a catalog item only while nothing references it: subscriptions and usage
+ * logs would cascade away and charges would lose their amenity, so used items get archived.
+ */
+export async function deletePaidAmenity(
+  db: Database,
+  amenityId: number,
+  landlordId: number
+): Promise<'deleted' | 'in_use' | null> {
+  const existing = await findCatalogItem(db, amenityId);
+
+  if (
+    !existing ||
+    !(await findLandlordOwnedProperty(db, Number(existing.property_id), landlordId))
+  ) {
+    return null;
+  }
+
+  const unused = (table: typeof tenancyAmenities | typeof amenityUsageLogs | typeof payments) =>
+    notExists(
+      db
+        .select({ one: sql`1` })
+        .from(table)
+        .where(eq(table.paid_amenity_id, amenityId))
+    );
+  const deleted = await db
+    .delete(paidAmenities)
+    .where(
+      and(
+        eq(paidAmenities.id, amenityId),
+        unused(tenancyAmenities),
+        unused(amenityUsageLogs),
+        unused(payments)
+      )
+    )
+    .returning({ id: paidAmenities.id });
+
+  return deleted.length > 0 ? 'deleted' : 'in_use';
 }
 
 export async function listBoarderAmenities(db: Database, boarderId: number) {
