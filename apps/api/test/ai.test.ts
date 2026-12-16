@@ -446,7 +446,9 @@ describe('gemini model validity (regression for AI_PROVIDER_ERROR)', () => {
   });
 
   it('fails if pointed at retired gemini-2.0-flash or 1.5-flash', async () => {
-    const source = await Bun.file(join(import.meta.dir, '..', 'src/features/ai/routes/ai.ts')).text();
+    const source = await Bun.file(
+      join(import.meta.dir, '..', 'src/features/ai/routes/gemini.ts')
+    ).text();
     expect(source).toContain('gemini-3.6-flash');
     expect(source).toContain('gemini-3.5-flash');
     // retired models should not be primary/fallback
