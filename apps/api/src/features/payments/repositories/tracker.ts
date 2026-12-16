@@ -2,11 +2,8 @@ import { accessiblePropertyClause } from '../../property-access/repositories/hel
 import {
   DEFAULT_GRACE_DAYS,
   TRACKER_STATUS_ORDER,
-  addMonthsClamped,
   daysBetween,
   manilaToday,
-  monthKey,
-  nextDueAfter,
   roundMoney,
   toDateOnly,
   trackerStatus,
@@ -15,11 +12,18 @@ import {
 import type { TrackerStatus } from '@haven-space/contracts/payments';
 import { listSubmissionsForCharges } from './ledger';
 import { formatCharge, type ChargeDto, type ChargeRow } from './types';
-import type {
-  TrackerLastPayment,
-  TrackerRow,
-  TrackerSummary,
-} from '@haven-space/contracts/payments';
+import type { TrackerRow, TrackerSummary } from '@haven-space/contracts/payments';
+import {
+  boarderName,
+  cycleForMonth,
+  deriveNextDueDate,
+  lastPaymentOf,
+  monthOf,
+  numeric,
+  recentDue,
+  searchableText,
+  type TenancyRow,
+} from './tracker-derive';
 
 /**
  * The monthly boarder tracker (spec `payments-tracker-redesign` §3/§5.1).
@@ -49,24 +53,6 @@ export interface TrackerResponse {
   counts: { rows: number; needs_review: number };
 }
 
-interface TenancyRow {
-  application_id: number;
-  tenancy_status?: string | null;
-  boarder_id: number;
-  room_id: number;
-  property_id: number;
-  move_in_date: string;
-  next_due_date: string | null;
-  room_number: string | null;
-  room_occupied: number | string | null;
-  room_capacity: number | string | null;
-  room_price: number | string | null;
-  grace_days: number | string | null;
-  property_title: string | null;
-  boarder_first_name: string | null;
-  boarder_last_name: string | null;
-}
-
 interface TrackerChargeRow extends ChargeRow {
   pending_claims?: number | string | null;
 }
@@ -75,118 +61,6 @@ interface TrackerEntry {
   row: TrackerRow;
   rents: ChargeDto[];
   lastPaidTotal: number;
-}
-
-function numeric(value: number | string | null | undefined): number {
-  const parsed = Number(value ?? 0);
-
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function boarderName(row: TenancyRow): string {
-  return [row.boarder_first_name, row.boarder_last_name].filter(Boolean).join(' ').trim();
-}
-
-function monthOf(date: string | null | undefined): string | null {
-  return date ? monthKey(date) : null;
-}
-
-/**
- * The tenancy's next due date, in precedence order:
- *
- * 1. the **open rent cycle** — the row that actually carries the money, so the
- *    column can never contradict the charge a payment would settle;
- * 2. the stored anchor (D3), which is the truth between cycles and what the
- *    landlord's manual edit writes;
- * 3. the move-in rule rolled forward past today — the same rule the backfill
- *    uses (D20), so an unbilled tenancy never shows a past “next” date.
- *
- * In the normal case (1) and (2) are identical: every recorded payment re-anchors
- * the tenancy and shifts the open row onto it (§3.3).
- */
-function deriveNextDueDate(
-  row: TenancyRow,
-  openRent: ChargeDto | null,
-  today: string
-): string | null {
-  if (openRent) {
-    return toDateOnly(openRent.due_date);
-  }
-
-  if (row.next_due_date) {
-    return toDateOnly(row.next_due_date);
-  }
-
-  const moveIn = toDateOnly(row.move_in_date);
-
-  if (!moveIn) {
-    return null;
-  }
-
-  const dueDay = Number(moveIn.slice(8, 10));
-  let next = nextDueAfter(moveIn, dueDay);
-  let guard = 0;
-
-  while (next < today && guard < 240) {
-    next = addMonthsClamped(next, 1, dueDay);
-    guard += 1;
-  }
-
-  return next;
-}
-
-/**
- * The rent charge that belongs to the selected month: due that month, or paid
- * that month when the money landed early or late.
- */
-function cycleForMonth(rents: ChargeDto[], month: string | undefined): ChargeDto | null {
-  if (!month) {
-    return null;
-  }
-
-  const byDue = rents.find(charge => monthOf(charge.due_date) === month);
-
-  if (byDue) {
-    return byDue;
-  }
-
-  return (
-    rents.find(charge => charge.stored_status === 'paid' && monthOf(charge.paid_date) === month) ??
-    null
-  );
-}
-
-function searchableText(row: TenancyRow, charges: ChargeDto[]): string {
-  return [
-    boarderName(row),
-    row.room_number ?? '',
-    ...charges.map(charge => charge.reference_number ?? ''),
-    ...charges.flatMap(charge => charge.submissions.map(submission => submission.reference_number)),
-  ]
-    .join(' ')
-    .toLowerCase();
-}
-
-function recentDue(charge: ChargeDto | null): number {
-  return charge ? roundMoney(charge.amount + charge.late_fee) : 0;
-}
-
-function lastPaymentOf(charges: ChargeDto[]): TrackerLastPayment | null {
-  const paid = charges
-    .filter(charge => charge.stored_status === 'paid' && charge.paid_date)
-    .sort((left, right) => String(left.paid_date).localeCompare(String(right.paid_date)));
-  const latest = paid.at(-1);
-
-  if (!latest) {
-    return null;
-  }
-
-  return {
-    date: toDateOnly(latest.paid_date ?? latest.due_date),
-    amount: latest.total_due,
-    method: latest.payment_method ?? '',
-    method_label: latest.payment_method_label ?? null,
-  };
 }
 
 export async function listTrackerRows(
@@ -489,100 +363,5 @@ export async function listTrackerRows(
       rows: entries.length,
       needs_review: entries.filter(entry => entry.row.has_pending_claim).length,
     },
-  };
-}
-
-export interface TenancyPaymentHistory {
-  tenancy: {
-    application_id: number;
-    boarder_id: number;
-    boarder_name: string;
-    room_number: string;
-    property_title: string;
-    move_in_date: string;
-    next_due_date: string | null;
-    monthly_rent: number;
-  };
-  charges: ChargeDto[];
-}
-
-/** Full charge history for one tenancy, newest first (the row's expansion, D16). */
-export async function listTenancyPaymentHistory(
-  db: D1Database,
-  landlordId: number,
-  applicationId: number,
-  today: string = manilaToday()
-): Promise<TenancyPaymentHistory | null> {
-  const tenancy = await db
-    .prepare(
-      `
-        SELECT
-          app.id AS application_id,
-          app.boarder_id,
-          app.next_due_date,
-          COALESCE(app.confirmed_at, app.created_at) AS move_in_date,
-          COALESCE(r.room_number, r.title) AS room_number,
-          r.price AS room_price,
-          pr.title AS property_title,
-          u.first_name AS boarder_first_name,
-          u.last_name AS boarder_last_name
-        FROM applications app
-        JOIN rooms r ON app.room_id = r.id
-        JOIN properties pr ON r.property_id = pr.id
-        JOIN users u ON app.boarder_id = u.id
-        WHERE app.id = ?
-          AND app.deleted_at IS NULL
-          AND pr.deleted_at IS NULL
-          AND ${accessiblePropertyClause('pr')}
-      `
-    )
-    .bind(applicationId, landlordId, landlordId)
-    .first<TenancyRow>();
-
-  if (!tenancy) {
-    return null;
-  }
-
-  const rows = await db
-    .prepare(
-      `
-        SELECT
-          pay.*,
-          pr.title AS property_title,
-          COALESCE(pr.late_fee_grace_days, ${DEFAULT_GRACE_DAYS}) AS grace_days,
-          COALESCE(pr.late_fee_amount, 0) AS late_fee_amount,
-          COALESCE(r.room_number, r.title) AS room_title
-        FROM payments pay
-        JOIN properties pr ON pay.property_id = pr.id
-        LEFT JOIN rooms r ON pay.room_id = r.id
-        WHERE pay.application_id = ?
-          AND pr.deleted_at IS NULL
-          AND ${accessiblePropertyClause('pr')}
-        ORDER BY pay.due_date DESC, pay.id DESC
-      `
-    )
-    .bind(applicationId, landlordId, landlordId)
-    .all<ChargeRow>();
-
-  const raw = rows.results ?? [];
-  const submissions = await listSubmissionsForCharges(
-    db,
-    raw.map(charge => Number(charge.id))
-  );
-
-  return {
-    tenancy: {
-      application_id: Number(tenancy.application_id),
-      boarder_id: Number(tenancy.boarder_id),
-      boarder_name: boarderName(tenancy),
-      room_number: tenancy.room_number ?? '',
-      property_title: tenancy.property_title ?? '',
-      move_in_date: toDateOnly(tenancy.move_in_date),
-      next_due_date: tenancy.next_due_date ? toDateOnly(tenancy.next_due_date) : null,
-      monthly_rent: roundMoney(numeric(tenancy.room_price)),
-    },
-    charges: raw.map(charge =>
-      formatCharge(charge, today, submissions.get(Number(charge.id)) ?? [])
-    ),
   };
 }

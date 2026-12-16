@@ -29,7 +29,6 @@ import {
   listChargesForBoarder,
   listChargesForLandlord,
   listSubmissionsForCharges,
-  listTenancyPaymentHistory,
   listTrackerRows,
   manilaToday,
   methodRequiresReceipt,
@@ -52,6 +51,7 @@ import {
   updatePropertyBillingSettings,
   updateSubmissionDecision,
 } from '../repositories';
+import { listTenancyPaymentHistory } from '../repositories/tenancy-payment-history';
 import { requireLandlord } from '../../landlord/routes/shared';
 
 import {
