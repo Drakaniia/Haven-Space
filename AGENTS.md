@@ -37,7 +37,7 @@ pinned once in `pnpm-workspace.yaml` `catalog`.
   there is no root barrel.
 - `/scripts`: Build scripts (`build/build-pages.mjs` assembles the Cloudflare Pages bundle, `setup/` holds install helpers, `tools/` holds utilities).
 - `/docs`: Detailed project documentation (design, schemas, manuals).
-- `.github/workflows/ci.yml`: CI checks on every push to `main` and every pull request — typechecks (api, contracts, web), the D1 migration check, and the web build. The web app is deployed by the Cloudflare Pages git integration (bot previews on pull requests, production on push to `main`).
+- `.github/workflows/ci.yml`: CI checks on every push to and pull request into `main` or `staging` — typechecks (api, contracts, web), the D1 migration check, and the web build. The web app is deployed by the Cloudflare Pages git integration (bot previews on pull requests, production on push to `main`).
 
 ## Key Commands
 
@@ -76,6 +76,19 @@ git build settings are: build command
 `pnpm install --filter @haven-space/web... && pnpm --filter @haven-space/web build && node scripts/build/build-pages.mjs`,
 output dir `apps/web/dist/pages` (assembled by `scripts/build/build-pages.mjs`). CI requires the
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets for the API Worker deploy.
+
+### Branch Flow (feature → `staging` → `main`)
+
+- `main` is production. Do not open feature PRs against `main`.
+- `staging` is the production clone used for verification. Branch features from `staging` and
+  open PRs into `staging`.
+- After the change is verified on staging, open a `staging` → `main` PR to promote it to production.
+- Hotfixes that land on `main` directly must be merged back into `staging` right after.
+- Pushes to `staging` get a Cloudflare Pages branch preview at `https://staging.haven-space.pages.dev`.
+- Deploy the staging API Worker (`haven-space-api-staging`) with `pnpm cf:api:deploy:staging`.
+  It needs its own Postgres database and Hyperdrive config: replace the all-zero placeholder
+  `hyperdrive.id` under `env.staging` in `apps/api/wrangler.jsonc` before the first deploy, and
+  never point staging at the production database.
 
 ## Development Conventions
 

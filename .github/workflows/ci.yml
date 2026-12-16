@@ -1,6 +1,6 @@
 name: Checks
 
-# Runs on every push to main and every pull request: typechecks, the Drizzle
+# Runs on every push to and pull request into main or staging: typechecks, the Drizzle
 # Postgres migration chain, and the web build must pass. Formatting is not enforced in CI
 # (run `pnpm format` locally).
 #
@@ -11,9 +11,9 @@ name: Checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
   pull_request:
-    branches: [main]
+    branches: [main, staging]
 
 jobs:
   checks:
