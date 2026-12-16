@@ -25,7 +25,7 @@ import {
   userPayload,
 } from './helpers.js';
 import { authenticateUser } from '../../../lib/auth';
-import { formatUserResponse, validatePhilippinePhone } from './google.js';
+import { formatUserResponse, validatePhilippinePhone } from './user-response.js';
 
 export async function handleCheckEmail(c: Context<{ Bindings: Env }>) {
   const body = await readJsonObject(c.req.raw);
