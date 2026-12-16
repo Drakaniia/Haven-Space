@@ -9,15 +9,9 @@ import { Skeleton } from '../../../shared/ui/Skeleton';
 import { StatusBadge } from '../../../shared/ui/StatusBadge';
 import { getPaymentHistory } from '../payments.api';
 import { useAuth } from '../../auth/auth-context';
-import {
-  buildTenantTimeline,
-  formatDateTime,
-  formatPaymentDate,
-  formatPeso,
-  monitorStatusMeta,
-  roomLabel,
-  type TenantTimelineEvent,
-} from '../payments';
+import { formatDateTime, formatPaymentDate, formatPeso, roomLabel } from '../payments';
+import { monitorStatusMeta } from '../payment-monitor';
+import { buildTenantTimeline, type TenantTimelineEvent } from '../tenant-timeline';
 import type { TrackerRow } from '@haven-space/contracts/payments';
 
 /**

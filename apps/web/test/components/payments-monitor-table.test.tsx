@@ -3,16 +3,16 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { ReactNode } from 'react';
 
 import { PaymentMonitorTable } from '../../src/features/payments/components/PaymentMonitorTable';
+import { formatDateTime } from '../../src/features/payments/payments';
 import {
-  buildTenantTimeline,
-  formatDateTime,
   matchesFilters,
   monitorFilterKey,
   monitorMetrics,
   monitorStatusMeta,
   needsAttention,
   emptyMonitorFilters,
-} from '../../src/features/payments/payments';
+} from '../../src/features/payments/payment-monitor';
+import { buildTenantTimeline } from '../../src/features/payments/tenant-timeline';
 import type { PaymentCharge, TrackerRow } from '@haven-space/contracts/payments';
 
 /**

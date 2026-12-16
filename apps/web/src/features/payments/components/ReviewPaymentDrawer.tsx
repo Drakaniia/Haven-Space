@@ -16,7 +16,6 @@ import {
 } from '../payments.api';
 import { useAuth } from '../../auth/auth-context';
 import {
-  REQUEST_NEW_PROOF_MESSAGE,
   chargeTypeLabel,
   formatDateTime,
   formatPeso,
@@ -25,6 +24,7 @@ import {
   paymentMethodLabel,
   roomLabel,
 } from '../payments';
+import { REQUEST_NEW_PROOF_MESSAGE } from '../payment-monitor';
 import type { TrackerRow } from '@haven-space/contracts/payments';
 
 /**

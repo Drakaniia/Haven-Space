@@ -1,6 +1,7 @@
 import { Card } from '../../../shared/ui/Card';
 import { Skeleton } from '../../../shared/ui/Skeleton';
-import { formatPeso, type MonitorMetrics } from '../payments';
+import { formatPeso } from '../payments';
+import { type MonitorMetrics } from '../payment-monitor';
 
 /**
  * The page's four figures (spec `landlord-payments-monitoring` §6).

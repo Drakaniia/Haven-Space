@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ReactNode } from 'react';
 
 import { ReviewPaymentDrawer } from '../../src/features/payments/components/ReviewPaymentDrawer';
-import { REQUEST_NEW_PROOF_MESSAGE } from '../../src/features/payments/payments';
+import { REQUEST_NEW_PROOF_MESSAGE } from '../../src/features/payments/payment-monitor';
 import type {
   PaymentCharge,
   PaymentSubmission,

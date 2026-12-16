@@ -3,13 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../../shared/ui/Button';
 import { Field, SelectInput, TextInput } from '../../../shared/ui/Field';
 import { Icon } from '../../../shared/ui/Icon';
-import {
-  MONITOR_STATUS_OPTIONS,
-  PAYMENT_METHODS,
-  formatPaymentDate,
-  hasActiveFilters,
-  type MonitorFilters,
-} from '../payments';
+import { PAYMENT_METHODS, formatPaymentDate } from '../payments';
+import { MONITOR_STATUS_OPTIONS, hasActiveFilters, type MonitorFilters } from '../payment-monitor';
 
 /**
  * The monitoring page's filter bar (spec `landlord-payments-monitoring` §5).

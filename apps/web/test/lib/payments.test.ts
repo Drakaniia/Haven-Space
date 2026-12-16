@@ -7,7 +7,6 @@ import {
   submitBoarderPayment,
 } from '../../src/features/payments/payments.api';
 import {
-  buildTenantTimeline,
   chargeTypeLabel,
   formatPeso,
   groupChargesByMonth,
@@ -20,6 +19,7 @@ import {
   roomOrBedLabel,
   suggestNextRentDueDate,
 } from '../../src/features/payments/payments';
+import { buildTenantTimeline } from '../../src/features/payments/tenant-timeline';
 import type { PaymentCharge } from '@haven-space/contracts/payments';
 
 function charge(overrides: Partial<PaymentCharge> = {}): PaymentCharge {

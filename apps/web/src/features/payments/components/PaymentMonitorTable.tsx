@@ -6,14 +6,8 @@ import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { StatusBadge } from '../../../shared/ui/StatusBadge';
-import {
-  PAYMENTS_ERROR_HINT,
-  formatPaymentDate,
-  formatPeso,
-  monitorStatusMeta,
-  needsAttention,
-  roomLabel,
-} from '../payments';
+import { PAYMENTS_ERROR_HINT, formatPaymentDate, formatPeso, roomLabel } from '../payments';
+import { monitorStatusMeta, needsAttention } from '../payment-monitor';
 import type { TrackerRow } from '@haven-space/contracts/payments';
 
 /**
