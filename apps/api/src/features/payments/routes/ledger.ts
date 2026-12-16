@@ -15,7 +15,6 @@ import {
   createSubmission,
   findChargeForBoarder,
   findChargeForLandlordWrite,
-  findPropertyBillingSettings,
   findScheduleInput,
   findSubmissionForLandlord,
   formatCharge,
@@ -46,9 +45,12 @@ import {
   summarizeCharges,
   trackerToCsv,
   updateCharge,
-  updatePropertyBillingSettings,
   updateSubmissionDecision,
 } from '../repositories';
+import {
+  findPropertyBillingSettings,
+  updatePropertyBillingSettings,
+} from '../repositories/billing-settings';
 import { listTenancyPaymentHistory } from '../repositories/tenancy-payment-history';
 import { requireLandlord } from '../../landlord/routes/shared';
 
