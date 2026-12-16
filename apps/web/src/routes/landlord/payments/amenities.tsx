@@ -4,11 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   AssignAmenityModal,
-  CatalogItemModal,
   EditSubscriptionModal,
-  LogUsageModal,
+} from '../../../features/payments/components/AmenitySubscriptionModals';
+import {
+  CatalogItemModal,
   RejectRequestModal,
 } from '../../../features/payments/components/LandlordAmenityModals';
+import { LogUsageModal } from '../../../features/payments/components/LogUsageModal';
 import {
   AMENITY_PRESETS,
   amenityPriceLabel,
