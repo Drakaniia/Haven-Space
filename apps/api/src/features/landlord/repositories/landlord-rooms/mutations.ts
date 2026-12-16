@@ -55,8 +55,10 @@ export async function createLandlordManagedRoom(
           title,
           room_number,
           room_type,
+          floor_number,
           price,
           deposit,
+          advance_payment,
           status,
           capacity,
           occupied,
@@ -65,7 +67,7 @@ export async function createLandlordManagedRoom(
           created_at,
           updated_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       `
     )
     .bind(
@@ -74,8 +76,10 @@ export async function createLandlordManagedRoom(
       input.roomNumber,
       input.roomNumber,
       input.roomType,
+      input.floorNumber ?? null,
       input.price,
       input.deposit,
+      input.advancePayment ?? null,
       input.status,
       input.capacity,
       input.occupied ?? 0,
@@ -95,8 +99,10 @@ export async function updateLandlordManagedRoom(
   const fields = [
     'room_number',
     'room_type',
+    'floor_number',
     'price',
     'deposit',
+    'advance_payment',
     'status',
     'capacity',
     'occupied',

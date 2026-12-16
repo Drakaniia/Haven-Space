@@ -29,8 +29,21 @@ import {
 } from './shared';
 const validRoomStatuses = new Set(['available', 'occupied', 'maintenance']);
 
-// Spec `create-listing-room-details` R7: room types are private / shared / dorm.
-const validRoomTypes = new Set(['private', 'shared', 'dorm']);
+const validRoomTypes = new Set([
+  'apartment_unit',
+  'bed_spacer',
+  'dormitory',
+  'double_room',
+  'quad_room',
+  'solo_room',
+  'triple_room',
+  'private',
+  'shared',
+  'dorm',
+]);
+
+const roomTypeError =
+  'room_type must be one of: apartment_unit, bed_spacer, dormitory, double_room, quad_room, solo_room, triple_room';
 
 const maxRoomCapacity = 10;
 
@@ -81,9 +94,14 @@ function formatLandlordManagedRoom(room: LandlordRoomRow, photos: LandlordRoomPh
     property_id: Number(room.property_id),
     room_number: room.room_number ?? '',
     room_type: room.room_type ?? null,
+    floor_number: room.floor_number ?? null,
     description: room.description ?? null,
     price: Number(room.price),
     deposit: Number(room.deposit ?? 0),
+    advance_payment:
+      room.advance_payment === null || room.advance_payment === undefined
+        ? null
+        : Number(room.advance_payment),
     status: room.status ?? 'available',
     capacity,
     occupied,
@@ -191,7 +209,7 @@ async function handleCreateLandlordRoom(c: Context<{ Bindings: Env }>) {
   const roomType = normalizeRoomType(body.room_type);
 
   if (!isPhpEmpty(body.room_type) && roomType === null) {
-    return errorResponse(400, 'room_type must be one of: private, shared, dorm');
+    return errorResponse(400, roomTypeError);
   }
 
   const capacity = body.capacity === undefined ? 1 : intValue(body.capacity);
@@ -211,8 +229,10 @@ async function handleCreateLandlordRoom(c: Context<{ Bindings: Env }>) {
     landlordId: user.user_id,
     roomNumber,
     roomType: isPhpEmpty(body.room_type) ? null : roomType,
+    floorNumber: isPhpEmpty(body.floor_number) ? null : String(body.floor_number).trim(),
     price: floatValue(body.price),
-    deposit: body.deposit === undefined ? 0 : floatValue(body.deposit),
+    deposit: isPhpEmpty(body.deposit) ? 0 : floatValue(body.deposit),
+    advancePayment: isPhpEmpty(body.advance_payment) ? null : floatValue(body.advance_payment),
     status: normalizeRoomCreateStatus(body.status),
     capacity,
     occupied,
@@ -278,7 +298,7 @@ async function handleUpdateLandlordRoom(c: Context<{ Bindings: Env }>) {
     const normalized = normalizeRoomType(body.room_type);
 
     if (normalized === null) {
-      return errorResponse(400, 'room_type must be one of: private, shared, dorm');
+      return errorResponse(400, roomTypeError);
     }
   }
 
@@ -305,8 +325,20 @@ async function handleUpdateLandlordRoom(c: Context<{ Bindings: Env }>) {
   await updateLandlordManagedRoom(db, roomId, {
     ...(hasOwnBodyField(body, 'room_number') ? { room_number: String(body.room_number) } : {}),
     ...(hasOwnBodyField(body, 'room_type') ? { room_type: normalizeRoomType(body.room_type) } : {}),
+    ...(hasOwnBodyField(body, 'floor_number')
+      ? { floor_number: isPhpEmpty(body.floor_number) ? null : String(body.floor_number).trim() }
+      : {}),
     ...(hasOwnBodyField(body, 'price') ? { price: floatValue(body.price) } : {}),
-    ...(hasOwnBodyField(body, 'deposit') ? { deposit: floatValue(body.deposit) } : {}),
+    ...(hasOwnBodyField(body, 'deposit')
+      ? { deposit: isPhpEmpty(body.deposit) ? 0 : floatValue(body.deposit) }
+      : {}),
+    ...(hasOwnBodyField(body, 'advance_payment')
+      ? {
+          advance_payment: isPhpEmpty(body.advance_payment)
+            ? null
+            : floatValue(body.advance_payment),
+        }
+      : {}),
     ...(hasOwnBodyField(body, 'status') ? { status: String(body.status) } : {}),
     ...(capacityFromBody !== null ? { capacity: capacityFromBody } : {}),
     ...(hasOwnBodyField(body, 'occupied') ? { occupied: intValue(body.occupied) } : {}),

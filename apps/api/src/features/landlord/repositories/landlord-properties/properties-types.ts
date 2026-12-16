@@ -159,6 +159,8 @@ export interface CreateLandlordRoomInput {
   roomType: string;
   capacity: number;
   deposit: number;
+  advancePayment?: number | null;
+  floorNumber?: string | null;
   /** Optional per-room extras (spec `create-listing-room-details` R6). */
   size?: number;
   status?: string;

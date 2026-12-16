@@ -76,6 +76,7 @@ export const LANDLORD_NAV: NavItem[] = [
   { to: '/landlord', label: 'Dashboard', icon: 'home', group: 'Main' },
   { to: '/landlord/properties', label: 'Properties', icon: 'buildingOffice', group: 'Main' },
   { to: '/landlord/maps', label: 'Map View', icon: 'map', group: 'Main' },
+  { to: BROWSE_LISTINGS_PATH, label: 'Find a Room', icon: 'search', group: 'Main' },
   { to: '/landlord/invitations', label: 'Invitations', icon: 'document', group: 'Main' },
   { to: '/landlord/applications', label: 'Applications', icon: 'application', group: 'Main' },
   { to: '/landlord/boarders', label: 'Tenants', icon: 'users', group: 'Main' },

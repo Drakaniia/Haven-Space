@@ -5,7 +5,14 @@
  * lets the rules be unit-tested without a router or auth context.
  */
 
-export type RoomType = 'private' | 'shared' | 'dorm';
+export type RoomType =
+  | 'apartment_unit'
+  | 'bed_spacer'
+  | 'dormitory'
+  | 'double_room'
+  | 'quad_room'
+  | 'solo_room'
+  | 'triple_room';
 
 export type RoomStatus = 'available' | 'occupied' | 'maintenance';
 
@@ -14,9 +21,11 @@ export interface RoomDraft {
   key: string;
   name: string;
   type: RoomType;
+  floorNumber: string;
   capacity: string;
   price: string;
   deposit: string;
+  advancePayment: string;
   size: string;
   description: string;
   status: RoomStatus;
@@ -26,8 +35,8 @@ export interface RoomDraft {
 
 /** Property-level values a new room box starts from (spec D9). */
 export interface RoomDefaults {
-  rent: string;
-  deposit: string;
+  rent?: string;
+  deposit?: string;
   capacity: string;
 }
 
@@ -38,10 +47,29 @@ export const MAX_ROOM_PHOTOS = 4;
 export const RECOMMENDED_ROOM_PHOTOS = 2;
 
 export const ROOM_TYPE_OPTIONS: ReadonlyArray<{ value: RoomType; label: string }> = [
-  { value: 'private', label: 'Private' },
-  { value: 'shared', label: 'Shared' },
-  { value: 'dorm', label: 'Dorm' },
+  { value: 'apartment_unit', label: 'Apartment Unit' },
+  { value: 'bed_spacer', label: 'Bed Spacer' },
+  { value: 'dormitory', label: 'Dormitory' },
+  { value: 'double_room', label: 'Double Room' },
+  { value: 'quad_room', label: 'Quad Room' },
+  { value: 'solo_room', label: 'Solo Room' },
+  { value: 'triple_room', label: 'Triple Room' },
 ];
+
+const ROOM_TYPE_LABELS: Record<string, string> = {
+  apartment_unit: 'Apartment Unit',
+  bed_spacer: 'Bed Spacer',
+  dormitory: 'Dormitory',
+  double_room: 'Double Room',
+  quad_room: 'Quad Room',
+  solo_room: 'Solo Room',
+  triple_room: 'Triple Room',
+  // Legacy values mapped on display
+  private: 'Private',
+  single: 'Private',
+  shared: 'Shared',
+  dorm: 'Dorm',
+};
 
 export const ROOM_STATUS_OPTIONS: ReadonlyArray<{ value: RoomStatus; label: string }> = [
   { value: 'available', label: 'Available' },
@@ -49,32 +77,24 @@ export const ROOM_STATUS_OPTIONS: ReadonlyArray<{ value: RoomStatus; label: stri
   { value: 'maintenance', label: 'Maintenance' },
 ];
 
-/** Legacy rows/values still say `single`; tenants and landlords see `Private`. */
 export function roomTypeLabel(value: string | null | undefined): string {
   const roomType = String(value ?? '')
     .trim()
     .toLowerCase();
 
-  if (roomType === 'private' || roomType === 'single') {
-    return 'Private';
+  if (roomType in ROOM_TYPE_LABELS) {
+    return ROOM_TYPE_LABELS[roomType];
   }
 
-  if (roomType === 'shared') {
-    return 'Shared';
-  }
-
-  if (roomType === 'dorm') {
-    return 'Dorm';
-  }
-
-  // Older rows may carry other labels (e.g. `studio`); show them as written
-  // rather than mislabelling them as shared.
   return roomType ? roomType.charAt(0).toUpperCase() + roomType.slice(1) : 'Room';
 }
 
-/** Single-occupancy rooms are private; anything else is shared (spec R6/R7). */
 export function roomTypeForCapacity(capacity: number): RoomType {
-  return capacity === 1 ? 'private' : 'shared';
+  if (capacity === 1) return 'solo_room';
+  if (capacity === 2) return 'double_room';
+  if (capacity === 3) return 'triple_room';
+  if (capacity === 4) return 'quad_room';
+  return 'dormitory';
 }
 
 export function clampRoomCount(value: string): number {
@@ -110,9 +130,11 @@ export function createRoomDraft(index: number, defaults: RoomDefaults): RoomDraf
     key: draftKey(),
     name: `Room ${index + 1}`,
     type: roomTypeForCapacity(capacity),
+    floorNumber: '',
     capacity: String(capacity),
-    price: defaults.rent,
-    deposit: defaults.deposit,
+    price: defaults.rent ?? '',
+    deposit: defaults.deposit ?? '',
+    advancePayment: '',
     size: '',
     description: '',
     status: 'available',
@@ -195,6 +217,20 @@ export function roomDraftErrors(draft: RoomDraft, siblings: RoomDraft[]): string
     errors.push('Monthly rent is required.');
   }
 
+  if (
+    draft.deposit.trim() !== '' &&
+    (Number(draft.deposit) < 0 || !Number.isFinite(Number(draft.deposit)))
+  ) {
+    errors.push('Deposit must be 0 or greater.');
+  }
+
+  if (
+    draft.advancePayment.trim() !== '' &&
+    (Number(draft.advancePayment) < 0 || !Number.isFinite(Number(draft.advancePayment)))
+  ) {
+    errors.push('Advance payment must be 0 or greater.');
+  }
+
   if (draft.photos.length > MAX_ROOM_PHOTOS) {
     errors.push(`A room can have at most ${MAX_ROOM_PHOTOS} photos.`);
   }
@@ -238,9 +274,11 @@ export function roomDraftPayload(draft: RoomDraft) {
   return {
     name: draft.name.trim(),
     room_type: draft.type,
+    floor_number: draft.floorNumber.trim() || undefined,
     capacity,
     price: Number(draft.price) || 0,
     deposit: draft.deposit.trim() === '' ? 0 : Number(draft.deposit),
+    advance_payment: draft.advancePayment.trim() === '' ? undefined : Number(draft.advancePayment),
     size: draft.size.trim() === '' ? undefined : Number(draft.size),
     description: draft.description.trim(),
     status: draft.status,

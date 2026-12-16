@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LayerGroup, Map as LeafletMap, Marker } from 'leaflet';
 
-import {
-  DEFAULT_MAP_CENTER,
-  DEFAULT_MAP_ZOOM,
-  MALAYBALAY_MAP_BOUNDS,
-  isWithinMalaybalay,
-} from '../maps';
+import { DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM } from '../maps';
 import type { PublicProperty } from '@haven-space/contracts/listings';
 import { pesos } from './ListingCard';
 
@@ -39,7 +34,12 @@ function hasPin(property: PublicProperty): property is Pinned {
   return (
     typeof property.latitude === 'number' &&
     typeof property.longitude === 'number' &&
-    isWithinMalaybalay(property.latitude, property.longitude)
+    Number.isFinite(property.latitude) &&
+    Number.isFinite(property.longitude) &&
+    property.latitude >= -90 &&
+    property.latitude <= 90 &&
+    property.longitude >= -180 &&
+    property.longitude <= 180
   );
 }
 
@@ -115,9 +115,7 @@ export function ListingMap({
 
       const instance = L.map(container.current, {
         scrollWheelZoom: false,
-        maxBounds: MALAYBALAY_MAP_BOUNDS,
-        maxBoundsViscosity: 1,
-        minZoom: DEFAULT_MAP_ZOOM,
+        minZoom: 2,
       }).setView([DEFAULT_MAP_CENTER.latitude, DEFAULT_MAP_CENTER.longitude], DEFAULT_MAP_ZOOM);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -150,14 +148,7 @@ export function ListingMap({
   useEffect(() => {
     if (!ready || !container.current) return;
     const observer = new ResizeObserver(() => {
-      const instance = map.current;
-      const L = leaflet.current;
-      if (!instance || !L) return;
-      instance.invalidateSize();
-      // Keep the viewport inside the city extent even on a wide desktop panel.
-      const bounds = L.latLngBounds(MALAYBALAY_MAP_BOUNDS);
-      instance.setMinZoom(Math.max(DEFAULT_MAP_ZOOM, instance.getBoundsZoom(bounds, true)));
-      instance.panInsideBounds(bounds, { animate: false });
+      map.current?.invalidateSize();
     });
     observer.observe(container.current);
     return () => observer.disconnect();
@@ -181,19 +172,19 @@ export function ListingMap({
       <div
         ref={container}
         role="region"
-        aria-label="Map of listings in Malaybalay City, Bukidnon"
+        aria-label="Map of listings"
         className="h-full w-full"
       />
       <p className="pointer-events-none absolute right-3 top-3 z-[500] rounded-lg bg-surface/95 px-2.5 py-1 text-xs font-medium text-primary-dark shadow-card">
-        Malaybalay City, Bukidnon
+        Listings map
       </p>
       {pinned.length < properties.length ? (
         <p className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg bg-surface/95 px-2.5 py-1 text-xs text-gray-ink shadow-card">
           {pinned.length === 0
-            ? 'No listings on this page have map pins in Malaybalay City.'
+            ? 'No listings on this page have map pins.'
             : `${properties.length - pinned.length} listing${
                 properties.length - pinned.length === 1 ? '' : 's'
-              } without a map pin in Malaybalay City`}
+              } without a map pin`}
         </p>
       ) : null}
     </div>

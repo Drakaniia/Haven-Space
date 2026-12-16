@@ -139,6 +139,11 @@ function formatDetailRoom(room: RoomRow, photos: string[]) {
     roomType: escapeHtml(room.room_type ?? 'Room'),
     price: Number(room.room_price),
     deposit: Number(room.deposit ?? 0),
+    advancePayment:
+      room.advance_payment === null || room.advance_payment === undefined
+        ? null
+        : Number(room.advance_payment),
+    floorNumber: room.floor_number ?? null,
     status: escapeHtml(room.status ?? ''),
     capacity: occupancy.capacity,
     occupied: occupancy.occupied,

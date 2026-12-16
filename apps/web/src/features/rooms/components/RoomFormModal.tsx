@@ -4,6 +4,7 @@ import { Field, SelectInput, TextInput } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
 import { ApiRequestError } from '../../../shared/api/http';
 import { createRoom, uploadRoomPhotos } from '../../landlord/properties.api';
+import { ROOM_TYPE_OPTIONS } from '../room-drafts';
 import type { LandlordRoom } from '@haven-space/contracts/landlord';
 
 /**
@@ -22,16 +23,20 @@ import type { LandlordRoom } from '@haven-space/contracts/landlord';
 export interface AddRoomForm {
   room_number: string;
   room_type: string;
+  floor_number: string;
   price: string;
   deposit: string;
+  advance_payment: string;
   capacity: string;
 }
 
 export const EMPTY_ROOM_FORM: AddRoomForm = {
   room_number: '',
-  room_type: 'private',
+  room_type: 'solo_room',
+  floor_number: '',
   price: '',
   deposit: '',
+  advance_payment: '',
   capacity: '1',
 };
 
@@ -112,8 +117,10 @@ export function RoomFormModal({
         property_id: propertyId,
         room_number: form.room_number.trim(),
         room_type: form.room_type,
+        floor_number: form.floor_number.trim() || null,
         price: Number(form.price),
         deposit: form.deposit === '' ? 0 : Number(form.deposit),
+        advance_payment: form.advance_payment === '' ? null : Number(form.advance_payment),
         capacity: Number(form.capacity),
       });
 
@@ -149,7 +156,7 @@ export function RoomFormModal({
           <div className="rounded-md bg-error-tint px-3 py-2 text-sm text-error-ink">{error}</div>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="Room number" htmlFor="room_number">
             <TextInput
               id="room_number"
@@ -166,14 +173,25 @@ export function RoomFormModal({
               value={form.room_type}
               onChange={e => setForm(f => ({ ...f, room_type: e.target.value }))}
             >
-              <option value="private">Private</option>
-              <option value="shared">Shared</option>
-              <option value="dorm">Dorm</option>
+              {ROOM_TYPE_OPTIONS.map(option => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </SelectInput>
+          </Field>
+          <Field label="Floor no." htmlFor="room_floor">
+            <TextInput
+              id="room_floor"
+              disabled={busy}
+              placeholder="Optional"
+              value={form.floor_number}
+              onChange={e => setForm(f => ({ ...f, floor_number: e.target.value }))}
+            />
           </Field>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Field label="Monthly rent (₱)" htmlFor="room_price">
             <TextInput
               id="room_price"
@@ -191,8 +209,20 @@ export function RoomFormModal({
               type="number"
               min={0}
               disabled={busy}
+              placeholder="Optional"
               value={form.deposit}
               onChange={e => setForm(f => ({ ...f, deposit: e.target.value }))}
+            />
+          </Field>
+          <Field label="Advance payment (₱)" htmlFor="room_advance">
+            <TextInput
+              id="room_advance"
+              type="number"
+              min={0}
+              disabled={busy}
+              placeholder="Optional"
+              value={form.advance_payment}
+              onChange={e => setForm(f => ({ ...f, advance_payment: e.target.value }))}
             />
           </Field>
           <Field label="Capacity" htmlFor="room_capacity">

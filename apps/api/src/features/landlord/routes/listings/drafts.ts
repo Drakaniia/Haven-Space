@@ -6,8 +6,6 @@ const createListingRequiredFields = [
   'propertyType',
   'genderPreference',
   'propertyDescription',
-  'propertyPrice',
-  'propertyDeposit',
   'propertyRooms',
   'propertyCapacity',
   'propertyAddress',
@@ -27,7 +25,18 @@ const minStayMap: Record<string, string> = {
 export const allowedPhotoExtensions = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
 
 /** Room vocabulary and per-listing guard rails (spec `create-listing-room-details` R6/R7/R13). */
-const validRoomTypes = new Set(['private', 'shared', 'dorm']);
+const validRoomTypes = new Set([
+  'apartment_unit',
+  'bed_spacer',
+  'dormitory',
+  'double_room',
+  'quad_room',
+  'solo_room',
+  'triple_room',
+  'private',
+  'shared',
+  'dorm',
+]);
 
 const validRoomStatuses = new Set(['available', 'occupied', 'maintenance']);
 
@@ -91,15 +100,21 @@ export interface ListingRoomDraft {
   capacity: number;
   price: number;
   deposit: number;
+  advancePayment: number | null;
+  floorNumber: string | null;
   size: number;
   description: string;
   status: string;
   occupied: number;
 }
 
-/** Single-occupancy rooms are `private`; the legacy `single` value maps onto it. */
+/** Maps capacity to a default room type when none is specified. */
 function roomTypeForCapacity(capacity: number): string {
-  return capacity === 1 ? 'private' : 'shared';
+  if (capacity === 1) return 'solo_room';
+  if (capacity === 2) return 'double_room';
+  if (capacity === 3) return 'triple_room';
+  if (capacity === 4) return 'quad_room';
+  return 'dormitory';
 }
 
 function normalizeRoomType(value: unknown, capacity: number): string | null {
@@ -148,8 +163,10 @@ function roomTitle(roomType: string, capacity: number, roomNumber: string): stri
  */
 export function listingRooms(body: JsonRecord): { rooms: ListingRoomDraft[]; errors: string[] } {
   const customRooms = Array.isArray(body.rooms) ? body.rooms : [];
-  const propertyPrice = numberValue(body, 'propertyPrice');
-  const propertyDeposit = numberValue(body, 'propertyDeposit');
+  const propertyPrice = isPhpEmpty(body.propertyPrice) ? 0 : numberValue(body, 'propertyPrice');
+  const propertyDeposit = isPhpEmpty(body.propertyDeposit)
+    ? 0
+    : numberValue(body, 'propertyDeposit');
 
   if (customRooms.length > 0) {
     if (customRooms.length > maxRoomsPerListing) {
@@ -176,7 +193,9 @@ export function listingRooms(body: JsonRecord): { rooms: ListingRoomDraft[]; err
       }
 
       if (roomType === null) {
-        errors.push(`${roomNumber}: room type must be one of private, shared, dorm.`);
+        errors.push(
+          `${roomNumber}: room type must be one of apartment_unit, bed_spacer, dormitory, double_room, quad_room, solo_room, triple_room.`
+        );
       }
 
       if (seenNames.has(normalizedName)) {
@@ -188,6 +207,16 @@ export function listingRooms(body: JsonRecord): { rooms: ListingRoomDraft[]; err
       }
 
       seenNames.add(normalizedName);
+
+      const rawAdvance = roomRecord.advance_payment ?? roomRecord.advancePayment;
+      const advancePayment = isPhpEmpty(rawAdvance)
+        ? null
+        : numberValue(
+            roomRecord,
+            roomRecord.advance_payment !== undefined ? 'advance_payment' : 'advancePayment'
+          );
+      const floorNumber =
+        String(roomRecord.floor_number ?? roomRecord.floorNumber ?? '').trim() || null;
 
       return {
         title: roomNumber,
@@ -202,6 +231,8 @@ export function listingRooms(body: JsonRecord): { rooms: ListingRoomDraft[]; err
           roomRecord.deposit === undefined
             ? propertyDeposit
             : numberValue(roomRecord, 'deposit', propertyDeposit),
+        advancePayment,
+        floorNumber,
         size: isPhpEmpty(roomRecord.size) ? 0 : numberValue(roomRecord, 'size'),
         description: String(roomRecord.description ?? '').trim(),
         status: normalizeRoomStatus(roomRecord.status),
@@ -232,6 +263,8 @@ export function listingRooms(body: JsonRecord): { rooms: ListingRoomDraft[]; err
         capacity,
         price: propertyPrice,
         deposit: propertyDeposit,
+        advancePayment: null,
+        floorNumber: null,
         size: 0,
         description: '',
         status: 'available',

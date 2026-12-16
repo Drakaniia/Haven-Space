@@ -63,7 +63,18 @@ export async function handleCreateListing(c: Context<{ Bindings: Env }>) {
     longitude
   );
   const propertyName = stringValue(body, 'propertyName');
-  const propertyPrice = numberValue(body, 'propertyPrice');
+  const roomPrices = listingRoomDrafts.rooms.map(room => room.price);
+  const roomDeposits = listingRoomDrafts.rooms.map(room => room.deposit);
+  const propertyPrice = isPhpEmpty(body.propertyPrice)
+    ? roomPrices.length > 0
+      ? Math.min(...roomPrices)
+      : 0
+    : numberValue(body, 'propertyPrice');
+  const propertyDeposit = isPhpEmpty(body.propertyDeposit)
+    ? roomDeposits.length > 0
+      ? Math.min(...roomDeposits)
+      : 0
+    : numberValue(body, 'propertyDeposit');
   const propertyId = await createLandlordProperty(db, {
     landlordId: user.user_id,
     title: propertyName,
@@ -71,7 +82,7 @@ export async function handleCreateListing(c: Context<{ Bindings: Env }>) {
     description: stringValue(body, 'propertyDescription'),
     addressId,
     price: propertyPrice,
-    deposit: numberValue(body, 'propertyDeposit'),
+    deposit: propertyDeposit,
     advance: stringValue(body, 'propertyAdvance', '1 month') || '1 month',
     minStay: minStayFromBody(body, '1 month or longer'),
     houseRules: JSON.stringify([]),
@@ -93,6 +104,8 @@ export async function handleCreateListing(c: Context<{ Bindings: Env }>) {
       roomType: room.roomType,
       capacity: room.capacity,
       deposit: room.deposit,
+      advancePayment: room.advancePayment,
+      floorNumber: room.floorNumber,
       size: room.size,
       status: room.status,
       occupied: room.occupied,

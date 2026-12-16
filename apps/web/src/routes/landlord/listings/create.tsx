@@ -55,8 +55,6 @@ function CreateListingPage() {
     propertyType: 'boarding-house',
     genderPreference: 'any',
     propertyDescription: '',
-    propertyPrice: '',
-    propertyDeposit: '',
     propertyRooms: '1',
     propertyCapacity: '1',
     propertyAddress: '',
@@ -66,20 +64,18 @@ function CreateListingPage() {
   const [amenities, setAmenities] = useState<string[]>([]);
   const [point, setPoint] = useState<PickedPoint | null>(null);
   const [rooms, setRooms] = useState<RoomDraft[]>(() =>
-    createRoomDrafts(1, { rent: '', deposit: '', capacity: '1' })
+    createRoomDrafts(1, { capacity: '1' })
   );
   const [pendingShrink, setPendingShrink] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
 
   /**
-   * Property-level price/deposit/capacity are the defaults every new room box is
-   * seeded from (spec D9). Rooms the landlord has already tuned keep their values.
+   * Property-level capacity is the default every new room box is seeded from.
+   * Rooms the landlord has already tuned keep their values.
    */
   function currentDefaults(): RoomDefaults {
     return {
-      rent: form.propertyPrice,
-      deposit: form.propertyDeposit,
       capacity: form.propertyCapacity,
     };
   }
@@ -88,8 +84,6 @@ function CreateListingPage() {
     mutationFn: async () => {
       const result = await createListing(token!, {
         ...form,
-        propertyPrice: Number(form.propertyPrice),
-        propertyDeposit: Number(form.propertyDeposit),
         propertyRooms: rooms.length,
         propertyCapacity: Number(form.propertyCapacity),
         propertyLatitude: point?.latitude ?? null,
@@ -143,32 +137,20 @@ function CreateListingPage() {
     setForm(f => ({ ...f, [key]: value }));
   }
 
-  /** Property rent/deposit sync into rooms that still carry the old default. */
-  function syncRoomDefaults(
-    key: 'propertyPrice' | 'propertyDeposit' | 'propertyCapacity',
-    previous: string,
-    value: string
-  ) {
-    const roomField =
-      key === 'propertyPrice' ? 'price' : key === 'propertyDeposit' ? 'deposit' : 'capacity';
-    const previousCapacity = Number(previous);
-
+  /** Property capacity syncs into rooms that still carry the old default. */
+  function syncRoomDefaults(key: 'propertyCapacity', previous: string, value: string) {
     setRooms(list =>
       list.map(room => {
-        if (room[roomField] !== previous) {
+        if (room.capacity !== previous) {
           return room;
         }
 
-        if (key === 'propertyCapacity') {
-          const type =
-            room.type === roomTypeForCapacity(Number(previous))
-              ? roomTypeForCapacity(Number(value))
-              : room.type;
+        const type =
+          room.type === roomTypeForCapacity(Number(previous))
+            ? roomTypeForCapacity(Number(value))
+            : room.type;
 
-          return { ...room, capacity: value, type };
-        }
-
-        return { ...room, [roomField]: value };
+        return { ...room, capacity: value, type };
       })
     );
   }

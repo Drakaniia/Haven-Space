@@ -94,7 +94,7 @@ export function RoomFormFields({
           </ul>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
           <Field label="Room name / number" htmlFor={fieldId('name')}>
             <TextInput
               id={fieldId('name')}
@@ -119,9 +119,18 @@ export function RoomFormFields({
               ))}
             </SelectInput>
           </Field>
+          <Field label="Floor no." htmlFor={fieldId('floor')}>
+            <TextInput
+              id={fieldId('floor')}
+              disabled={disabled}
+              placeholder="Optional"
+              value={draft.floorNumber}
+              onChange={event => onChange({ floorNumber: event.target.value })}
+            />
+          </Field>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           <Field label="Tenant capacity" htmlFor={fieldId('capacity')}>
             <TextInput
               id={fieldId('capacity')}
@@ -154,8 +163,21 @@ export function RoomFormFields({
               inputMode="numeric"
               min={0}
               disabled={disabled}
+              placeholder="Optional"
               value={draft.deposit}
               onChange={event => onChange({ deposit: event.target.value })}
+            />
+          </Field>
+          <Field label="Advance payment (₱)" htmlFor={fieldId('advance')}>
+            <TextInput
+              id={fieldId('advance')}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              disabled={disabled}
+              placeholder="Optional"
+              value={draft.advancePayment}
+              onChange={event => onChange({ advancePayment: event.target.value })}
             />
           </Field>
           <Field label="Size (m²)" htmlFor={fieldId('size')}>

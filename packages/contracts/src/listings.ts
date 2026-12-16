@@ -56,6 +56,8 @@ export interface RoomDetail {
   roomType: string;
   price: number;
   deposit: number;
+  advancePayment?: number | null;
+  floorNumber?: string | null;
   status: string;
   capacity: number;
   occupied: number;

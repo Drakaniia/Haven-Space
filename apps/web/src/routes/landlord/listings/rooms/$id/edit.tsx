@@ -16,6 +16,7 @@ import {
 } from '../../../../../features/landlord/properties.api';
 import { useAuth } from '../../../../../features/auth/auth-context';
 import { setPendingToast } from '../../../../../shared/ui/pending-toast';
+import { ROOM_TYPE_OPTIONS, isRoomType, roomTypeLabel } from '../../../../../features/rooms/room-drafts';
 import { ToastStack, useToasts } from '../../../../../shared/ui/Toast';
 
 interface RoomEditSearch {
@@ -66,8 +67,10 @@ function EditRoomPage() {
   const [form, setForm] = useState({
     room_number: '',
     room_type: '',
+    floor_number: '',
     price: '',
     deposit: '',
+    advance_payment: '',
     status: 'available',
     capacity: '1',
     occupied: '0',
@@ -80,8 +83,11 @@ function EditRoomPage() {
     setForm({
       room_number: room.room_number ?? '',
       room_type: room.room_type ?? '',
+      floor_number: room.floor_number ?? '',
       price: String(room.price ?? 0),
-      deposit: String(room.deposit ?? 0),
+      deposit: room.deposit ? String(room.deposit) : '',
+      advance_payment:
+        room.advance_payment == null ? '' : String(room.advance_payment),
       status: room.status ?? 'available',
       capacity: String(room.capacity ?? 1),
       occupied: String(room.occupied ?? 0),
@@ -95,8 +101,11 @@ function EditRoomPage() {
     mutationFn: () =>
       updateRoom(token!, roomId, {
         ...form,
+        floor_number: form.floor_number.trim() || null,
         price: Number(form.price),
-        deposit: Number(form.deposit),
+        deposit: form.deposit === '' ? 0 : Number(form.deposit),
+        advance_payment:
+          form.advance_payment === '' ? null : Number(form.advance_payment),
         capacity: Number(form.capacity),
         occupied: Number(form.occupied),
         size: form.size === '' ? undefined : Number(form.size),
@@ -188,7 +197,7 @@ function EditRoomPage() {
 
           <Card>
             <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Field label="Room number" htmlFor="room_number">
                   <TextInput
                     id="room_number"
@@ -204,14 +213,27 @@ function EditRoomPage() {
                     onChange={e => set('room_type', e.target.value)}
                   >
                     <option value="">Select type</option>
-                    <option value="private">Private</option>
-                    <option value="shared">Shared</option>
-                    <option value="dorm">Dorm</option>
+                    {form.room_type && !isRoomType(form.room_type) ? (
+                      <option value={form.room_type}>{roomTypeLabel(form.room_type)}</option>
+                    ) : null}
+                    {ROOM_TYPE_OPTIONS.map(option => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
                   </SelectInput>
+                </Field>
+                <Field label="Floor no." htmlFor="floor_number">
+                  <TextInput
+                    id="floor_number"
+                    placeholder="Optional"
+                    value={form.floor_number}
+                    onChange={e => set('floor_number', e.target.value)}
+                  />
                 </Field>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Field label="Monthly rent (₱)" htmlFor="price">
                   <TextInput
                     id="price"
@@ -227,8 +249,19 @@ function EditRoomPage() {
                     id="deposit"
                     type="number"
                     min={0}
+                    placeholder="Optional"
                     value={form.deposit}
                     onChange={e => set('deposit', e.target.value)}
+                  />
+                </Field>
+                <Field label="Advance payment (₱)" htmlFor="advance_payment">
+                  <TextInput
+                    id="advance_payment"
+                    type="number"
+                    min={0}
+                    placeholder="Optional"
+                    value={form.advance_payment}
+                    onChange={e => set('advance_payment', e.target.value)}
                   />
                 </Field>
               </div>

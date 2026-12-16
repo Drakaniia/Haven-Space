@@ -76,6 +76,7 @@ export function RoomDetailView({
   // link is what the server renders — the client re-renders with the real
   // destination once auth hydrates.
   const isBoarder = isAuthenticated && user?.role === 'boarder';
+  const isLandlord = isAuthenticated && user?.role === 'landlord';
 
   const images = useMemo(() => {
     if (listing.images.length > 0) return listing.images;
@@ -301,14 +302,16 @@ export function RoomDetailView({
                       : ''}
                   </p>
                 </div>
-                <Link
-                  to={contactHref}
-                  search={contactSearch}
-                  className={buttonClasses({ variant: 'outline', size: 'sm' })}
-                >
-                  <Icon name="chat" size={16} />
-                  {inBoarderFlow ? 'Message landlord' : 'Log in to message'}
-                </Link>
+                {!isLandlord ? (
+                  <Link
+                    to={contactHref}
+                    search={contactSearch}
+                    className={buttonClasses({ variant: 'outline', size: 'sm' })}
+                  >
+                    <Icon name="chat" size={16} />
+                    {inBoarderFlow ? 'Message landlord' : 'Log in to message'}
+                  </Link>
+                ) : null}
               </div>
             </Card>
           </DetailSection>
@@ -330,6 +333,7 @@ export function RoomDetailView({
           applyLabel={applyLabel}
           secondaryHref={secondaryHref}
           roomSearch={roomSearch}
+          readOnly={isLandlord}
         />
       </div>
 
@@ -355,20 +359,28 @@ export function RoomDetailView({
                 : openLabel}
             </p>
           </div>
-          <Link
-            to={secondaryHref}
-            search={roomSearch}
-            aria-label="Request a tour"
-            className={buttonClasses({ variant: 'outline', className: 'px-3 sm:px-4' })}
-          >
-            <Icon name="calendarDays" size={18} />
-            <span className="hidden sm:inline">Tour</span>
-          </Link>
-          {canApply ? (
-            <Link to={applyHref} search={roomSearch} className={buttonClasses()}>
-              {inBoarderFlow ? 'Apply' : 'Log in to apply'}
-            </Link>
-          ) : null}
+          {isLandlord ? (
+            <span className="rounded-lg bg-subtle px-3 py-1.5 text-xs font-medium text-gray-ink">
+              View-only (Landlord account)
+            </span>
+          ) : (
+            <>
+              <Link
+                to={secondaryHref}
+                search={roomSearch}
+                aria-label="Request a tour"
+                className={buttonClasses({ variant: 'outline', className: 'px-3 sm:px-4' })}
+              >
+                <Icon name="calendarDays" size={18} />
+                <span className="hidden sm:inline">Tour</span>
+              </Link>
+              {canApply ? (
+                <Link to={applyHref} search={roomSearch} className={buttonClasses()}>
+                  {inBoarderFlow ? 'Apply' : 'Log in to apply'}
+                </Link>
+              ) : null}
+            </>
+          )}
         </div>
       </div>
     </div>

@@ -19,6 +19,8 @@ export async function createLandlordRoom(
           price,
           description,
           deposit,
+          advance_payment,
+          floor_number,
           status,
           room_number,
           room_type,
@@ -26,7 +28,7 @@ export async function createLandlordRoom(
           size,
           occupied
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `
     )
     .bind(
@@ -36,6 +38,8 @@ export async function createLandlordRoom(
       input.price,
       input.description,
       input.deposit,
+      input.advancePayment ?? null,
+      input.floorNumber ?? null,
       input.status ?? 'available',
       input.roomNumber,
       input.roomType,

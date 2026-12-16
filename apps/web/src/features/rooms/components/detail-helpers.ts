@@ -1,4 +1,5 @@
 import type { RoomDetail } from '@haven-space/contracts/listings';
+import { roomTypeLabel } from '../room-drafts';
 
 const AMENITY_ICONS: Record<string, string> = {
   kitchen: 'kitchen',
@@ -58,20 +59,18 @@ export function formatAmount(value: string): string {
 }
 
 /**
- * Room-type display name. The vocabulary is private / shared / dorm; legacy rows
- * may still say `single`, and anything unrecognised falls back to the room number
- * (with a trailing "-X" suffix stripped, e.g. "Room 1-1" -> "Room 1").
+ * Room-type display name. Maps the 7 room types and legacy values
+ * (`private`/`single`/`shared`/`dorm`), falling back to the room number.
  */
 export function cleanRoomType(room: RoomDetail): string {
   const raw = (room.roomType ?? '').trim();
   const normalized = raw.toLowerCase();
 
-  if (normalized === 'private' || normalized === 'single') return 'Private';
-  if (normalized === 'shared') return 'Shared';
-  if (normalized === 'dorm') return 'Dorm';
+  if (raw && raw !== 'N/A') {
+    return roomTypeLabel(normalized);
+  }
 
-  const fallback = raw && raw !== 'N/A' ? raw : room.roomNumber || 'Room';
-  return capitalize(fallback.replace(/-\d+$/, ''));
+  return capitalize((room.roomNumber || 'Room').replace(/-\d+$/, ''));
 }
 
 /** Free slots the API reported, or the room's capacity when it did not. */

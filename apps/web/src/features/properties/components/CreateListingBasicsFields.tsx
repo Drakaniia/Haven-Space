@@ -6,8 +6,6 @@ interface CreateListingBasics {
   propertyType: string;
   genderPreference: string;
   propertyDescription: string;
-  propertyPrice: string;
-  propertyDeposit: string;
   propertyRooms: string;
   propertyCapacity: string;
 }
@@ -21,11 +19,7 @@ export function CreateListingBasicsFields({
 }: {
   form: CreateListingBasics;
   set: (key: keyof CreateListingBasics, value: string) => void;
-  syncRoomDefaults: (
-    key: 'propertyPrice' | 'propertyDeposit' | 'propertyCapacity',
-    previous: string,
-    value: string
-  ) => void;
+  syncRoomDefaults: (key: 'propertyCapacity', previous: string, value: string) => void;
   roomCountHint: boolean;
   changeRoomCount: (value: string) => void;
 }) {
@@ -74,39 +68,6 @@ export function CreateListingBasicsFields({
           onChange={e => set('propertyDescription', e.target.value)}
         />
       </Field>
-
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Monthly rent (₱)" htmlFor="propertyPrice">
-          <TextInput
-            id="propertyPrice"
-            type="number"
-            min={0}
-            required
-            value={form.propertyPrice}
-            onChange={e => {
-              const value = e.target.value;
-              const previous = form.propertyPrice;
-              set('propertyPrice', value);
-              syncRoomDefaults('propertyPrice', previous, value);
-            }}
-          />
-        </Field>
-        <Field label="Deposit (₱)" htmlFor="propertyDeposit">
-          <TextInput
-            id="propertyDeposit"
-            type="number"
-            min={0}
-            required
-            value={form.propertyDeposit}
-            onChange={e => {
-              const value = e.target.value;
-              const previous = form.propertyDeposit;
-              set('propertyDeposit', value);
-              syncRoomDefaults('propertyDeposit', previous, value);
-            }}
-          />
-        </Field>
-      </div>
 
       <div className="grid grid-cols-2 gap-4">
         <Field

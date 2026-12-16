@@ -20,6 +20,7 @@ export function RoomDetailBookingCard({
   applyLabel,
   secondaryHref,
   roomSearch,
+  readOnly = false,
 }: {
   listing: ListingDetail;
   activeRoom: RoomDetail | null;
@@ -33,6 +34,7 @@ export function RoomDetailBookingCard({
   applyLabel: string;
   secondaryHref: string;
   roomSearch: { room: string } | undefined;
+  readOnly?: boolean;
 }) {
   return (
     <aside className="hidden lg:block" aria-label="Book this place">
@@ -118,32 +120,41 @@ export function RoomDetailBookingCard({
             </div>
           ) : null}
 
-          <div className="mt-6 flex flex-col gap-2.5">
-            {canApply ? (
-              <Link
-                to={applyHref}
-                search={roomSearch}
-                className={buttonClasses({ size: 'lg', className: 'w-full' })}
-              >
-                {applyLabel}
-              </Link>
-            ) : (
-              <p className="rounded-xl bg-subtle px-4 py-3 text-center text-sm text-gray-ink">
-                No rooms are open right now. You can still request a tour or message the landlord.
+          {readOnly ? (
+            <p className="mt-6 rounded-xl bg-subtle px-4 py-3 text-center text-sm font-medium text-gray-ink">
+              View-only (Landlord account)
+            </p>
+          ) : (
+            <>
+              <div className="mt-6 flex flex-col gap-2.5">
+                {canApply ? (
+                  <Link
+                    to={applyHref}
+                    search={roomSearch}
+                    className={buttonClasses({ size: 'lg', className: 'w-full' })}
+                  >
+                    {applyLabel}
+                  </Link>
+                ) : (
+                  <p className="rounded-xl bg-subtle px-4 py-3 text-center text-sm text-gray-ink">
+                    No rooms are open right now. You can still request a tour or message the
+                    landlord.
+                  </p>
+                )}
+                <Link
+                  to={secondaryHref}
+                  search={roomSearch}
+                  className={buttonClasses({ variant: 'outline', size: 'lg', className: 'w-full' })}
+                >
+                  <Icon name="calendarDays" size={18} />
+                  Request a tour
+                </Link>
+              </div>
+              <p className="mt-4 text-center text-xs leading-relaxed text-gray-ink">
+                Payment details are shared after the landlord accepts your application.
               </p>
-            )}
-            <Link
-              to={secondaryHref}
-              search={roomSearch}
-              className={buttonClasses({ variant: 'outline', size: 'lg', className: 'w-full' })}
-            >
-              <Icon name="calendarDays" size={18} />
-              Request a tour
-            </Link>
-          </div>
-          <p className="mt-4 text-center text-xs leading-relaxed text-gray-ink">
-            Payment details are shared after the landlord accepts your application.
-          </p>
+            </>
+          )}
         </Card>
       </div>
     </aside>

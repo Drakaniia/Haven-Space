@@ -134,9 +134,11 @@ export interface LandlordRoom {
   property_id: number;
   room_number: string;
   room_type: string | null;
+  floor_number: string | null;
   description: string | null;
   price: number;
   deposit: number;
+  advance_payment: number | null;
   status: string;
   capacity: number;
   occupied: number;

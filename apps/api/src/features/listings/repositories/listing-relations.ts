@@ -14,7 +14,9 @@ export interface RoomRow {
   id: number;
   room_number: string | null;
   room_type: string | null;
+  floor_number?: string | null;
   deposit?: number | null;
+  advance_payment?: number | null;
   capacity: number | null;
   occupied?: number | null;
   status: string | null;
@@ -112,9 +114,11 @@ export async function listRooms(db: D1Database, propertyIds: number[]): Promise<
           id,
           room_number,
           room_type,
+          floor_number,
           capacity,
           occupied,
           deposit,
+          advance_payment,
           description,
           size,
           status,
