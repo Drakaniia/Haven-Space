@@ -13,7 +13,7 @@ import {
   markPasswordResetUsed,
   upsertPasswordResetRequest,
   updatePasswordHash,
-} from '../repositories/account';
+} from '../repositories/passwords';
 import { isEmail, normalizeEmail, passwordResetTtlSeconds, resetCode, stringField } from './shared';
 
 async function handleForgotPassword(c: Context<{ Bindings: Env }>) {

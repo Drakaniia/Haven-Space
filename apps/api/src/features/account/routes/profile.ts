@@ -12,12 +12,11 @@ import {
 } from '../repositories/notification-preferences';
 import type { NotificationPreferences } from '@haven-space/contracts/auth';
 import {
-  findPasswordUserById,
   findUserProfileById,
-  updatePasswordHash,
   updateUserAvatarUrl,
   updateUserProfile,
 } from '../repositories/account';
+import { findPasswordUserById, updatePasswordHash } from '../repositories/passwords';
 import { determineBoarderStatus } from '../../users/repositories';
 import {
   allowedAvatarTypes,

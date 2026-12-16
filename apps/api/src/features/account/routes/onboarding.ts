@@ -13,7 +13,7 @@ import {
   updateBoarderOnboardingData,
   updateLandlordOnboardingData,
   ensureLandlordProfile,
-} from '../repositories/account';
+} from '../repositories/onboarding';
 import { stringField } from './shared';
 
 async function handleOnboardingStatus(c: Context<{ Bindings: Env }>) {
