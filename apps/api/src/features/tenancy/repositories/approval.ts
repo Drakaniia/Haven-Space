@@ -1,5 +1,6 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 
+import { openDepositSettlement } from '../../deposits/repositories/settlement';
 import { applications, notifications, users, type Database } from '../../../db';
 import { freeRoom } from '../../applications/repositories/application-writes';
 import { cancelTenancyAmenitiesForApplications } from '../../payments/repositories/amenities';
@@ -87,6 +88,7 @@ export async function endApprovedLeaveNow(
     .where(eq(users.id, boarderId));
 
   await cancelTenancyAmenitiesForApplications(db, [applicationId]);
+  await openDepositSettlement(db, applicationId);
 
   return true;
 }
