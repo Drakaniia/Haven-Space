@@ -8,15 +8,20 @@ Haven Space is a boarding house platform for boarders, landlords, and admins.
 | -------- | ------------------------------------------ |
 | Frontend | TanStack Start (React) on Cloudflare Pages |
 | API      | TypeScript Cloudflare Worker with Hono     |
-| Database | Cloudflare D1                              |
-| Uploads  | UploadThing                                |
-| Tooling  | Bun, Wrangler, ESLint, Prettier            |
+| Database | PostgreSQL via Hyperdrive (Drizzle ORM)    |
+| Uploads  | Cloudflare R2                              |
+| Tooling  | pnpm, Wrangler, Vitest, Prettier           |
 
 ## Backend Status
 
 The PHP `functions/` backend has been removed. The active API lives in [apps/api](./apps/api).
 
-Payments and messages are intentionally deferred for now. Their route groups are not registered on the Worker, so they return the standard `404` until they are implemented.
+Uploads are stored in Cloudflare R2. The Worker binds two buckets: `PUBLIC_FILES` (listing photos,
+avatars) served by `GET /files/public/*`, and `PRIVATE_FILES` (verification documents, payment
+proofs, maintenance photos, message attachments) served by `GET /files/private/*` with a per-purpose
+access check. UploadThing is no longer used. Files still hosted on UploadThing can be copied into R2
+with `pnpm --filter @haven-space/api db:migrate:uploadthing-to-r2` (needs `DATABASE_URL` and
+`API_ORIGIN`; dry run unless `--apply`).
 
 ## Setup
 
@@ -45,12 +50,11 @@ pnpm web:dev
 
 The local frontend URL is `http://localhost:3000`.
 
-Apply D1 migrations:
+Apply database migrations and seed sample data (both use `DATABASE_URL`):
 
 ```bash
-cd apps/api
-pnpm exec wrangler d1 migrations apply haven-space --local
-pnpm exec wrangler d1 migrations apply haven-space --remote
+pnpm --filter @haven-space/api db:migrate
+pnpm --filter @haven-space/api db:seed
 ```
 
 Required Worker secrets:
@@ -60,7 +64,6 @@ cd apps/api
 pnpm exec wrangler secret put JWT_SECRET --env=""
 pnpm exec wrangler secret put GOOGLE_CLIENT_ID --env=""
 pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --env=""
-pnpm exec wrangler secret put UPLOADTHING_TOKEN --env=""
 ```
 
 For Google auth, register both callback URLs as **Authorized redirect URIs** on the OAuth client
@@ -136,15 +139,14 @@ repo): every pull request gets a Cloudflare preview build — a bot comment + ch
 preview URL, just like Vercel — and every push to `main` deploys to production. The project's git
 `pnpm install --filter @haven-space/web... && pnpm --filter @haven-space/web build && node scripts/build/build-pages.mjs`,
 output dir `apps/web/dist/pages`. Manual deploys (above) still work as a fallback. The GitHub
-Actions workflow (`.github/workflows/deploy.yml`) runs the API tests and typechecks on every push
-to `main`, then deploys only the `haven-space-api` Worker; it needs the `CLOUDFLARE_API_TOKEN`
-and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
+Actions workflow (`.github/workflows/ci.yml`) runs the typechecks and web build on every push to
+`main` or `staging`, then deploys only the API Worker (`haven-space-api` or
+`haven-space-api-staging`); it needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+repository secrets.
 
 Add the frontend origin to the API Worker's `ALLOWED_ORIGINS`/`APP_ORIGIN` as described under CORS above.
 
 ## Deferred Work
 
-- Implement payments in the Worker.
-- Implement messages in the Worker.
 - Add production email delivery for password reset codes.
 - Run a final browser/prod smoke pass when ready.

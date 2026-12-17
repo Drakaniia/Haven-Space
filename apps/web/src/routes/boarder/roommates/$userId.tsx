@@ -127,9 +127,13 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
     ...(profile.drinking && profile.drinking !== 'prefer_not_to_say'
       ? ([['Drinking', DRINKING_LABEL[profile.drinking]]] as [string, string][])
       : []),
-    ...(profile.visitors ? ([['Visitors', VISITORS_LABEL[profile.visitors]]] as [string, string][]) : []),
+    ...(profile.visitors
+      ? ([['Visitors', VISITORS_LABEL[profile.visitors]]] as [string, string][])
+      : []),
     ...(profile.pets ? ([['Pets', PETS_LABEL[profile.pets]]] as [string, string][]) : []),
-    ...(profile.cooking ? ([['Cooking', COOKING_LABEL[profile.cooking]]] as [string, string][]) : []),
+    ...(profile.cooking
+      ? ([['Cooking', COOKING_LABEL[profile.cooking]]] as [string, string][])
+      : []),
   ];
 
   const preferenceRows: [string, string][] = [
@@ -138,12 +142,20 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
       ? ([['Preferred sleep', SLEEP_LABEL[profile.preferred_sleep_schedule]]] as [string, string][])
       : []),
     ...(profile.preferred_cleanliness
-      ? ([['Preferred cleanliness', CLEANLINESS_LABEL[profile.preferred_cleanliness]]] as [string, string][])
+      ? ([['Preferred cleanliness', CLEANLINESS_LABEL[profile.preferred_cleanliness]]] as [
+          string,
+          string
+        ][])
       : []),
     ...(profile.preferred_environment
-      ? ([['Preferred noise', ENVIRONMENT_LABEL[profile.preferred_environment]]] as [string, string][])
+      ? ([['Preferred noise', ENVIRONMENT_LABEL[profile.preferred_environment]]] as [
+          string,
+          string
+        ][])
       : []),
-    ...(profile.smoking_strict ? ([['Smoking preference', 'Non-smokers only']] as [string, string][]) : []),
+    ...(profile.smoking_strict
+      ? ([['Smoking preference', 'Non-smokers only']] as [string, string][])
+      : []),
     ['Budget range', budgetRange(profile.budget_min, profile.budget_max)],
     ['Preferred location', profile.preferred_city],
     ['Expected move-in', formatDay(profile.move_in_date)],
@@ -193,7 +205,9 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
           {!link ? (
             profile.availability_status !== 'not_looking' ? (
               <Button onClick={() => setRequestOpen(true)}>Send roommate request</Button>
-            ) : null
+            ) : (
+              <p className="text-sm text-muted">Not taking roommate requests right now.</p>
+            )
           ) : link.status === 'accepted' ? (
             <Link to="/boarder/roommates/connections" className={buttonClasses()}>
               View in My Roommates
@@ -236,7 +250,10 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
           {profile.breakdown.length > 0 ? (
             <dl className="divide-y divide-border">
               {profile.breakdown.map(item => (
-                <div key={item.key} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <div
+                  key={item.key}
+                  className="flex items-center justify-between gap-3 py-2 text-sm"
+                >
                   <dt className="text-muted">{item.label}</dt>
                   <dd className="font-medium text-ink">{item.verdict}</dd>
                 </div>

@@ -10,6 +10,7 @@ import { Skeleton } from '../../../shared/ui/Skeleton';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
 import { Toggle } from '../../../shared/ui/Toggle';
 import { RoommatePhoto, errorMessage } from '../../../features/roommates/components/RoommateBits';
+import { ProfilePhotoUpload } from '../../../features/roommates/components/ProfilePhotoUpload';
 import { ApiRequestError } from '../../../shared/api/http';
 import {
   AVAILABILITY_LABEL,
@@ -170,7 +171,8 @@ function ProfileEditor({
     save.mutate();
   }
 
-  const photoUrl = defaults.photo_url;
+  // Local so an upload shows at once without refetching (which would reset unsaved edits).
+  const [photoUrl, setPhotoUrl] = useState(defaults.photo_url);
 
   return (
     <>
@@ -186,15 +188,24 @@ function ProfileEditor({
               url={form.show_photo ? photoUrl : null}
               size={64}
             />
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-3">
               <Toggle
                 checked={form.show_photo}
                 onChange={value => set('show_photo', value)}
                 label="Show my profile photo"
-                description={
-                  photoUrl
-                    ? 'Uses your account photo. Change it in Settings.'
-                    : 'Add a photo in Settings to show one here.'
+                description="Uses your account photo, so changing it here also changes it in Settings."
+              />
+              <ProfilePhotoUpload
+                hasPhoto={Boolean(photoUrl)}
+                onUploaded={url => {
+                  setPhotoUrl(url);
+                  push({ tone: 'success', message: 'Photo updated.' });
+                }}
+                onError={error =>
+                  push({
+                    tone: 'error',
+                    message: errorMessage(error, 'Could not upload the photo.'),
+                  })
                 }
               />
             </div>

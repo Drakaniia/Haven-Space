@@ -13,7 +13,7 @@ const BUDGET = [
   { item: 'Cloudflare Workers Paid plan (API + D1 database)', note: 'US$5/mo × 12', php: 3500 },
   { item: 'Domain name (havenspace.ph or .com)', note: '1 year', php: 1000 },
   { item: 'Cloudflare Pages hosting', note: 'Free tier', php: 0 },
-  { item: 'UploadThing photo storage', note: 'Free tier (2 GB)', php: 0 },
+  { item: 'Cloudflare R2 file storage', note: 'Free tier (10 GB)', php: 0 },
   { item: 'Contingency (FX swings, overage)', note: 'Buffer', php: 500 },
 ];
 const TOTAL = BUDGET.reduce((sum, b) => sum + b.php, 0);
