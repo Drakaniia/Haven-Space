@@ -4,7 +4,7 @@ import type { Database } from '../../../../db';
 import type { Env } from '../../../../env';
 import { requireDb } from '../../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../../lib/http';
-import { deleteUploadThingFileByUrl } from '../../../../lib/uploadthing';
+import { deleteStoredFileByUrl } from '../../../../lib/storage';
 import { readJsonObject, type JsonRecord } from '../../../../lib/validation';
 import {
   countLandlordRooms,
@@ -190,9 +190,9 @@ async function updateListingPhotosIfNeeded(
       await deleteLandlordPropertyPhotoByUrl(db, propertyId, photoUrl);
 
       try {
-        await deleteUploadThingFileByUrl(env, photoUrl);
+        await deleteStoredFileByUrl(env, photoUrl);
       } catch (error) {
-        console.warn('Failed to delete UploadThing property photo', error);
+        console.warn('Failed to delete property photo', error);
       }
     }
   }

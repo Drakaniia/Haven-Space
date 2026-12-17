@@ -5,7 +5,6 @@ import { authorizeUser, type AuthenticatedUser } from '../../../lib/auth';
 import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject, type JsonRecord } from '../../../lib/validation';
-import { uploadFilesToUploadThing } from '../../../lib/uploadthing';
 import { findLandlordBoarderApplication } from '../../landlord/repositories/landlord-boarders';
 import { findLandlordRoomProperty } from '../../landlord/repositories/landlord-rooms';
 import {

@@ -9,6 +9,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { Modal } from '../../../shared/ui/Modal';
 import { StatusBadge } from '../../../shared/ui/StatusBadge';
 import { TableSkeleton } from './AdminSkeletons';
+import { AuthedImage, AuthedLink } from '../../files/AuthedFile';
 
 /**
  * Labels for slots the landlord has not filled yet — the API only returns uploaded
@@ -67,7 +68,7 @@ function DocumentSlot({
               className="shrink-0 overflow-hidden rounded-lg border border-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
               aria-label={`Preview ${label}`}
             >
-              <img
+              <AuthedImage
                 src={document.file_url}
                 alt={label}
                 className="h-24 w-32 object-cover"
@@ -89,14 +90,12 @@ function DocumentSlot({
                 .filter(Boolean)
                 .join(' · ')}
             </p>
-            <a
+            <AuthedLink
               href={document.file_url}
-              target="_blank"
-              rel="noreferrer"
               className="mt-1 inline-block text-primary hover:underline"
             >
               Open file
-            </a>
+            </AuthedLink>
           </div>
         </div>
       ) : (
@@ -311,16 +310,15 @@ export function LandlordDocumentsModal({
       >
         {preview ? (
           isImage(preview) ? (
-            <img src={preview.file_url} alt={preview.file_name} className="mx-auto max-h-[70vh]" />
+            <AuthedImage
+              src={preview.file_url}
+              alt={preview.file_name}
+              className="mx-auto max-h-[70vh]"
+            />
           ) : (
-            <a
-              href={preview.file_url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-primary hover:underline"
-            >
+            <AuthedLink href={preview.file_url} className="text-primary hover:underline">
               Open {preview.file_name} in a new tab
-            </a>
+            </AuthedLink>
           )
         ) : null}
       </Modal>

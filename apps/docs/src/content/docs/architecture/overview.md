@@ -25,7 +25,7 @@ haven-space/
 | Frontend      | TanStack Start, React 19, TanStack Query, Tailwind CSS v4 | Cloudflare Pages (`haven-space`)       |
 | Backend API   | Hono, TypeScript, Web Crypto JWT, Zod                     | Cloudflare Workers (`haven-space-api`) |
 | Database      | SQLite via D1 (`haven-space`)                             | Cloudflare D1                          |
-| File Uploads  | UploadThing (`UTApi`)                                     | UploadThing                            |
+| File Uploads  | Cloudflare R2 bindings                                    | R2                                     |
 | AI Assistant  | Gemini API (`/api/ai/chat`)                               | Google Gemini                          |
 | Documentation | Astro + Starlight                                         | Cloudflare Pages (`haven-space-docs`)  |
 

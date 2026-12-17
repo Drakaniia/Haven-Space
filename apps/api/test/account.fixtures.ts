@@ -2,20 +2,23 @@ import { hash } from 'bcryptjs';
 import type { PGlite } from '@electric-sql/pglite';
 
 import type { Database } from '../src/db';
-import type { Env, UploadThingUploadResult } from '../src/env';
+import type { Env } from '../src/env';
+import { createMemoryR2, type MemoryR2 } from './memory-r2';
 
 export { createTestDb } from './pg';
 
 export function createEnv(
   db: Database,
-  uploadFiles?: (files: File[]) => Promise<UploadThingUploadResult[]>
+  publicR2: MemoryR2 = createMemoryR2(),
+  privateR2: MemoryR2 = createMemoryR2()
 ): Env {
   return {
     APP_ENV: 'test',
     APP_ORIGIN: 'http://localhost:4173',
     JWT_SECRET: 'test-secret',
     TEST_DB: db,
-    UPLOADTHING_UPLOAD_FILES: uploadFiles,
+    PUBLIC_FILES: publicR2.bucket,
+    PRIVATE_FILES: privateR2.bucket,
   };
 }
 

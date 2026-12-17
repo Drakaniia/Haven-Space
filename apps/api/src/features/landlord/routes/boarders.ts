@@ -15,10 +15,7 @@ import {
   updateBoarderRoomPricing,
   updateBoarderUser,
 } from '../repositories/landlord-boarders';
-import {
-  findLandlordRoomProperty,
-  getLandlordManagedRoom,
-} from '../repositories/landlord-rooms';
+import { findLandlordRoomProperty, getLandlordManagedRoom } from '../repositories/landlord-rooms';
 import { finalizeDueLeaveRequests } from '../../tenancy/repositories';
 import {
   dateStringFromBody,

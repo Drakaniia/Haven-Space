@@ -3,7 +3,7 @@ import { Hono, type Context } from 'hono';
 import type { Env } from '../../../env';
 import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
-import { deleteUploadThingFileByUrl, uploadFilesToUploadThing } from '../../../lib/uploadthing';
+import { deleteStoredFileByUrl, storeFiles } from '../../../lib/storage';
 import { readJsonObject } from '../../../lib/validation';
 import {
   clearLandlordRoomCover,
@@ -88,11 +88,10 @@ async function handleUploadRoomPhotos(c: Context<{ Bindings: Env }>) {
   }
 
   const stats = await getLandlordRoomPhotoStats(db, roomId);
-  const uploadResults = await uploadFilesToUploadThing(c.env, validFiles, {
-    landlordId: user.user_id,
-    propertyId: Number(room.property_id),
-    roomId,
-    route: 'landlord-room-photos',
+  const uploadResults = await storeFiles(c.env, c.req.url, validFiles, {
+    visibility: 'public',
+    purpose: 'room-photo',
+    ownerId: user.user_id,
   });
   const uploaded: Array<{
     id: number;
@@ -101,16 +100,7 @@ async function handleUploadRoomPhotos(c: Context<{ Bindings: Env }>) {
     display_order: number;
   }> = [];
 
-  for (const [index, result] of uploadResults.entries()) {
-    const photoUrl = result.data?.ufsUrl ?? result.data?.url ?? result.data?.appUrl ?? null;
-
-    if (!photoUrl) {
-      errors.push(
-        `File ${validFiles[index]?.name ?? 'photo'}: ${result.error?.message ?? 'failed to upload'}`
-      );
-      continue;
-    }
-
+  for (const { url: photoUrl } of uploadResults) {
     const displayOrder = stats.maxOrder + 1 + uploaded.length;
     const isCover = stats.photoCount === 0 && uploaded.length === 0 ? 1 : 0;
     const photoId = await createLandlordRoomPhoto(db, roomId, photoUrl, isCover, displayOrder);
@@ -231,9 +221,9 @@ async function handleDeleteRoomPhoto(c: Context<{ Bindings: Env }>) {
   }
 
   try {
-    await deleteUploadThingFileByUrl(c.env, photo.photo_url);
+    await deleteStoredFileByUrl(c.env, photo.photo_url);
   } catch (error) {
-    console.warn('Failed to delete UploadThing room photo', error);
+    console.warn('Failed to delete room photo', error);
   }
 
   return jsonResponse({

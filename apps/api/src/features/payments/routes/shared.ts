@@ -5,7 +5,7 @@ import { authorizeUser, type AuthenticatedUser } from '../../../lib/auth';
 import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
 import { readJsonObject, type JsonRecord } from '../../../lib/validation';
-import { uploadFilesToUploadThing } from '../../../lib/uploadthing';
+import { storeFiles } from '../../../lib/storage';
 import { findLandlordBoarderApplication } from '../../landlord/repositories/landlord-boarders';
 import { findLandlordRoomProperty } from '../../landlord/repositories/landlord-rooms';
 import {
@@ -123,21 +123,11 @@ export async function uploadProofFromRequest(
   const baseName = (file.name || 'receipt').replace(/\.[^.]*$/, '') || 'receipt';
   const upload = file.type === type ? file : new File([file], `${baseName}.${extension}`, { type });
 
-  const [uploaded] = await uploadFilesToUploadThing(c.env, [upload], {
-    userId: meta.userId,
+  const [{ url: proofUrl }] = await storeFiles(c.env, c.req.url, [upload], {
+    visibility: 'private',
     purpose: 'payment-proof',
-    chargeId: meta.chargeId,
+    ownerId: meta.userId,
   });
-
-  if (!uploaded?.data || uploaded.error) {
-    return errorResponse(502, uploaded?.error?.message || 'Failed to upload receipt');
-  }
-
-  const proofUrl = uploaded.data.ufsUrl || uploaded.data.url || uploaded.data.appUrl;
-
-  if (!proofUrl) {
-    return errorResponse(502, 'UploadThing did not return a receipt URL');
-  }
 
   return { proofUrl };
 }

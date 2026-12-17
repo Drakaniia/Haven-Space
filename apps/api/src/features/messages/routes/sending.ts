@@ -3,7 +3,7 @@ import type { Hono } from 'hono';
 import type { Env } from '../../../env';
 import { requireDb } from '../../../lib/db';
 import { HttpError, jsonResponse } from '../../../lib/http';
-import { uploadFilesToUploadThing } from '../../../lib/uploadthing';
+import { storeFiles } from '../../../lib/storage';
 import { readJsonObject } from '../../../lib/validation';
 import { findInquiryProperty, findMessageUser } from '../repositories/message-context';
 import { findActiveThreadBlock } from '../repositories/message-moderation';
@@ -162,22 +162,13 @@ export function registerSendingRoutes(routes: Hono<{ Bindings: Env }>) {
       }
     }
 
-    const results = await uploadFilesToUploadThing(c.env, files, {
-      source: 'message',
-      user_id: user.user_id,
-    });
-    const uploaded = results
-      .map(result => result.data)
-      .filter((data): data is NonNullable<typeof data> => Boolean(data))
-      .map(data => ({
-        url: data.ufsUrl ?? data.url ?? data.appUrl ?? '',
-        key: data.key,
-      }))
-      .filter(attachment => attachment.url);
-
-    if (uploaded.length !== files.length) {
-      throw new HttpError(502, 'Some images could not be uploaded', { code: 'upload_failed' });
-    }
+    const uploaded = (
+      await storeFiles(c.env, c.req.url, files, {
+        visibility: 'private',
+        purpose: 'message',
+        ownerId: user.user_id,
+      })
+    ).map(({ url, key }) => ({ url, key }));
 
     return jsonResponse({ data: uploaded }, 201);
   });

@@ -298,7 +298,7 @@ export function registerUtilityBillRoutes(router: Hono<{ Bindings: Env }>) {
     }
   });
 
-  // The bill photo goes through the same image checks and UploadThing path as receipts;
+  // The bill photo goes through the same image checks and private storage path as receipts;
   // the URL comes back for the draft/correction form to save as `image_url`.
   router.post('/api/landlord/properties/:propertyId/utility-bill-image', async c => {
     const db = requireDb(c.env);

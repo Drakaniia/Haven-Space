@@ -12,6 +12,7 @@ import announcementRoutes from './features/announcements/routes/announcements';
 import applicationRoutes from './features/applications/routes';
 import authRoutes from './features/auth/routes/index';
 import boarderRoutes from './features/boarder/routes/boarder';
+import fileRoutes from './features/files/routes/files';
 import landlordRoutes from './features/landlord/routes';
 import messageRoutes from './features/messages/routes/messages';
 import notificationRoutes from './features/notifications/routes/notifications';
@@ -116,6 +117,7 @@ app.use('*', async (c, next) => {
 });
 
 app.route('/', systemRoutes);
+app.route('/', fileRoutes);
 app.route('/', authRoutes);
 app.route('/', accountRoutes);
 app.route('/', roomsRoutes);

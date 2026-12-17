@@ -35,7 +35,6 @@ Key bindings expected by `apps/api/src/env.ts`:
 | `GOOGLE_CLIENT_ID`     | Google OAuth 2.0 client ID                                                 |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth 2.0 client secret                                             |
 | `GOOGLE_REDIRECT_URI`  | OAuth callback URL                                                         |
-| `UPLOADTHING_TOKEN`    | UploadThing API token for photo and document uploads                       |
 | `GEMINI_API_KEY`       | Gemini API key for Haven AI chat (`/api/ai/chat`)                          |
 | `APP_ENV`              | Set to `local` or `development` locally (controls CORS & simulation guard) |
 

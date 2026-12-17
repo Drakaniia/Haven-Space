@@ -176,7 +176,7 @@ export async function getLandlordVerificationState(
  * Records a freshly uploaded file for one slot: soft-deletes the previous live row
  * and resets the bundle to `pending`, because a changed submission must be reviewed
  * again. Callers pass the previous row (when there was one) so they can delete the
- * orphaned UploadThing file.
+ * orphaned stored file.
  */
 export async function upsertVerificationDocument(
   db: Database,

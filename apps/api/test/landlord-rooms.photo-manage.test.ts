@@ -81,20 +81,15 @@ describe('landlord room routes', () => {
     }
   });
 
-  it('deletes a non-cover room photo and deletes the UploadThing file when possible', async () => {
-    const deletedKeys: string[][] = [];
-    const { pg, env, close } = await createRoomsTestDb({
-      deleteFiles: async keys => {
-        deletedKeys.push(keys);
-      },
-    });
+  it('deletes a non-cover room photo and deletes the stored file when possible', async () => {
+    const { pg, env, publicR2, close } = await createRoomsTestDb();
 
     try {
       await pg.exec(`
         INSERT INTO room_photos (id, room_id, photo_url, is_cover, display_order)
         VALUES
-          (101, 11, 'https://utfs.io/f/room-cover-key', true, 0),
-          (102, 11, 'https://utfs.io/f/room-side-key', false, 1);
+          (101, 11, 'http://localhost/files/public/room-photo/3/cover.jpg', true, 0),
+          (102, 11, 'http://localhost/files/public/room-photo/3/side.jpg', false, 1);
       `);
 
       const response = await app.request(
@@ -115,7 +110,7 @@ describe('landlord room routes', () => {
         success: true,
         message: 'Photo deleted',
       });
-      expect(deletedKeys).toEqual([['room-side-key']]);
+      expect(publicR2.deleted).toEqual(['room-photo/3/side.jpg']);
 
       const rows = (
         await pg.query<{ id: number; is_cover: boolean }>(

@@ -25,7 +25,7 @@ pnpm cf:api:deploy
 pnpm cf:api:deploy:staging
 ```
 
-Required Worker secrets (`wrangler secret put <NAME>`): `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `UPLOADTHING_TOKEN`, `GEMINI_API_KEY`.
+Required Worker secrets (`wrangler secret put <NAME>`): `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `GEMINI_API_KEY`.
 
 ## 2. Web Frontend (`@haven-space/web`)
 

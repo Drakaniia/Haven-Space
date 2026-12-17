@@ -1,33 +1,17 @@
 import type { PGlite } from '@electric-sql/pglite';
 
 import type { Database } from '../src/db';
-import type { Env, UploadThingDeleteFiles, UploadThingUploadFiles } from '../src/env';
+import type { Env } from '../src/env';
+import { createMemoryR2, type MemoryR2 } from './memory-r2';
 import { createTestDb, type TestDbContext } from './pg';
 
-export function createRoomsEnv(
-  db: Database,
-  uploadFiles?: UploadThingUploadFiles,
-  deleteFiles?: UploadThingDeleteFiles
-): Env {
+export function createRoomsEnv(db: Database, publicR2: MemoryR2 = createMemoryR2()): Env {
   return {
     APP_ENV: 'test',
     APP_ORIGIN: 'http://localhost',
     JWT_SECRET: 'test-secret',
-    UPLOADTHING_TOKEN: 'test-token',
     TEST_DB: db,
-    UPLOADTHING_DELETE_FILES: deleteFiles ?? (async () => {}),
-    UPLOADTHING_UPLOAD_FILES:
-      uploadFiles ??
-      (async files =>
-        files.map(file => ({
-          data: {
-            key: `key-${file.name}`,
-            name: file.name,
-            size: file.size,
-            ufsUrl: `https://utfs.io/f/key-${file.name}`,
-          },
-          error: null,
-        }))),
+    PUBLIC_FILES: publicR2.bucket,
   };
 }
 
@@ -43,15 +27,15 @@ export function formDataWithRoomPhoto(
 }
 
 export async function createRoomsTestDb(options?: {
-  uploadFiles?: UploadThingUploadFiles;
-  deleteFiles?: UploadThingDeleteFiles;
   withPhotos?: boolean;
-}): Promise<TestDbContext & { env: Env }> {
+}): Promise<TestDbContext & { env: Env; publicR2: MemoryR2 }> {
+  const publicR2 = createMemoryR2();
   const ctx = await createTestDb();
   await seedRoomsBase(ctx.pg, options?.withPhotos ?? false);
   return {
     ...ctx,
-    env: createRoomsEnv(ctx.db, options?.uploadFiles, options?.deleteFiles),
+    publicR2,
+    env: createRoomsEnv(ctx.db, publicR2),
   };
 }
 

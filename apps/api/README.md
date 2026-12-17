@@ -41,11 +41,7 @@ Protected routes require `JWT_SECRET` for Worker-issued JWTs:
 bunx wrangler secret put JWT_SECRET --env=""
 ```
 
-Photo upload routes require an UploadThing token:
-
-```bash
-bunx wrangler secret put UPLOADTHING_TOKEN --env=""
-```
+Uploads use R2 buckets bound in `wrangler.jsonc` (`haven-space-public`, `haven-space-private`, plus `-staging` variants). Create them once with `wrangler r2 bucket create <name>`.
 
 Google sign-in/sign-up routes require OAuth credentials from Google Cloud. Set
 the production redirect URI in Google Cloud to the Worker callback URL, for
@@ -220,15 +216,9 @@ Phase 8 adds `0008_platform_settings.sql`, `0009_notifications.sql`, `0010_accou
 
 Password reset routes currently persist and validate reset codes in D1. Outbound reset-code email delivery still needs a Worker-compatible transactional email provider before production password reset emails are complete.
 
-## UploadThing Setup
+## File Storage (R2)
 
-Photo upload routes use UploadThing and store the returned CDN URLs in D1.
-
-Set the Worker secret before deploying upload routes:
-
-```bash
-bunx wrangler secret put UPLOADTHING_TOKEN --env=""
-```
+Uploads are stored in R2 and referenced by `/files/<public|private>/<key>` URLs. Public files (listing photos, avatars) are readable by anyone; private files (maintenance, verification documents, payment proofs, message images) require a session and a per-purpose access check.
 
 ## Frontend API Override
 

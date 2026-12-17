@@ -13,6 +13,7 @@ import { formatDateTime, formatPaymentDate, formatPeso, roomLabel } from '../pay
 import { monitorStatusMeta } from '../payment-monitor';
 import { buildTenantTimeline, type TenantTimelineEvent } from '../tenant-timeline';
 import type { TrackerRow } from '@haven-space/contracts/payments';
+import { AuthedLink } from '../../files/AuthedFile';
 
 /**
  * The tenant payment detail (spec `landlord-payments-monitoring` §9).
@@ -196,14 +197,9 @@ export function TenantPaymentDrawer({
                     {event.detail ? <p className="text-sm text-gray-ink">{event.detail}</p> : null}
                     <p className="mt-0.5 text-xs text-muted">{formatDateTime(event.at)}</p>
                     {event.proof_url ? (
-                      <a
-                        href={event.proof_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs text-primary underline"
-                      >
+                      <AuthedLink href={event.proof_url} className="text-xs text-primary underline">
                         View proof
-                      </a>
+                      </AuthedLink>
                     ) : null}
                   </li>
                 ))}

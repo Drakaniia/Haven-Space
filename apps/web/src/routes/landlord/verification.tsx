@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../../features/auth/auth-context';
 import { LANDLORD_NAV } from '../../shared/navigation/nav';
 import type { LandlordVerificationDocumentSlot } from '@haven-space/contracts/admin';
+import { AuthedLink } from '../../features/files/AuthedFile';
 
 export const Route = createFileRoute('/landlord/verification')({
   component: () => (
@@ -92,14 +93,9 @@ function DocumentSlot({
           </div>
           <div className="flex items-center gap-3">
             {slot.file_url ? (
-              <a
-                href={slot.file_url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-primary hover:underline"
-              >
+              <AuthedLink href={slot.file_url} className="text-primary hover:underline">
                 Open
-              </a>
+              </AuthedLink>
             ) : null}
             {locked ? null : (
               <>
