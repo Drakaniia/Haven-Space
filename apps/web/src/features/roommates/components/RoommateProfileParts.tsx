@@ -1,18 +1,23 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../shared/ui/Button';
 import { Card } from '../../../shared/ui/Card';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { Field, SelectInput, TextArea } from '../../../shared/ui/Field';
+import { Field, SelectInput, TextArea, TextInput } from '../../../shared/ui/Field';
 import { useToasts } from '../../../shared/ui/Toast';
 import { Toggle } from '../../../shared/ui/Toggle';
 import { errorMessage, formatDay } from './RoommateBits';
 import {
   CLEANLINESS_LABEL,
+  COOKING_LABEL,
+  DRINKING_LABEL,
   ENVIRONMENT_LABEL,
+  PETS_LABEL,
   SLEEP_LABEL,
   SMOKING_LABEL,
   SOCIAL_LABEL,
+  SUGGESTED_INTERESTS,
+  VISITORS_LABEL,
   listRoommateBlocks,
   setRoommateProfileStatus,
   unblockRoommate,
@@ -77,6 +82,38 @@ export function LifestyleSection({
         options={SMOKING_LABEL}
         onChange={v => set('smoking', v)}
       />
+      <OptionalChoiceField
+        label="Drinking (optional)"
+        id="rp-drinking"
+        value={form.drinking}
+        options={DRINKING_LABEL}
+        emptyLabel="Not shared"
+        onChange={v => set('drinking', v)}
+      />
+      <OptionalChoiceField
+        label="Visitors (optional)"
+        id="rp-visitors"
+        value={form.visitors}
+        options={VISITORS_LABEL}
+        emptyLabel="Not shared"
+        onChange={v => set('visitors', v)}
+      />
+      <OptionalChoiceField
+        label="Pets (optional)"
+        id="rp-pets"
+        value={form.pets}
+        options={PETS_LABEL}
+        emptyLabel="Not shared"
+        onChange={v => set('pets', v)}
+      />
+      <OptionalChoiceField
+        label="Cooking (optional)"
+        id="rp-cooking"
+        value={form.cooking}
+        options={COOKING_LABEL}
+        emptyLabel="Not shared"
+        onChange={v => set('cooking', v)}
+      />
       <div className="self-end">
         <Toggle
           checked={form.smoking_strict}
@@ -91,13 +128,177 @@ export function LifestyleSection({
             id="rp-habits"
             rows={2}
             maxLength={500}
-            placeholder="Pets, cooking, guests, study hours…"
+            placeholder="Study hours, routines, anything else to know…"
             value={form.other_habits}
             onChange={event => set('other_habits', event.target.value)}
           />
         </Field>
       </div>
     </Section>
+  );
+}
+
+const MAX_INTERESTS = 20;
+
+export function InterestsSection({
+  interests,
+  onChange,
+  error,
+}: {
+  interests: string[];
+  onChange: (next: string[]) => void;
+  error: string | null;
+}) {
+  const [custom, setCustom] = useState('');
+  const lowerSet = new Set(interests.map(i => i.toLowerCase()));
+  const suggestedLower = new Set(SUGGESTED_INTERESTS.map(i => i.toLowerCase()));
+  const customTags = interests.filter(i => !suggestedLower.has(i.toLowerCase()));
+
+  function toggleInterest(tag: string) {
+    const key = tag.toLowerCase();
+    if (lowerSet.has(key)) {
+      onChange(interests.filter(i => i.toLowerCase() !== key));
+    } else if (interests.length < MAX_INTERESTS) {
+      onChange([...interests, tag]);
+    }
+  }
+
+  function addCustom() {
+    const tag = custom.trim().replace(/\s+/g, ' ').slice(0, 30);
+    if (!tag || lowerSet.has(tag.toLowerCase()) || interests.length >= MAX_INTERESTS) return;
+    onChange([...interests, tag]);
+    setCustom('');
+  }
+
+  return (
+    <Card>
+      <fieldset className="space-y-4">
+        <div className="flex items-baseline justify-between gap-2">
+          <legend className="text-base font-semibold text-ink">Interests and hobbies</legend>
+          <span className="text-xs text-muted">
+            {interests.length}/{MAX_INTERESTS} selected
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {SUGGESTED_INTERESTS.map(tag => {
+            const active = lowerSet.has(tag.toLowerCase());
+            return (
+              <button
+                key={tag}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleInterest(tag)}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-primary-strong text-white'
+                    : 'border border-border bg-surface text-gray-ink hover:border-primary/50'
+                }`}
+              >
+                {tag}
+              </button>
+            );
+          })}
+          {customTags.map(tag => (
+            <button
+              key={tag}
+              type="button"
+              aria-pressed
+              onClick={() => toggleInterest(tag)}
+              className="rounded-full bg-primary-strong px-3 py-1 text-xs font-medium text-white"
+            >
+              {tag} ×
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <TextInput
+            aria-label="Add custom interest"
+            placeholder="Add a custom interest (e.g. Board games)"
+            maxLength={30}
+            value={custom}
+            onChange={event => setCustom(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                addCustom();
+              }
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!custom.trim() || interests.length >= MAX_INTERESTS}
+            onClick={addCustom}
+          >
+            Add
+          </Button>
+        </div>
+        {error ? <p className="text-xs text-error-ink">{error}</p> : null}
+      </fieldset>
+    </Card>
+  );
+}
+
+export function ProfileCompletionCard({
+  form,
+  hasPhoto,
+}: {
+  form: FormState;
+  hasPhoto: boolean;
+}) {
+  const checks: { label: string; done: boolean; weight: number }[] = [
+    {
+      label: 'Display name and city',
+      done: Boolean(form.display_name.trim() && form.preferred_city.trim()),
+      weight: 15,
+    },
+    { label: 'Profile picture', done: form.show_photo && hasPhoto, weight: 10 },
+    { label: 'About me', done: Boolean(form.about_me.trim()), weight: 15 },
+    { label: 'Availability status', done: Boolean(form.availability_status), weight: 10 },
+    {
+      label: 'Lifestyle details',
+      done:
+        [form.drinking, form.visitors, form.pets, form.cooking].filter(Boolean).length >= 2,
+      weight: 20,
+    },
+    { label: 'Interests', done: form.interests.length > 0, weight: 15 },
+    {
+      label: 'Roommate preferences',
+      done: Boolean(
+        form.preferred_sleep_schedule || form.preferred_cleanliness || form.preferred_environment
+      ),
+      weight: 15,
+    },
+  ];
+  const score = checks.reduce((sum, item) => sum + (item.done ? item.weight : 0), 0);
+  const missing = checks.filter(item => !item.done).map(item => item.label);
+
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-ink">Profile Completion: {score}%</h2>
+        <span className="text-xs font-medium text-muted">
+          {score === 100 ? 'All set' : `${missing.length} suggested`}
+        </span>
+      </div>
+      <div
+        className="mt-2 h-2 w-full overflow-hidden rounded-full bg-cream"
+        role="progressbar"
+        aria-valuenow={score}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div
+          className="h-full rounded-full bg-primary-strong transition-all"
+          style={{ width: `${score}%` }}
+        />
+      </div>
+      {missing.length > 0 ? (
+        <p className="mt-2 text-xs text-muted">
+          Complete to improve matches: {missing.join(', ')}.
+        </p>
+      ) : null}
+    </Card>
   );
 }
 
@@ -128,6 +329,39 @@ export function ChoiceField<T extends string>({
   return (
     <Field label={label} htmlFor={id}>
       <SelectInput id={id} value={value} onChange={event => onChange(event.target.value as T)}>
+        {(Object.entries(options) as [T, string][]).map(([key, text]) => (
+          <option key={key} value={key}>
+            {text}
+          </option>
+        ))}
+      </SelectInput>
+    </Field>
+  );
+}
+
+export function OptionalChoiceField<T extends string>({
+  label,
+  id,
+  value,
+  options,
+  emptyLabel,
+  onChange,
+}: {
+  label: string;
+  id: string;
+  value: T | null;
+  options: Record<T, string>;
+  emptyLabel: string;
+  onChange: (value: T | null) => void;
+}) {
+  return (
+    <Field label={label} htmlFor={id}>
+      <SelectInput
+        id={id}
+        value={value ?? ''}
+        onChange={event => onChange(event.target.value ? (event.target.value as T) : null)}
+      >
+        <option value="">{emptyLabel}</option>
         {(Object.entries(options) as [T, string][]).map(([key, text]) => (
           <option key={key} value={key}>
             {text}
