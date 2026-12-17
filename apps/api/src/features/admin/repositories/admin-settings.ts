@@ -10,6 +10,11 @@ const settingDefaults: AdminSettings = {
   privacy_version: '1.0',
   platform_fee_percent: '5.00',
   notify_admin_new_landlord: '0',
+  // RA 9653 deposit/advance limits (issue #103); '1' hard-blocks policies and entries that exceed them.
+  ra9653_enforced: '1',
+  ra9653_rent_cap_pesos: '10000',
+  ra9653_max_advance_months: '1',
+  ra9653_max_deposit_months: '2',
 };
 
 export const allowedAdminSettingKeys = Object.keys(settingDefaults);

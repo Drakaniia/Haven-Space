@@ -57,6 +57,7 @@ export interface DepositPolicy {
 
 /** Admin-set RA 9653 limits the policy form and every ledger write are checked against. */
 export interface DepositLimits {
+  enforced: boolean;
   rent_cap_cents: number;
   max_advance_months: number;
   max_deposit_months: number;
