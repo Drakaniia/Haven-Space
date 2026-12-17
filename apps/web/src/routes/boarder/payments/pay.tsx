@@ -34,7 +34,7 @@ import {
 } from '../../../features/payments/components/PayChargeParts';
 import {
   FormStep,
-  METHOD_GROUPS,
+  methodGroupsFor,
   ReceiptPicker,
 } from '../../../features/payments/components/PayFormParts';
 import { setPendingToast } from '../../../shared/ui/pending-toast';
@@ -54,18 +54,24 @@ function SubmitPaymentPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { chargeId } = Route.useSearch();
-  const [method, setMethod] = useState('gcash');
+  const [pickedMethod, setMethod] = useState('gcash');
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
   const [receipt, setReceipt] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const isCash = method === 'cash';
 
   const charge = useQuery({
     queryKey: ['boarder-charge', chargeId],
     queryFn: () => getBoarderCharge(token!, chargeId!),
     enabled: Boolean(token && chargeId),
   });
+  const methodGroups = methodGroupsFor(charge.data?.data.collection_mode ?? 'both');
+  const allowedMethods: string[] = methodGroups.flatMap(group =>
+    group.methods.map(option => option.value)
+  );
+  // A cash-only bill starts on cash: the default online pick is not offered there.
+  const method = allowedMethods.includes(pickedMethod) ? pickedMethod : allowedMethods[0];
+  const isCash = method === 'cash';
 
   const submit = useMutation({
     mutationFn: async () => {
@@ -247,7 +253,7 @@ function SubmitPaymentPage() {
                 }}
               >
                 <FormStep number={1} title="How did you pay?">
-                  {METHOD_GROUPS.map(group => (
+                  {methodGroups.map(group => (
                     <div key={group.key}>
                       <p className="text-sm font-semibold text-ink">{group.title}</p>
                       <p className="mb-2 text-xs text-gray-ink">{group.hint}</p>

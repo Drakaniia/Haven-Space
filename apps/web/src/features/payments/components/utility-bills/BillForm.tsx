@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import type { UtilityCollectionMode } from '@haven-space/contracts/payments';
 
 import { Button } from '../../../../shared/ui/Button';
 import { Field, SelectInput, TextArea, TextInput } from '../../../../shared/ui/Field';
@@ -72,7 +73,9 @@ export function BillForm({
   const [allocation, setAllocation] = useState<'equal' | 'manual'>(
     bill?.allocation_method ?? 'equal'
   );
-  const [collection, setCollection] = useState<'app' | 'manual'>(bill?.collection_mode ?? 'app');
+  const [collection, setCollection] = useState<UtilityCollectionMode>(
+    bill?.collection_mode ?? 'both'
+  );
   const [imageUrl, setImageUrl] = useState<string | null>(bill?.image_url ?? null);
   const [rows, setRows] = useState<TenantRow[]>(
     () =>
@@ -138,7 +141,7 @@ export function BillForm({
       included: row.included,
       exclusion_reason: row.included ? null : row.exclusion_reason.trim(),
       amount: allocation === 'manual' && row.included ? Number(row.amount || 0) : undefined,
-      collected: collection === 'manual' && row.included ? row.collected : undefined,
+      collected: collection !== 'online' && row.included ? row.collected : undefined,
     }));
 
   const draftPayload = (): BillDraftInput => ({
@@ -352,10 +355,11 @@ export function BillForm({
             id="bill-collection"
             value={collection}
             disabled={published}
-            onChange={e => setCollection(e.target.value as 'app' | 'manual')}
+            onChange={e => setCollection(e.target.value as UtilityCollectionMode)}
           >
-            <option value="app">Tenants pay in the app</option>
-            <option value="manual">I collect it myself (cash)</option>
+            <option value="both">Online or cash</option>
+            <option value="online">Online only (GCash, bank, card)</option>
+            <option value="cash">Cash only (I collect it myself)</option>
           </SelectInput>
         </Field>
       </div>
@@ -404,7 +408,7 @@ export function BillForm({
                   onChange={e => updateRow(row.boarder_id, { amount: e.target.value })}
                 />
               ) : null}
-              {row.included && collection === 'manual' && !published ? (
+              {row.included && collection !== 'online' && !published ? (
                 <label className="flex items-center gap-1.5 text-xs">
                   <input
                     type="checkbox"

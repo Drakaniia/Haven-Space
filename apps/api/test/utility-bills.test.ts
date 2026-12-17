@@ -318,7 +318,7 @@ describe('utility bills API', () => {
     const { pg, env, close } = await setup();
     try {
       const id = await publishedBill(env, {
-        collection_mode: 'manual',
+        collection_mode: 'cash',
         tenants: [
           { boarder_id: 2, collected: true },
           { boarder_id: 10, included: false, exclusion_reason: 'Moved out' },
@@ -339,6 +339,38 @@ describe('utility bills API', () => {
       expect((await call(env, 'DELETE', `/api/landlord/utility-bills/${id}`, '3')).status).toBe(
         409
       );
+    } finally {
+      await close();
+    }
+  });
+
+  it('only accepts the payment methods the bill allows', async () => {
+    const { pg, env, close } = await setup();
+    try {
+      const chargeFor = async (billId: number) =>
+        (
+          await pg.query<{ id: number }>(
+            'SELECT id FROM payments WHERE utility_bill_id = $1 AND boarder_id = 8',
+            [billId]
+          )
+        ).rows[0].id;
+      const pay = (chargeId: number, body: object) =>
+        call(env, 'POST', `/api/boarder/payments/${chargeId}/submissions`, '8', body);
+
+      const cashBill = await chargeFor(await publishedBill(env, { collection_mode: 'cash' }));
+      const detail = await call(env, 'GET', `/api/boarder/payments/${cashBill}`, '8');
+      expect(
+        ((await detail.json()) as { data: { collection_mode: string } }).data.collection_mode
+      ).toBe('cash');
+      const online = await pay(cashBill, { payment_method: 'gcash', reference_number: 'R1' });
+      expect(online.status).toBe(400);
+      expect((await pay(cashBill, { payment_method: 'cash' })).status).toBeLessThan(300);
+
+      const onlineBill = await chargeFor(await publishedBill(env, { collection_mode: 'online' }));
+      expect((await pay(onlineBill, { payment_method: 'cash' })).status).toBe(400);
+      expect(
+        (await pay(onlineBill, { payment_method: 'gcash', reference_number: 'R2' })).status
+      ).toBeLessThan(300);
     } finally {
       await close();
     }

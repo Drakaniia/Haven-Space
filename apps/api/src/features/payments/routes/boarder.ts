@@ -128,6 +128,14 @@ export function registerBoarderRoutes(router: Hono<{ Bindings: Env }>) {
       return errorResponse(400, 'Payment method is required');
     }
 
+    if (charge.collection_mode === 'cash' && method !== 'cash') {
+      return errorResponse(400, 'This bill is paid in cash only');
+    }
+
+    if (charge.collection_mode === 'online' && method === 'cash') {
+      return errorResponse(400, 'This bill is paid online only');
+    }
+
     // Cash is paid face to face: no reference, no online transaction details.
     if (methodRequiresReference(method) && !reference) {
       return errorResponse(400, 'Reference number is required for online payments');

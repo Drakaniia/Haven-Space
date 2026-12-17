@@ -1,3 +1,4 @@
+import type { UtilityCollectionMode } from '@haven-space/contracts/payments';
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 
 import {
@@ -30,7 +31,7 @@ export interface UtilityBillRow {
   due_date: string;
   room_ids: number[] | string;
   allocation_method: 'equal' | 'manual';
-  collection_mode: 'app' | 'manual';
+  collection_mode: UtilityCollectionMode;
   image_url: string | null;
   status: UtilityBillStatus;
   cancel_reason: string | null;

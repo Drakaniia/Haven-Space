@@ -109,9 +109,17 @@ export interface BoarderPaymentsResponse {
   data: { charges: PaymentCharge[]; summary: PaymentLedgerSummary };
 }
 
+/**
+ * How tenants may pay a utility bill (issue #108): `online` (GCash, bank or card only), `cash`
+ * (handed to the landlord) or `both`.
+ */
+export const UTILITY_COLLECTION_MODES = ['online', 'cash', 'both'] as const;
+export type UtilityCollectionMode = (typeof UTILITY_COLLECTION_MODES)[number];
+
 export interface BoarderChargeResponse {
   success: true;
-  data: PaymentCharge;
+  /** `collection_mode` is the utility bill's; any other charge accepts `both`. */
+  data: PaymentCharge & { collection_mode: UtilityCollectionMode };
 }
 
 export interface PaymentSubmissionResponse {

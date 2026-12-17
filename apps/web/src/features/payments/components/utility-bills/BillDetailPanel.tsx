@@ -170,7 +170,7 @@ export function BillDetailPanel({
 
       {bill.status === 'draft' ? (
         <section className="space-y-2">
-          {bill.collection_mode === 'manual' ? (
+          {bill.collection_mode !== 'online' ? (
             <Field
               label="Collection date (for tenants marked collected)"
               htmlFor="bill-collected-on"
