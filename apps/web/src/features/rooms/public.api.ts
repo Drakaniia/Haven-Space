@@ -7,6 +7,7 @@ import type {
   ListingDetailResponse,
   PublicListingsFilters,
   PublicListingsResponse,
+  PublicProperty,
 } from '@haven-space/contracts/listings';
 import { apiFetch } from '../../shared/api/http';
 
@@ -24,6 +25,18 @@ export function listPublicRooms(
 
   const qs = params.toString();
   return apiFetch<PublicListingsResponse>(baseUrl, `/api/rooms/public${qs ? `?${qs}` : ''}`);
+}
+
+/** Every published listing, paged at the API's 50-row cap, for the map's pins. */
+export async function listAllPublicRooms(
+  baseUrl: string = getApiBaseUrl()
+): Promise<PublicProperty[]> {
+  const all: PublicProperty[] = [];
+  for (;;) {
+    const page = await listPublicRooms({ limit: 50, offset: all.length }, baseUrl);
+    all.push(...page.data.properties);
+    if (page.data.properties.length === 0 || all.length >= page.data.total_count) return all;
+  }
 }
 
 export function getRoomDetail(

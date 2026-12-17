@@ -73,6 +73,8 @@ function makeListProperty(overrides: Partial<LandlordProperty>): LandlordPropert
     type: 'boarding-house',
     description: 'Near campus',
     address: '100 Flow St',
+    latitude: null,
+    longitude: null,
     city: 'Manila',
     province: 'Metro Manila',
     price: 5000,

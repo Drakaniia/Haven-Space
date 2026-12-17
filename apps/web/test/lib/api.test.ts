@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 import { ApiRequestError, apiFetch } from '../../src/shared/api/http';
-import { listPublicRooms } from '../../src/features/rooms/public.api';
+import { listAllPublicRooms, listPublicRooms } from '../../src/features/rooms/public.api';
 import { clearStoredAuth, getStoredAuth, setStoredAuth } from '../../src/features/auth/auth-store';
 import type { AuthUser } from '@haven-space/contracts/auth';
 
@@ -67,6 +67,25 @@ test('listPublicRooms builds the full query string', async () => {
   expect(captured).toBe(
     'http://test/api/rooms/public?search=Manila&price_max=5000&sort_by=price_asc&limit=20&offset=0'
   );
+});
+
+test('listAllPublicRooms pages at 50 until total_count is reached', async () => {
+  const offsets: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const offset = Number(new URL(String(input)).searchParams.get('offset'));
+    offsets.push(String(offset));
+    const count = offset === 0 ? 50 : 3;
+    const properties = Array.from({ length: count }, (_, i) => ({ id: offset + i }));
+    return new Response(
+      JSON.stringify({ data: { properties, total_count: 53, limit: 50, offset } }),
+      { status: 200 }
+    );
+  }) as unknown as typeof fetch;
+
+  const all = await listAllPublicRooms('http://test');
+
+  expect(all).toHaveLength(53);
+  expect(offsets).toEqual(['0', '50']);
 });
 
 // Regression (W3-U28): a stale/invalid stored token used to leave the signed-in shell

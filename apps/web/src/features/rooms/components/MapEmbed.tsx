@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Map as MapboxMap, Marker } from 'mapbox-gl';
 
 import {
@@ -17,6 +17,23 @@ function createPinElement(): HTMLElement {
   return pin;
 }
 
+/** A place marker on the map, e.g. a listing; its popup links to `href`. */
+export type MapPin = {
+  id: number;
+  latitude: number;
+  longitude: number;
+  label: string;
+  href: string;
+};
+
+function createPinPopup(pin: MapPin): HTMLElement {
+  const link = document.createElement('a');
+  link.href = pin.href;
+  link.className = 'text-sm font-semibold text-primary-strong underline-offset-2 hover:underline';
+  link.textContent = pin.label;
+  return link;
+}
+
 /**
  * The shared Mapbox GL JS map frame used across `/maps`, `/landlord/maps`, `MapModal`, and
  * listing details. Defaults to `DEFAULT_MAP_CENTER` (`Malaybalay, Bukidnon`) when no
@@ -29,15 +46,20 @@ export function MapEmbed({
   heightClass,
   coordinates,
   zoom,
+  pins,
 }: {
   title: string;
   heightClass: string;
   coordinates?: { latitude: number; longitude: number };
   zoom?: number;
+  pins?: MapPin[];
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapboxMap | null>(null);
+  const mapbox = useRef<typeof import('mapbox-gl').default | null>(null);
   const marker = useRef<Marker | null>(null);
+  const pinMarkers = useRef<Marker[]>([]);
+  const [ready, setReady] = useState(false);
   const accessToken = getMapboxAccessToken();
 
   const targetLat = coordinates?.latitude ?? DEFAULT_MAP_CENTER.latitude;
@@ -59,7 +81,6 @@ export function MapEmbed({
         style: getMapboxStyle(),
         center: [targetLng, targetLat],
         zoom: targetZoom,
-        scrollZoom: false,
       });
 
       instance.addControl(new mapboxgl.NavigationControl({ showCompass: true }), 'top-right');
@@ -69,11 +90,15 @@ export function MapEmbed({
         .addTo(instance);
 
       map.current = instance;
+      mapbox.current = mapboxgl;
+      setReady(true);
       window.setTimeout(() => instance.resize(), 0);
     })();
 
     return () => {
       cancelled = true;
+      for (const pin of pinMarkers.current) pin.remove();
+      pinMarkers.current = [];
       marker.current?.remove();
       marker.current = null;
       map.current?.remove();
@@ -88,6 +113,20 @@ export function MapEmbed({
     marker.current?.setLngLat([targetLng, targetLat]);
     map.current.flyTo({ center: [targetLng, targetLat], zoom: targetZoom });
   }, [targetLat, targetLng, targetZoom]);
+
+  useEffect(() => {
+    const mapboxgl = mapbox.current;
+    const instance = map.current;
+    if (!ready || !mapboxgl || !instance) return;
+    for (const pin of pinMarkers.current) pin.remove();
+    pinMarkers.current = (pins ?? []).map(pin =>
+      // Mapbox paints the marker SVG from this value, so it takes a literal, not a CSS variable (--color-primary-strong).
+      new mapboxgl.Marker({ color: '#35612a' })
+        .setLngLat([pin.longitude, pin.latitude])
+        .setPopup(new mapboxgl.Popup({ offset: 24 }).setDOMContent(createPinPopup(pin)))
+        .addTo(instance)
+    );
+  }, [ready, pins]);
 
   useEffect(() => {
     if (!container.current) return;
