@@ -3,7 +3,7 @@ import type { PublicListingsResponse } from '@haven-space/contracts/listings';
 import { Button } from '../../../shared/ui/Button';
 import { Drawer } from '../../../shared/ui/Drawer';
 import { Field, SelectInput } from '../../../shared/ui/Field';
-import { AMENITY_OPTIONS, PRICE_OPTIONS, TYPE_OPTIONS } from './find-a-room-helpers';
+import { AMENITY_OPTIONS, priceOptions, TYPE_OPTIONS } from './find-a-room-helpers';
 import { AmenityCheckbox } from './FindARoomFilterControls';
 
 export function FindARoomFilterSheet({
@@ -56,7 +56,7 @@ export function FindARoomFilterSheet({
             value={priceRange}
             onChange={e => applyPriceRange(e.target.value)}
           >
-            {PRICE_OPTIONS.map(option => (
+            {priceOptions(priceRange).map(option => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>

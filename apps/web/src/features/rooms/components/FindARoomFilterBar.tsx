@@ -3,7 +3,7 @@ import type { PublicListingsFilters } from '@haven-space/contracts/listings';
 import { Button } from '../../../shared/ui/Button';
 import { SelectInput } from '../../../shared/ui/Field';
 import { Icon } from '../../../shared/ui/Icon';
-import { AMENITY_OPTIONS, PRICE_OPTIONS, SORT_OPTIONS, TYPE_OPTIONS } from './find-a-room-helpers';
+import { AMENITY_OPTIONS, priceOptions, SORT_OPTIONS, TYPE_OPTIONS } from './find-a-room-helpers';
 import { AmenityCheckbox, FilterTag, ViewToggle } from './FindARoomFilterControls';
 
 export function FindARoomFilterBar({
@@ -75,7 +75,7 @@ export function FindARoomFilterBar({
             onChange={e => applyPriceRange(e.target.value)}
             className="w-auto min-w-[9.5rem] cursor-pointer"
           >
-            {PRICE_OPTIONS.map(option => (
+            {priceOptions(priceRange).map(option => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -188,7 +188,9 @@ export function FindARoomFilterBar({
           ) : null}
           {priceRange !== 'any' ? (
             <FilterTag
-              label={PRICE_OPTIONS.find(o => o.value === priceRange)?.label ?? priceRange}
+              label={
+                priceOptions(priceRange).find(o => o.value === priceRange)?.label ?? priceRange
+              }
               onRemove={() => applyPriceRange('any')}
               removeLabel="Remove price filter"
             />
