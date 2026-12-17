@@ -95,7 +95,10 @@ function HavenAiPage() {
         token ?? undefined
       );
       if (result.success && result.response) {
-        setHistory(prev => [...prev, { role: 'assistant', content: result.response ?? '' }]);
+        setHistory(prev => [
+          ...prev,
+          { role: 'assistant', content: result.response ?? '', matches: result.matches },
+        ]);
         if (!isAuthenticated) setGuestPromptsUsed(1);
       } else if (result.code === 'AI_LIMIT_REACHED') {
         if (result.limit?.scope === 'user') {

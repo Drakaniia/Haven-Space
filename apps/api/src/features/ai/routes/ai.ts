@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import type { AiRoomMatches } from '@haven-space/contracts/ai';
 
 import type { Env } from '../../../env';
 import { authenticateUser } from '../../../lib/auth';
@@ -19,7 +20,10 @@ import {
   streamGeminiChat,
   type ChatMessage,
 } from './gemini';
+import { listListingPlaces } from '../../listings/repositories/locations';
 import { fetchRoomContext, formatRoomContext, type RoomListing } from './room-context';
+import { findRoomMatches, formatMatchContext } from './room-matches';
+import { parseRoomQuery } from './room-query';
 
 const aiRoutes = new Hono<{ Bindings: Env }>();
 
@@ -114,16 +118,24 @@ aiRoutes.post('/api/ai/chat', async c => {
     }
   }
 
+  // A room question (price, place, amenity or sort words) is matched against real listings, which
+  // become both the model's context and the preview cards; anything else gets the cheapest few.
   let listings: RoomListing[] = [];
+  let matches: AiRoomMatches | null = null;
   try {
-    listings = await fetchRoomContext(requireDb(c.env));
+    const db = requireDb(c.env);
+    const roomQuery = parseRoomQuery(message, await listListingPlaces(db));
+    if (roomQuery) matches = await findRoomMatches(db, roomQuery);
+    listings = matches ? matches.properties : await fetchRoomContext(db);
   } catch {
     // DB unavailable — fall back to plain chat
   }
 
   const messages: ChatMessage[] = [{ role: 'system', content: SYSTEM_PROMPT }];
 
-  if (listings.length > 0) {
+  if (matches) {
+    messages.push({ role: 'system', content: formatMatchContext(matches) });
+  } else if (listings.length > 0) {
     messages.push({ role: 'system', content: formatRoomContext(listings) });
   }
 
@@ -144,11 +156,11 @@ aiRoutes.post('/api/ai/chat', async c => {
 
   messages.push({ role: 'user', content: message });
 
-  const propertyCount = listings.length;
+  const doneFrame = { property_count: listings.length, ...(matches ? { matches } : {}) };
   const fallbackMessage = buildFallbackResponse(message, listings);
 
   if (body.stream === true) {
-    return streamGeminiChat(apiKey, messages, propertyCount, usageCookie, fallbackMessage);
+    return streamGeminiChat(apiKey, messages, doneFrame, usageCookie, fallbackMessage);
   }
 
   try {
@@ -156,7 +168,7 @@ aiRoutes.post('/api/ai/chat', async c => {
     const result = jsonResponse({
       success: true,
       response,
-      property_count: listings.length,
+      ...doneFrame,
     });
     if (usageCookie) {
       result.headers.append('Set-Cookie', usageCookie);
@@ -167,7 +179,7 @@ aiRoutes.post('/api/ai/chat', async c => {
       const result = jsonResponse({
         success: true,
         response: fallbackMessage,
-        property_count: listings.length,
+        ...doneFrame,
       });
       if (usageCookie) result.headers.append('Set-Cookie', usageCookie);
       return result;

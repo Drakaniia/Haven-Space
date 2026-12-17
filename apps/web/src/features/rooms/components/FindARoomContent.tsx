@@ -6,11 +6,12 @@ import type {
   PublicListingsFilters,
   PublicListingsResponse,
 } from '@haven-space/contracts/listings';
+import type { AiRoomSearch } from '@haven-space/contracts/ai';
 import { Button } from '../../../shared/ui/Button';
 import { Icon } from '../../../shared/ui/Icon';
 import { ListingMap } from './ListingMap';
 import { MapModal } from './MapModal';
-import { DEFAULT_FILTERS, isDefaultQuery, plural } from './find-a-room-helpers';
+import { DEFAULT_FILTERS, isDefaultQuery, plural, priceRangeValue } from './find-a-room-helpers';
 import { FindARoomFilterBar } from './FindARoomFilterBar';
 import { FindARoomFilterSheet } from './FindARoomFilterSheet';
 import { FindARoomHeader } from './FindARoomHeader';
@@ -18,16 +19,29 @@ import { FindARoomResultsList } from './FindARoomResultsList';
 
 export function FindARoomContent({
   initialData,
+  initialSearch,
   detailTo = '/rooms/$id',
 }: {
   initialData?: PublicListingsResponse;
+  /** Filters to open with, from the URL (Haven AI's "See all" link). */
+  initialSearch?: AiRoomSearch;
   detailTo?: string;
 }) {
   const { isAuthenticated } = useAuth();
-  const [filters, setFilters] = useState<PublicListingsFilters>(DEFAULT_FILTERS);
-  const [priceRange, setPriceRange] = useState('any');
+  const [filters, setFilters] = useState<PublicListingsFilters>(() => ({
+    ...DEFAULT_FILTERS,
+    search: initialSearch?.search,
+    price_min: initialSearch?.price_min,
+    price_max: initialSearch?.price_max,
+    sort_by: initialSearch?.sort_by ?? DEFAULT_FILTERS.sort_by,
+  }));
+  const [priceRange, setPriceRange] = useState(() =>
+    priceRangeValue(initialSearch?.price_min, initialSearch?.price_max)
+  );
   const [roomType, setRoomType] = useState('any');
-  const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
+  const [selectedAmenities, setSelectedAmenities] = useState<string[]>(
+    initialSearch?.amenities ?? []
+  );
   const [amenitiesOpen, setAmenitiesOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   // `map` is the list beside a live map (the map column shows from `lg` up); `grid` is photo cards.
@@ -36,7 +50,7 @@ export function FindARoomContent({
   const [activeId, setActiveId] = useState<number | null>(null);
   // The side map is a desktop column; false during SSR so Mapbox never loads on a phone.
   const [isDesktop, setIsDesktop] = useState(false);
-  const [searchInput, setSearchInput] = useState('');
+  const [searchInput, setSearchInput] = useState(initialSearch?.search ?? '');
   // The map opens in place so a visitor never loses their filters or scroll position
   // (spec `find-a-room-map-modal` D1/D6).
   const [mapOpen, setMapOpen] = useState(false);

@@ -10,10 +10,11 @@ import {
   isNull,
   lte,
   or,
+  sql,
   type SQL,
 } from 'drizzle-orm';
 
-import { addresses, properties, users, type Database } from '../../../db';
+import { addresses, amenities, properties, users, type Database } from '../../../db';
 import {
   groupRows,
   listAmenities,
@@ -33,6 +34,11 @@ export interface PublicListingFilters {
   sortBy: string;
   limit: number;
   offset: number;
+  /**
+   * Required amenities, one ILIKE pattern list each: a listing must have an amenity matching at
+   * least one pattern of every list (so "Aircon" and "Air conditioning" both count as one).
+   */
+  amenities?: string[][];
 }
 
 export interface PublicPropertyRow {
@@ -120,6 +126,14 @@ function publicListingsWhere(filters: PublicListingFilters): SQL | undefined {
 
   if (filters.priceMax !== null) {
     conditions.push(lte(properties.price, filters.priceMax));
+  }
+
+  for (const patterns of filters.amenities ?? []) {
+    conditions.push(
+      sql`EXISTS (SELECT 1 FROM ${amenities} WHERE ${amenities.property_id} = ${
+        properties.id
+      } AND ${or(...patterns.map(pattern => ilike(amenities.amenity_name, pattern)))})`
+    );
   }
 
   return and(...conditions);

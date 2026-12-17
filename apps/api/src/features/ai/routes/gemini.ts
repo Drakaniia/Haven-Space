@@ -40,9 +40,12 @@ export function buildFallbackResponse(userMessage: string, listings: RoomListing
   return `Haven AI is temporarily running in offline mode due to a regional AI limitation, but I'm still here to help! You asked: "${userMessage}"\n\nTry browsing Find a Room for listings, or ask about payments, maintenance requests, or tenancy — I can guide you to the right page in the app.`;
 }
 
+/** Fields sent with the final `done` SSE frame (listing count, matched listings). */
+export type DoneFrame = Record<string, unknown>;
+
 function fallbackSseResponse(
   message: string,
-  propertyCount: number,
+  doneFrame: DoneFrame,
   usageCookie: string | null
 ): Response {
   const encoder = new TextEncoder();
@@ -55,9 +58,7 @@ function fallbackSseResponse(
       await writer.write(encoder.encode(`data: ${JSON.stringify({ delta })}\n\n`));
       await new Promise(r => setTimeout(r, 12));
     }
-    await writer.write(
-      encoder.encode(`data: ${JSON.stringify({ done: true, property_count: propertyCount })}\n\n`)
-    );
+    await writer.write(encoder.encode(`data: ${JSON.stringify({ ...doneFrame, done: true })}\n\n`));
     await writer.close().catch(() => {});
   })();
   const headers = new Headers({
@@ -146,7 +147,7 @@ export async function geminiChatCompletion(
 export function streamGeminiChat(
   apiKey: string,
   messages: ChatMessage[],
-  propertyCount: number,
+  doneFrame: DoneFrame,
   usageCookie: string | null,
   fallbackMessage?: string
 ): Promise<Response> {
@@ -166,7 +167,7 @@ export function streamGeminiChat(
     if (!upstream.ok) {
       const detail = await upstream.text();
       if (isRegionBlocked(detail) && fallbackMessage) {
-        return fallbackSseResponse(fallbackMessage, propertyCount, usageCookie);
+        return fallbackSseResponse(fallbackMessage, doneFrame, usageCookie);
       }
       if ((isModelNotFound(detail) || isHighDemand(detail)) && url === GEMINI_STREAM_URL) {
         // Retry with fallback model once on 404 or 503 high demand
@@ -179,7 +180,7 @@ export function streamGeminiChat(
         if (!upstream.ok) {
           const fallbackDetail = await upstream.text();
           if (isRegionBlocked(fallbackDetail) && fallbackMessage) {
-            return fallbackSseResponse(fallbackMessage, propertyCount, usageCookie);
+            return fallbackSseResponse(fallbackMessage, doneFrame, usageCookie);
           }
           return jsonResponse(
             {
@@ -259,9 +260,7 @@ export function streamGeminiChat(
             }
           }
           await writer.write(
-            encoder.encode(
-              `data: ${JSON.stringify({ done: true, property_count: propertyCount })}\n\n`
-            )
+            encoder.encode(`data: ${JSON.stringify({ ...doneFrame, done: true })}\n\n`)
           );
         } catch {
           await writer.write(
@@ -288,7 +287,7 @@ export function streamGeminiChat(
     .catch(error => {
       const msg = error instanceof Error ? error.message : 'AI provider request failed';
       if (fallbackMessage && isRegionBlocked(msg)) {
-        return fallbackSseResponse(fallbackMessage, propertyCount, usageCookie);
+        return fallbackSseResponse(fallbackMessage, doneFrame, usageCookie);
       }
       return jsonResponse(
         {

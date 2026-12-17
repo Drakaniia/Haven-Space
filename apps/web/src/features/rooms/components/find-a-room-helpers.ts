@@ -10,6 +10,22 @@ export const PRICE_OPTIONS = [
   { value: '8000+', label: '₱8,000 and up' },
 ];
 
+/** The price-range select value for a min/max pair: `min-max`, `min+`, or `any`. */
+export function priceRangeValue(min?: number, max?: number): string {
+  if (max != null) return `${min ?? 0}-${max}`;
+  return min != null ? `${min}+` : 'any';
+}
+
+/** `PRICE_OPTIONS`, plus the current range when it is not a preset (e.g. from a Haven AI link). */
+export function priceOptions(current: string): { value: string; label: string }[] {
+  if (PRICE_OPTIONS.some(option => option.value === current)) return PRICE_OPTIONS;
+  const [min, max] = current.replace('+', '').split('-').map(Number);
+  const peso = (value: number) => `₱${value.toLocaleString()}`;
+  const label =
+    max != null && !Number.isNaN(max) ? `${peso(min)} – ${peso(max)}` : `${peso(min)} and up`;
+  return [...PRICE_OPTIONS, { value: current, label }];
+}
+
 export const TYPE_OPTIONS = [
   { value: 'any', label: 'Any property type' },
   { value: 'boarding-house', label: 'Boarding house' },
