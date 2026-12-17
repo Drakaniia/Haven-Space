@@ -1,18 +1,19 @@
 import { getApiBaseUrl } from '../../shared/api/config';
 import { apiFetch } from '../../shared/api/http';
+import type { AiChatResponse, AiRoomMatches } from '@haven-space/contracts/ai';
+
+export type { AiChatResponse };
 
 export interface AiHistoryMessage {
   role: string;
   content: string;
+  /** Listings shown as cards under an assistant reply; never sent back to the API. */
+  matches?: AiRoomMatches;
 }
 
-export interface AiChatResponse {
-  success: boolean;
-  response?: string;
-  property_count?: number;
-  error?: string;
-  code?: string;
-  limit?: { scope: 'guest' | 'user'; max: number };
+/** The history the API reads: role and text only, so matched listings are not re-uploaded. */
+function wireHistory(history: AiHistoryMessage[]): AiHistoryMessage[] {
+  return history.map(({ role, content }) => ({ role, content }));
 }
 
 function sessionId(): string {
@@ -44,7 +45,7 @@ export function chat(
     headers: authHeader(token),
     body: JSON.stringify({
       message,
-      history,
+      history: wireHistory(history),
       session_id: sessionId(),
       user_id: userId(),
     }),
@@ -69,7 +70,7 @@ export async function chatStream(
     headers: { 'Content-Type': 'application/json', ...authHeader(token) },
     body: JSON.stringify({
       message,
-      history,
+      history: wireHistory(history),
       session_id: sessionId(),
       user_id: userId(),
       stream: true,
@@ -111,10 +112,16 @@ export async function chatStream(
                 done?: boolean;
                 error?: string;
                 property_count?: number;
+                matches?: AiRoomMatches;
               };
               if (data.error) return { success: false, error: data.error };
               if (data.done) {
-                return { success: true, response: full, property_count: data.property_count };
+                return {
+                  success: true,
+                  response: full,
+                  property_count: data.property_count,
+                  matches: data.matches,
+                };
               }
               if (data.delta) {
                 full += data.delta;

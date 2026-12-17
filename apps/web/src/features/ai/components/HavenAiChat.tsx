@@ -1,5 +1,7 @@
+import type { AiRoomMatches } from '@haven-space/contracts/ai';
 import type { AiHistoryMessage } from '../ai.api';
 import { Icon } from '../../../shared/ui/Icon';
+import { AiRoomMatchCards } from './AiRoomMatchCards';
 
 /**
  * Starter questions. Haven AI is given the current listings plus general knowledge of the app, so
@@ -24,7 +26,13 @@ function AiMark({ size = 'sm' }: { size?: 'sm' | 'lg' }) {
   );
 }
 
-function AssistantMessage({ children }: { children: React.ReactNode }) {
+function AssistantMessage({
+  children,
+  matches,
+}: {
+  children: React.ReactNode;
+  matches?: AiRoomMatches;
+}) {
   return (
     <div className="flex items-start gap-3">
       <AiMark />
@@ -33,6 +41,7 @@ function AssistantMessage({ children }: { children: React.ReactNode }) {
         <div className="mt-1 whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-ink">
           {children}
         </div>
+        {matches ? <AiRoomMatchCards matches={matches} /> : null}
       </div>
     </div>
   );
@@ -107,7 +116,9 @@ export function HavenAiConversation({
             </p>
           </div>
         ) : (
-          <AssistantMessage key={index}>{msg.content}</AssistantMessage>
+          <AssistantMessage key={index} matches={msg.matches}>
+            {msg.content}
+          </AssistantMessage>
         )
       )}
 
