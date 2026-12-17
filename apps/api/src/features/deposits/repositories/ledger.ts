@@ -43,9 +43,6 @@ export async function appendLedgerEntry(
   if (!MANUAL_TYPES.includes(input.entry_type)) throw new DepositError(400, 'Invalid entry type');
   if (!input.idempotency_key) throw new DepositError(400, 'Missing idempotency key');
   if (!input.description.trim()) throw new DepositError(400, 'Enter a reason for this entry');
-  if (input.entry_type === 'deduction' && !input.evidence_url && !input.description.trim()) {
-    throw new DepositError(400, 'A deduction needs a reason');
-  }
 
   return await db.transaction(async tx => {
     const locked = await tx.execute(

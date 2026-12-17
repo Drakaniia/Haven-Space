@@ -120,3 +120,17 @@ export async function getAccountDetail(
 
   return { ...account, entries, settlement: await getDepositSettlement(db, accountId) };
 }
+
+/** True when the landlord owns the account's property or has shared access to it. */
+export async function landlordCanAccessAccount(
+  db: Database,
+  accountId: number,
+  landlordId: number
+): Promise<boolean> {
+  const result = await db.execute(sql`
+    SELECT 1 FROM deposit_accounts da
+    JOIN properties p ON p.id = da.property_id
+    WHERE da.id = ${accountId} AND ${accessiblePropertyCondition(landlordId, 'p')}
+  `);
+  return result.rows.length > 0;
+}
