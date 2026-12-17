@@ -4,27 +4,28 @@ import { addresses, properties, type Database } from '../../../db';
 
 const MAX_LISTINGS = 6;
 
+/** The listing fields the model sees; `PublicProperty` (matched listings) fits it too. */
 export interface RoomListing {
-  property_id: number;
-  property_title: string;
+  id: number;
+  title: string;
   price: number;
   city: string | null;
   province: string | null;
-  address_line_1: string | null;
-  available_rooms: number;
+  address: string | null;
+  availableRooms: number;
 }
 
 export async function fetchRoomContext(db: Database): Promise<RoomListing[]> {
   try {
     const rows = await db
       .select({
-        property_id: properties.id,
-        property_title: properties.title,
+        id: properties.id,
+        title: properties.title,
         price: properties.price,
         city: addresses.city,
         province: addresses.province,
-        address_line_1: addresses.address_line_1,
-        available_rooms: sql<number>`(SELECT COUNT(*)::int FROM rooms r WHERE r.property_id = ${properties.id} AND r.deleted_at IS NULL AND r.status = 'available')`,
+        address: addresses.address_line_1,
+        availableRooms: sql<number>`(SELECT COUNT(*)::int FROM rooms r WHERE r.property_id = ${properties.id} AND r.deleted_at IS NULL AND r.status = 'available')`,
       })
       .from(properties)
       .leftJoin(addresses, eq(addresses.id, properties.address_id))
@@ -49,11 +50,11 @@ export async function fetchRoomContext(db: Database): Promise<RoomListing[]> {
 export function formatRoomContext(listings: RoomListing[]): string {
   const lines = listings.map(
     (listing, index) =>
-      `${index + 1}. ${listing.property_title} — ${listing.address_line_1 ?? listing.city ?? ''}${
-        listing.city && listing.city !== listing.address_line_1 ? `, ${listing.city}` : ''
+      `${index + 1}. ${listing.title} — ${listing.address || listing.city || ''}${
+        listing.city && listing.city !== listing.address ? `, ${listing.city}` : ''
       }${listing.province ? `, ${listing.province}` : ''} — ₱${Number(
         listing.price
-      ).toLocaleString()} — ${Number(listing.available_rooms) || 1} room(s) available`
+      ).toLocaleString()} — ${Number(listing.availableRooms) || 1} room(s) available`
   );
   return `Real listings currently available on Haven Space:\n${lines.join('\n')}`;
 }
