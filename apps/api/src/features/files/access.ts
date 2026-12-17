@@ -98,3 +98,19 @@ registerFileAccess('payment-proof', async (db, user, file) => {
 });
 
 // Verification documents stay with the owner and admins (the default rule).
+
+// A maintenance photo is readable by the request's boarder and its property's managers.
+registerFileAccess('maintenance', (db, user, file) =>
+  exists(
+    db,
+    sql`
+      SELECT 1 FROM maintenance_photos mp
+      JOIN maintenance_requests mr ON mr.id = mp.request_id
+      WHERE mp.file_url LIKE ${URL_SUFFIX(file.key)}
+        AND (mr.boarder_id = ${user.user_id} OR ${managesProperty(
+      user.user_id,
+      sql`mr.property_id`
+    )})
+      LIMIT 1`
+  )
+);

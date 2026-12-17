@@ -15,6 +15,13 @@
       "when": 1797435743076,
       "tag": "0001_roommate_social_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797471941358,
+      "tag": "0002_maintenance_requests",
+      "breakpoints": true
     }
   ]
 }

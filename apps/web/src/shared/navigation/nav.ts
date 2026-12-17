@@ -38,6 +38,7 @@ export const BOARDER_NAV: NavItem[] = [
     group: 'Payments',
   },
   { to: '/boarder/payments/bills', label: 'My Bills', icon: 'banknotes', group: 'Payments' },
+  { to: '/boarder/maintenance', label: 'Maintenance', icon: 'kitchen', group: 'Info' },
   { to: '/boarder/house-rules', label: 'House Rules', icon: 'book', group: 'Info' },
   { to: '/boarder/settings', label: 'Settings', icon: 'settings', group: 'Account' },
 ];
@@ -95,6 +96,7 @@ export const LANDLORD_NAV: NavItem[] = [
     icon: 'announcement',
     group: 'Communication',
   },
+  { to: '/landlord/maintenance', label: 'Maintenance', icon: 'kitchen', group: 'Management' },
   { to: '/landlord/calendar', label: 'Calendar', icon: 'calendar', group: 'Management' },
   { to: '/landlord/activity', label: 'Activity', icon: 'analytics', group: 'Management' },
   { to: '/landlord/pricing', label: 'Pricing', icon: 'flag', group: 'Management' },

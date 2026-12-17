@@ -13,6 +13,7 @@
     "./landlord": "./src/landlord.ts",
     "./listings": "./src/listings.ts",
     "./messages": "./src/messages.ts",
+    "./maintenance": "./src/maintenance.ts",
     "./payments": "./src/payments.ts"
   },
   "scripts": {

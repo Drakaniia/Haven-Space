@@ -96,6 +96,10 @@ function roleVisibleTypes(role: string): string[] | null {
       'amenity_usage_request',
       // An approved tenant left before the agreed date (spec `leave-now` §4.5).
       'boarder_left_early',
+      // Maintenance requests and boarder replies (issue #106).
+      'maintenance_new',
+      'maintenance_urgent',
+      'maintenance_comment',
     ];
   }
 
@@ -126,6 +130,9 @@ function roleVisibleTypes(role: string): string[] | null {
       'roommate_room_proposal',
       'roommate_room_declined',
       'roommate_applied',
+      // Maintenance status changes and landlord replies (issue #106).
+      'maintenance_status',
+      'maintenance_comment',
     ];
   }
 
