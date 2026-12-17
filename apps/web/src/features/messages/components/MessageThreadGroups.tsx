@@ -1,5 +1,6 @@
 import type { MessageDayGroup } from '../messages';
 import { relativeTime } from '../messages';
+import { AuthedImage, AuthedLink } from '../../files/AuthedFile';
 
 export function MessageThreadGroups({
   groups,
@@ -48,13 +49,13 @@ export function MessageThreadGroups({
                     <ul className="mt-2 flex flex-wrap gap-2">
                       {message.attachments.map((attachment, index) => (
                         <li key={`${message.id}-${index}`}>
-                          <a href={attachment.url} target="_blank" rel="noreferrer">
-                            <img
+                          <AuthedLink href={attachment.url}>
+                            <AuthedImage
                               src={attachment.url}
                               alt={`Attached image ${index + 1}`}
                               className="h-28 w-28 rounded-lg object-cover"
                             />
-                          </a>
+                          </AuthedLink>
                         </li>
                       ))}
                     </ul>

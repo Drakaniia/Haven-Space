@@ -26,6 +26,7 @@ import {
 } from '../payments';
 import { REQUEST_NEW_PROOF_MESSAGE } from '../payment-monitor';
 import type { TrackerRow } from '@haven-space/contracts/payments';
+import { AuthedImage, AuthedLink } from '../../files/AuthedFile';
 
 /**
  * The review drawer (spec `landlord-payments-monitoring` §8).
@@ -254,18 +255,16 @@ export function ReviewPaymentDrawer({
                 ) : null}
               </div>
               {shown?.proof_url ? (
-                <a
+                <AuthedLink
                   href={shown.proof_url}
-                  target="_blank"
-                  rel="noreferrer"
                   className="mt-2 flex items-center justify-center rounded-xl border border-border bg-subtle/50 p-3 transition-colors duration-150 hover:border-border-strong"
                 >
-                  <img
+                  <AuthedImage
                     src={shown.proof_url}
                     alt={`Payment proof from ${detail?.boarder_name ?? row.boarder_name}`}
                     className="max-h-80 w-auto rounded-md object-contain"
                   />
-                </a>
+                </AuthedLink>
               ) : (
                 <p className="mt-2 rounded-xl border border-dashed border-border-strong bg-surface/60 px-4 py-6 text-center text-sm text-gray-ink">
                   {isCash

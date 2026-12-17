@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import app from '../src/index';
 import { createEnv, createTestDb, seedAccountData } from './account.fixtures';
+import { createMemoryR2 } from './memory-r2';
+
+const AVATAR_URL = /^http:\/\/localhost\/files\/public\/avatar\/2\/[0-9a-f-]+\.png$/;
 
 describe('account, profile, password, and onboarding routes', () => {
   it('gets and updates the current user profile', async () => {
@@ -131,21 +134,12 @@ describe('account, profile, password, and onboarding routes', () => {
     }
   });
 
-  it('uploads an avatar through UploadThing and stores the URL', async () => {
+  it('uploads an avatar to public storage and stores the URL', async () => {
     const { pg, db, close } = await createTestDb();
     try {
       await seedAccountData(pg);
-      const env = createEnv(db, async files => [
-        {
-          data: {
-            key: 'avatar-key',
-            name: files[0].name,
-            size: files[0].size,
-            ufsUrl: 'https://utfs.io/f/avatar-key',
-          },
-          error: null,
-        },
-      ]);
+      const publicR2 = createMemoryR2();
+      const env = createEnv(db, publicR2);
       const form = new FormData();
       form.append('avatar', new File(['avatar-bytes'], 'avatar.png', { type: 'image/png' }));
 
@@ -160,18 +154,18 @@ describe('account, profile, password, and onboarding routes', () => {
       );
 
       expect(response.status).toBe(200);
+      const avatarUrl = expect.stringMatching(AVATAR_URL);
       expect(await response.json()).toEqual({
         message: 'Avatar uploaded successfully',
-        avatar_url: 'https://utfs.io/f/avatar-key',
-        user: expect.objectContaining({
-          id: 2,
-          avatar_url: 'https://utfs.io/f/avatar-key',
-        }),
+        avatar_url: avatarUrl,
+        user: expect.objectContaining({ id: 2, avatar_url: avatarUrl }),
       });
       const avatarRes = await pg.query<{ avatar_url: string }>(
         'SELECT avatar_url FROM users WHERE id = 2'
       );
-      expect(avatarRes.rows[0]).toEqual({ avatar_url: 'https://utfs.io/f/avatar-key' });
+      expect(avatarRes.rows[0]).toEqual({ avatar_url: avatarUrl });
+      expect(publicR2.keys()).toHaveLength(1);
+      expect(avatarRes.rows[0].avatar_url.endsWith(`/files/public/${publicR2.keys()[0]}`)).toBe(true);
     } finally {
       await close();
     }

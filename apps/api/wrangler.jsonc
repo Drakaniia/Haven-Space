@@ -42,6 +42,10 @@
           "binding": "HYPERDRIVE",
           "id": "aa511ae6497448518e44ad3fa73b3ae6"
         }
+      ],
+      "r2_buckets": [
+        { "binding": "PUBLIC_FILES", "bucket_name": "haven-space-public-staging" },
+        { "binding": "PRIVATE_FILES", "bucket_name": "haven-space-private-staging" }
       ]
     }
   },
@@ -50,5 +54,9 @@
       "binding": "HYPERDRIVE",
       "id": "e49150933d044c13a87221201969de01"
     }
+  ],
+  "r2_buckets": [
+    { "binding": "PUBLIC_FILES", "bucket_name": "haven-space-public" },
+    { "binding": "PRIVATE_FILES", "bucket_name": "haven-space-private" }
   ]
 }

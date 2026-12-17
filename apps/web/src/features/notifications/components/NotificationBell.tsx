@@ -23,6 +23,14 @@ function invitationIdFromMetadata(metadata: unknown): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
+function maintenanceRequestId(metadata: unknown): number | null {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return null;
+
+  const value = Number((metadata as Record<string, unknown>).request_id);
+
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
 /**
  * Where a notification should navigate, when its metadata names a route
  * (spec `approve-leave-request` §4.6). Only routes the app can render are
@@ -186,6 +194,10 @@ export function NotificationBell() {
                     ? notificationRoute(notification.metadata)
                     : null;
 
+                const maintenanceId = notification.type.startsWith('maintenance_')
+                  ? maintenanceRequestId(notification.metadata)
+                  : null;
+
                 return (
                   <li
                     key={notification.id}
@@ -208,6 +220,26 @@ export function NotificationBell() {
                               : '/boarder/messages/$threadId'
                           }
                           params={{ threadId: String(threadId) }}
+                          onClick={() => {
+                            setOpen(false);
+                            if (!notification.is_read) markOne.mutate(notification.id);
+                          }}
+                          className={`block text-sm ${
+                            notification.is_read
+                              ? 'text-primary hover:underline'
+                              : 'font-semibold text-primary hover:underline'
+                          }`}
+                        >
+                          {notification.title}
+                        </Link>
+                      ) : maintenanceId !== null ? (
+                        <Link
+                          to={
+                            user?.role === 'landlord'
+                              ? '/landlord/maintenance'
+                              : '/boarder/maintenance'
+                          }
+                          search={{ request: maintenanceId }}
                           onClick={() => {
                             setOpen(false);
                             if (!notification.is_read) markOne.mutate(notification.id);

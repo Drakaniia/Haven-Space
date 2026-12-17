@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import type { Env } from '../../../../env';
 import { requireDb } from '../../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../../lib/http';
-import { uploadFilesToUploadThing } from '../../../../lib/uploadthing';
+import { storeFiles } from '../../../../lib/storage';
 import {
   createLandlordPropertyPhoto,
   findAccessibleLandlordPropertyIdentity,
@@ -50,20 +50,13 @@ export async function handleUploadTemporaryPropertyPhotos(c: Context<{ Bindings:
     return errorResponse(400, 'Failed to upload photos');
   }
 
-  const uploadResults = await uploadFilesToUploadThing(c.env, validFiles, {
-    landlordId: user.user_id,
-    route: 'landlord-temporary-property-photos',
-  });
-  const uploadedPhotos = uploadResults
-    .map(result => result.data?.ufsUrl ?? result.data?.url ?? result.data?.appUrl ?? null)
-    .filter((url): url is string => Boolean(url));
-
-  if (uploadedPhotos.length === 0) {
-    return errorResponse(
-      400,
-      uploadResults.find(result => result.error)?.error?.message || 'Failed to upload photos'
-    );
-  }
+  const uploadedPhotos = (
+    await storeFiles(c.env, c.req.url, validFiles, {
+      visibility: 'public',
+      purpose: 'listing-photo',
+      ownerId: user.user_id,
+    })
+  ).map(file => file.url);
 
   return jsonResponse({
     message: 'Photos uploaded successfully',
@@ -121,22 +114,13 @@ export async function handleUploadListingPhotos(c: Context<{ Bindings: Env }>) {
     );
   }
 
-  const uploadResults = await uploadFilesToUploadThing(c.env, validFiles, {
-    landlordId: user.user_id,
-    propertyId,
-    route: 'landlord-listing-photos',
-  });
-  const uploadedPhotos = uploadResults
-    .map(result => result.data?.ufsUrl ?? result.data?.url ?? result.data?.appUrl ?? null)
-    .filter((url): url is string => Boolean(url));
-
-  if (uploadedPhotos.length === 0) {
-    return errorResponse(
-      400,
-      uploadResults.find(result => result.error)?.error?.message ||
-        'Failed to upload photos. Check file types and sizes (max 5 MB, jpg/png/webp/gif).'
-    );
-  }
+  const uploadedPhotos = (
+    await storeFiles(c.env, c.req.url, validFiles, {
+      visibility: 'public',
+      purpose: 'listing-photo',
+      ownerId: user.user_id,
+    })
+  ).map(file => file.url);
 
   for (const [index, photoUrl] of uploadedPhotos.entries()) {
     const displayOrder = maxOrder + 1 + index;

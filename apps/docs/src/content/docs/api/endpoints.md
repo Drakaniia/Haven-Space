@@ -190,3 +190,19 @@ Auth routes are mounted at both `/auth/*` and `/api/auth/*`:
 | `GET`           | `/api/admin/roommate-reports`                          | List roommate reports (`?status=`)                                   |
 | `POST`          | `/api/admin/roommate-reports/:id/resolve`              | Resolve report (`dismiss` / `hide`)                                  |
 | `POST`          | `/api/admin/roommate-profiles/:userId/unhide`          | Unhide roommate profile                                              |
+
+## Maintenance (issue #106)
+
+Boarders reach only their own requests; landlords reach requests of properties they own or co-manage (current access). Out-of-scope ids return `404`. Photos are private R2 files (`jpg/png/webp`, max 5 per upload, 5MB each).
+
+| Method  | Path                                     | Description                                                                 |
+| ------- | ---------------------------------------- | --------------------------------------------------------------------------- |
+| `GET`   | `/api/boarder/maintenance`               | Own requests                                                                |
+| `POST`  | `/api/boarder/maintenance`               | Create (multipart: `data` JSON + `photos`); needs a confirmed tenancy       |
+| `GET`   | `/api/boarder/maintenance/:id`           | Detail with photos, comments, history, `allowed_actions`                    |
+| `POST`  | `/api/boarder/maintenance/:id/cancel`    | Cancel while `submitted` / `acknowledged`                                   |
+| `POST`  | `/api/boarder/maintenance/:id/comments`  | Comment (multipart `body` + `photos`); not on cancelled requests            |
+| `GET`   | `/api/landlord/maintenance`              | List + `counts` (`?status&category&priority&property_id&room_id&from&to&q`) |
+| `GET`   | `/api/landlord/maintenance/:id`          | Detail                                                                      |
+| `PATCH` | `/api/landlord/maintenance/:id/status`   | `{ status, note? }`; forward-only, `note` required for `rejected`           |
+| `POST`  | `/api/landlord/maintenance/:id/comments` | Comment (multipart)                                                         |

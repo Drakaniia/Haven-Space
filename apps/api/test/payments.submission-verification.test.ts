@@ -6,6 +6,7 @@ import type { Env } from '../src/env';
 import app from '../src/index';
 import { manilaToday } from '../src/features/payments/repositories/helpers';
 import { generateScheduleForApplication } from '../src/features/payments/repositories/schedule';
+import { createMemoryR2 } from './memory-r2';
 import { setup, chargeRow } from './payments.fixtures';
 
 describe('submission and verification', () => {
@@ -220,14 +221,8 @@ describe('submission and verification', () => {
     const { pg, db, env, close } = await setup();
     try {
       const chargeId = await firstChargeId(pg, db);
-      const uploads: File[] = [];
-      const uploadEnv: Env = {
-        ...env,
-        UPLOADTHING_UPLOAD_FILES: async files => {
-          uploads.push(...files);
-          return [{ data: { ufsUrl: 'https://utfs.io/f/receipt' }, error: null }] as never;
-        },
-      };
+      const privateR2 = createMemoryR2();
+      const uploadEnv: Env = { ...env, PRIVATE_FILES: privateR2.bucket };
       const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
       const form = new FormData();
       form.append('proof', new File([png], 'IMG_1234', { type: '' }));
@@ -239,7 +234,9 @@ describe('submission and verification', () => {
       );
 
       expect(uploaded.status).toBe(201);
-      expect(uploads[0]?.type).toBe('image/png');
+      expect(privateR2.keys()).toHaveLength(1);
+      expect(privateR2.keys()[0]).toMatch(/^payment-proof\//);
+      expect(privateR2.contentType(privateR2.keys()[0])).toBe('image/png');
 
       const notImage = new FormData();
       notImage.append('proof', new File(['hello'], 'receipt.png', { type: 'image/png' }));

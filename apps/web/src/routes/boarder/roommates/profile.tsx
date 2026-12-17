@@ -12,10 +12,14 @@ import { Toggle } from '../../../shared/ui/Toggle';
 import { RoommatePhoto, errorMessage } from '../../../features/roommates/components/RoommateBits';
 import { ApiRequestError } from '../../../shared/api/http';
 import {
+  AVAILABILITY_LABEL,
+  CLEANLINESS_LABEL,
+  ENVIRONMENT_LABEL,
   GENDER_LABEL,
   OCCUPATION_LABEL,
   ROOMMATE_GENDER_LABEL,
   ROOM_TYPE_LABEL,
+  SLEEP_LABEL,
   getMyRoommateProfile,
   saveRoommateProfile,
   type OwnRoommateProfile,
@@ -25,7 +29,10 @@ import { useAuth } from '../../../features/auth/auth-context';
 import {
   BlockedList,
   ChoiceField,
+  InterestsSection,
   LifestyleSection,
+  OptionalChoiceField,
+  ProfileCompletionCard,
   Section,
   StatusCard,
   type FormState,
@@ -45,6 +52,9 @@ function initialForm(profile: OwnRoommateProfile | null, defaults: ProfileDefaul
       show_photo: Boolean(profile.show_photo),
       smoking_strict: Boolean(profile.smoking_strict),
       is_discoverable: Boolean(profile.is_discoverable),
+      show_age: Boolean(profile.show_age),
+      show_gender: Boolean(profile.show_gender),
+      interests: profile.interests ?? [],
     };
   }
 
@@ -72,6 +82,17 @@ function initialForm(profile: OwnRoommateProfile | null, defaults: ProfileDefaul
     other_habits: '',
     about_me: defaults.about_me,
     is_discoverable: true,
+    availability_status: 'looking_for_roommate',
+    show_age: true,
+    show_gender: true,
+    drinking: null,
+    visitors: null,
+    pets: null,
+    cooking: null,
+    interests: [],
+    preferred_sleep_schedule: null,
+    preferred_cleanliness: null,
+    preferred_environment: null,
   };
 }
 
@@ -154,6 +175,7 @@ function ProfileEditor({
   return (
     <>
       <ToastStack toasts={toasts} onDismiss={dismiss} />
+      <ProfileCompletionCard form={form} hasPhoto={Boolean(photoUrl)} />
       {profile ? <StatusCard profile={profile} push={push} /> : null}
 
       <form onSubmit={submit} className="space-y-6" noValidate>
@@ -225,6 +247,25 @@ function ProfileEditor({
               onChange={event => set('school_or_workplace', event.target.value)}
             />
           </Field>
+          <ChoiceField
+            label="Availability status"
+            id="rp-availability"
+            value={form.availability_status}
+            options={AVAILABILITY_LABEL}
+            onChange={v => set('availability_status', v)}
+          />
+          <Toggle
+            checked={form.show_age}
+            onChange={value => set('show_age', value)}
+            label="Show my age"
+            description="Hide this to keep your age off your public card and profile."
+          />
+          <Toggle
+            checked={form.show_gender}
+            onChange={value => set('show_gender', value)}
+            label="Show my gender"
+            description="Hide this to keep your gender private."
+          />
           <div className="sm:col-span-2">
             <Field label="About me (optional)" htmlFor="rp-about" error={errorFor('about_me')}>
               <TextArea
@@ -309,9 +350,39 @@ function ProfileEditor({
               onChange={event => set('max_roommates', event.target.value)}
             />
           </Field>
+          <OptionalChoiceField
+            label="Preferred sleep schedule"
+            id="rp-psleep"
+            value={form.preferred_sleep_schedule}
+            options={SLEEP_LABEL}
+            emptyLabel="No preference"
+            onChange={v => set('preferred_sleep_schedule', v)}
+          />
+          <OptionalChoiceField
+            label="Preferred cleanliness"
+            id="rp-pclean"
+            value={form.preferred_cleanliness}
+            options={CLEANLINESS_LABEL}
+            emptyLabel="No preference"
+            onChange={v => set('preferred_cleanliness', v)}
+          />
+          <OptionalChoiceField
+            label="Preferred noise level"
+            id="rp-penv"
+            value={form.preferred_environment}
+            options={ENVIRONMENT_LABEL}
+            emptyLabel="No preference"
+            onChange={v => set('preferred_environment', v)}
+          />
         </Section>
 
         <LifestyleSection form={form} set={set} errorFor={errorFor} />
+
+        <InterestsSection
+          interests={form.interests}
+          onChange={next => set('interests', next)}
+          error={errorFor('interests')}
+        />
 
         {profile ? null : (
           <Card>

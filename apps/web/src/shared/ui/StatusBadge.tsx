@@ -34,6 +34,12 @@ const TONES: Record<string, string> = {
   banned: 'bg-error-tint text-error-ink',
   flagged: 'bg-error-tint text-error-ink',
   high: 'bg-error-tint text-error-ink',
+  // maintenance requests (`maintenance-management`)
+  acknowledged: 'bg-info-tint text-info-ink',
+  in_progress: 'bg-warning-tint text-warning-ink',
+  resolved: 'bg-success-tint text-success-ink',
+  urgent: 'bg-critical-tint text-critical-ink',
+  medium: 'bg-warning-tint text-warning-ink',
   suspended: 'bg-warning-tint text-warning-ink',
   // room statuses — the landlord rooms grid shows Available / Occupied /
   // Maintenance pills and had no tone for the first two

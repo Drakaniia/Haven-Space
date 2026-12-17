@@ -9,26 +9,37 @@ import { Modal } from '../../../shared/ui/Modal';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
 import {
+  AvailabilityBadge,
   CompatibilityPill,
   DetailRow,
+  RequestModal,
   RoommatePhoto,
   RoommateQueryError,
+  SaveProfileButton,
   TraitChips,
   budgetRange,
   errorMessage,
   formatDay,
 } from '../../../features/roommates/components/RoommateBits';
 import {
+  CLEANLINESS_LABEL,
+  COOKING_LABEL,
+  DRINKING_LABEL,
+  ENVIRONMENT_LABEL,
   GENDER_LABEL,
   OCCUPATION_LABEL,
+  PETS_LABEL,
   REPORT_REASON_LABEL,
   ROOMMATE_GENDER_LABEL,
   ROOM_TYPE_LABEL,
+  SLEEP_LABEL,
+  SMOKING_LABEL,
+  SOCIAL_LABEL,
+  VISITORS_LABEL,
   blockRoommate,
   getRoommateProfile,
   reportRoommate,
   respondRoommateRequest,
-  sendRoommateRequest,
   type ReportReason,
   type RoommateDetail,
 } from '../../../features/roommates/roommates.api';
@@ -104,16 +115,49 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
   });
 
   const link = profile.link;
-  const details: [string, string][] = [
-    ['Gender', GENDER_LABEL[profile.gender]],
-    ['Occupation', OCCUPATION_LABEL[profile.occupation_type]],
-    ['School / workplace', profile.school_or_workplace || '—'],
-    ['Preferred area', profile.preferred_city],
-    ['Budget', budgetRange(profile.budget_min, profile.budget_max)],
-    ['Move-in', formatDay(profile.move_in_date)],
+  const sharedSet = new Set(profile.shared_interests.map(i => i.toLowerCase()));
+  const lifestyleRows: [string, string][] = [
+    ['Sleeping schedule', SLEEP_LABEL[profile.sleep_schedule]],
+    ['Cleanliness', CLEANLINESS_LABEL[profile.cleanliness]],
+    ['Noise preference', ENVIRONMENT_LABEL[profile.environment]],
+    ['Social style', SOCIAL_LABEL[profile.social]],
+    ...(profile.smoking !== 'prefer_not_to_say'
+      ? ([['Smoking', SMOKING_LABEL[profile.smoking]]] as [string, string][])
+      : []),
+    ...(profile.drinking && profile.drinking !== 'prefer_not_to_say'
+      ? ([['Drinking', DRINKING_LABEL[profile.drinking]]] as [string, string][])
+      : []),
+    ...(profile.visitors ? ([['Visitors', VISITORS_LABEL[profile.visitors]]] as [string, string][]) : []),
+    ...(profile.pets ? ([['Pets', PETS_LABEL[profile.pets]]] as [string, string][]) : []),
+    ...(profile.cooking ? ([['Cooking', COOKING_LABEL[profile.cooking]]] as [string, string][]) : []),
+  ];
+
+  const preferenceRows: [string, string][] = [
+    ['Preferred gender', ROOMMATE_GENDER_LABEL[profile.preferred_roommate_gender]],
+    ...(profile.preferred_sleep_schedule
+      ? ([['Preferred sleep', SLEEP_LABEL[profile.preferred_sleep_schedule]]] as [string, string][])
+      : []),
+    ...(profile.preferred_cleanliness
+      ? ([['Preferred cleanliness', CLEANLINESS_LABEL[profile.preferred_cleanliness]]] as [string, string][])
+      : []),
+    ...(profile.preferred_environment
+      ? ([['Preferred noise', ENVIRONMENT_LABEL[profile.preferred_environment]]] as [string, string][])
+      : []),
+    ...(profile.smoking_strict ? ([['Smoking preference', 'Non-smokers only']] as [string, string][]) : []),
+    ['Budget range', budgetRange(profile.budget_min, profile.budget_max)],
+    ['Preferred location', profile.preferred_city],
+    ['Expected move-in', formatDay(profile.move_in_date)],
     ['Room type', ROOM_TYPE_LABEL[profile.preferred_room_type]],
-    ['Roommate gender', ROOMMATE_GENDER_LABEL[profile.preferred_roommate_gender]],
     ['Roommates wanted', String(profile.max_roommates)],
+  ];
+
+  const personalRows: [string, string][] = [
+    ...(profile.gender ? ([['Gender', GENDER_LABEL[profile.gender]]] as [string, string][]) : []),
+    ['Occupation', OCCUPATION_LABEL[profile.occupation_type]],
+    ...(profile.school_or_workplace
+      ? ([['School / workplace', profile.school_or_workplace]] as [string, string][])
+      : []),
+    ['City', profile.preferred_city],
   ];
 
   return (
@@ -125,18 +169,31 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
         <div className="min-w-0 flex-1 space-y-3">
           <div>
             <h1 className="text-2xl font-semibold text-ink">
-              {profile.display_name}, {profile.age}
+              {profile.display_name}
+              {profile.age !== null ? `, ${profile.age}` : ''}
             </h1>
             <p className="text-sm text-muted">
-              {OCCUPATION_LABEL[profile.occupation_type]} · {profile.preferred_city}
+              {profile.school_or_workplace || OCCUPATION_LABEL[profile.occupation_type]} ·{' '}
+              {profile.preferred_city}
             </p>
           </div>
-          <CompatibilityPill score={profile.compatibility} />
+          <div className="flex flex-wrap items-center gap-2">
+            <CompatibilityPill score={profile.compatibility} />
+            <AvailabilityBadge status={profile.availability_status} />
+          </div>
           <TraitChips profile={profile} />
         </div>
         <div className="flex flex-wrap gap-2 sm:flex-col sm:items-end">
+          <SaveProfileButton
+            userId={profile.user_id}
+            saved={profile.saved}
+            showLabel
+            onError={fail('Could not update saved profile.')}
+          />
           {!link ? (
-            <Button onClick={() => setRequestOpen(true)}>Send roommate request</Button>
+            profile.availability_status !== 'not_looking' ? (
+              <Button onClick={() => setRequestOpen(true)}>Send roommate request</Button>
+            ) : null
           ) : link.status === 'accepted' ? (
             <Link to="/boarder/roommates/connections" className={buttonClasses()}>
               View in My Roommates
@@ -166,22 +223,33 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
         </div>
       </Card>
 
+      {profile.about_me ? (
+        <Card>
+          <h2 className="mb-2 text-base font-semibold text-ink">About me</h2>
+          <p className="whitespace-pre-line text-sm text-gray-ink">{profile.about_me}</p>
+        </Card>
+      ) : null}
+
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <h2 className="mb-3 text-base font-semibold text-ink">Why you match</h2>
-          {profile.reasons.length ? (
-            <ul className="space-y-1.5 text-sm text-gray-ink">
-              {profile.reasons.map(reason => (
-                <li key={reason} className="flex gap-2">
-                  <span aria-hidden className="text-success-ink">
-                    ✓
-                  </span>
-                  {reason}
-                </li>
+          <h2 className="mb-3 text-base font-semibold text-ink">Compatibility breakdown</h2>
+          {profile.breakdown.length > 0 ? (
+            <dl className="divide-y divide-border">
+              {profile.breakdown.map(item => (
+                <div key={item.key} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <dt className="text-muted">{item.label}</dt>
+                  <dd className="font-medium text-ink">{item.verdict}</dd>
+                </div>
               ))}
-            </ul>
+              {profile.shared_interests.length > 0 ? (
+                <div className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <dt className="text-muted">Shared interests</dt>
+                  <dd className="font-medium text-primary">{profile.shared_interests.length}</dd>
+                </div>
+              ) : null}
+            </dl>
           ) : (
-            <p className="text-sm text-muted">No strong overlaps yet.</p>
+            <p className="text-sm text-muted">Not enough shared criteria to compare yet.</p>
           )}
           {profile.differences.length ? (
             <>
@@ -201,9 +269,17 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
         </Card>
 
         <Card>
-          <h2 className="mb-3 text-base font-semibold text-ink">Details</h2>
+          <h2 className="mb-3 text-base font-semibold text-ink">Personal details</h2>
           <dl className="grid grid-cols-2 gap-4">
-            {details.map(([label, value]) => (
+            {personalRows.map(([label, value]) => (
+              <DetailRow key={label} label={label}>
+                {value}
+              </DetailRow>
+            ))}
+          </dl>
+          <h2 className="mb-3 mt-6 text-base font-semibold text-ink">Roommate preferences</h2>
+          <dl className="grid grid-cols-2 gap-4">
+            {preferenceRows.map(([label, value]) => (
               <DetailRow key={label} label={label}>
                 {value}
               </DetailRow>
@@ -212,22 +288,52 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
         </Card>
       </div>
 
-      {profile.about_me || profile.other_habits ? (
-        <Card className="space-y-4">
-          {profile.about_me ? (
-            <div>
-              <h2 className="mb-1 text-base font-semibold text-ink">About</h2>
-              <p className="whitespace-pre-line text-sm text-gray-ink">{profile.about_me}</p>
-            </div>
-          ) : null}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <h2 className="mb-3 text-base font-semibold text-ink">Lifestyle and habits</h2>
+          <dl className="grid grid-cols-2 gap-4">
+            {lifestyleRows.map(([label, value]) => (
+              <DetailRow key={label} label={label}>
+                {value}
+              </DetailRow>
+            ))}
+          </dl>
           {profile.other_habits ? (
-            <div>
-              <h2 className="mb-1 text-base font-semibold text-ink">Other habits</h2>
+            <div className="mt-4 border-t border-border pt-4">
+              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
+                Other habits
+              </h3>
               <p className="whitespace-pre-line text-sm text-gray-ink">{profile.other_habits}</p>
             </div>
           ) : null}
         </Card>
-      ) : null}
+
+        <Card>
+          <h2 className="mb-3 text-base font-semibold text-ink">Interests and hobbies</h2>
+          {profile.interests.length > 0 ? (
+            <ul className="flex flex-wrap gap-2">
+              {profile.interests.map(interest => {
+                const isShared = sharedSet.has(interest.toLowerCase());
+                return (
+                  <li
+                    key={interest}
+                    className={`rounded-full px-3 py-1 text-xs font-medium ${
+                      isShared
+                        ? 'bg-mint text-primary'
+                        : 'border border-border bg-cream text-gray-ink'
+                    }`}
+                  >
+                    {interest}
+                    {isShared ? ' · Shared' : ''}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">No interests shared yet.</p>
+          )}
+        </Card>
+      </div>
 
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={() => setReportOpen(true)}>
@@ -268,65 +374,6 @@ function ProfileView({ profile }: { profile: RoommateDetail }) {
         onCancel={() => setConfirmBlock(false)}
       />
     </>
-  );
-}
-
-function RequestModal({
-  open,
-  name,
-  receiverId,
-  onClose,
-  onSent,
-}: {
-  open: boolean;
-  name: string;
-  receiverId: number;
-  onClose: () => void;
-  onSent: () => void;
-}) {
-  const { token } = useAuth();
-  const [message, setMessage] = useState('');
-  const send = useMutation({
-    mutationFn: () => sendRoommateRequest(token!, receiverId, message.trim()),
-    onSuccess: () => {
-      setMessage('');
-      onSent();
-    },
-  });
-
-  return (
-    <Modal open={open} onClose={onClose} title={`Send ${name} a roommate request`}>
-      <form
-        className="space-y-4"
-        onSubmit={event => {
-          event.preventDefault();
-          send.mutate();
-        }}
-      >
-        <Field
-          label="Message (optional)"
-          htmlFor="rr-message"
-          error={send.isError ? errorMessage(send.error, 'Could not send.') : null}
-        >
-          <TextArea
-            id="rr-message"
-            rows={4}
-            maxLength={500}
-            placeholder="Say hi and share what you're looking for."
-            value={message}
-            onChange={event => setMessage(event.target.value)}
-          />
-        </Field>
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={send.isPending}>
-            {send.isPending ? 'Sending…' : 'Send request'}
-          </Button>
-        </div>
-      </form>
-    </Modal>
   );
 }
 

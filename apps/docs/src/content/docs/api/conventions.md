@@ -19,8 +19,8 @@ JSON endpoints use `readJsonObject(request)`:
 1. Requires `Content-Type` containing `application/json` (otherwise throws `415`).
 2. Parses the body and verifies it is a plain JSON object via `isJsonRecord` (otherwise throws `400`).
 
-## File Uploads (`apps/api/src/lib/uploadthing.ts`)
+## File Uploads (`apps/api/src/lib/storage.ts`)
 
-File uploads (avatars, listing/room photos, message attachments, landlord verification documents, utility bill images, payment proofs) use `multipart/form-data` and are stored via **UploadThing** (`UTApi` with `UPLOADTHING_TOKEN`).
+File uploads (avatars, listing/room photos, message attachments, landlord verification documents, utility bill images, payment proofs) use `multipart/form-data` and are stored in **Cloudflare R2** (`PUBLIC_FILES` / `PRIVATE_FILES` bindings) and read back through `/files/public/*` and the access-checked `/files/private/*`.
 
-In tests, `env.UPLOADTHING_UPLOAD_FILES` and `env.UPLOADTHING_DELETE_FILES` can be injected to mock UploadThing without network calls.
+In tests, inject an in-memory bucket (`test/memory-r2.ts`) as `env.PUBLIC_FILES` / `env.PRIVATE_FILES`.

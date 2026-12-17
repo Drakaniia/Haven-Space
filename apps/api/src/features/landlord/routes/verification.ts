@@ -3,7 +3,7 @@ import { Hono, type Context } from 'hono';
 import type { Env } from '../../../env';
 import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
-import { deleteUploadThingFileByUrl, uploadFilesToUploadThing } from '../../../lib/uploadthing';
+import { deleteStoredFileByUrl, storeFiles } from '../../../lib/storage';
 import {
   findVerificationDocument,
   getLandlordVerificationState,
@@ -50,7 +50,7 @@ async function handleGetVerification(c: Context<{ Bindings: Env }>) {
 }
 
 /**
- * Uploads one slot to UploadThing and records it. Unlike listing writes this is open to
+ * Uploads one slot to private storage and records it. Unlike listing writes this is open to
  * unverified landlords — uploading documents is how a landlord gets verified.
  */
 async function handleUploadVerificationDocument(c: Context<{ Bindings: Env }>) {
@@ -97,36 +97,27 @@ async function handleUploadVerificationDocument(c: Context<{ Bindings: Env }>) {
   }
 
   const existing = await findVerificationDocument(db, user.user_id, documentType);
-  const [uploaded] = await uploadFilesToUploadThing(c.env, [file], {
-    userId: user.user_id,
-    purpose: 'verification_document',
-    documentType,
+  const [uploaded] = await storeFiles(c.env, c.req.url, [file], {
+    visibility: 'private',
+    purpose: 'verification',
+    ownerId: user.user_id,
   });
-
-  if (!uploaded?.data || uploaded.error) {
-    return errorResponse(502, uploaded?.error?.message || 'Failed to upload document');
-  }
-
-  const fileUrl = uploaded.data.ufsUrl || uploaded.data.url || uploaded.data.appUrl;
-
-  if (!fileUrl) {
-    return errorResponse(502, 'UploadThing did not return a file URL');
-  }
+  const fileUrl = uploaded.url;
 
   await upsertVerificationDocument(db, {
     userId: user.user_id,
     documentType,
     fileUrl,
-    fileKey: uploaded.data.key ?? null,
-    fileName: uploaded.data.name || file.name,
-    fileSize: uploaded.data.size ?? file.size,
+    fileKey: uploaded.key,
+    fileName: uploaded.name || file.name,
+    fileSize: uploaded.size ?? file.size,
     fileType: file.type || null,
   });
 
   // The replaced file is no longer referenced by any row, so drop it best-effort.
   if (existing && existing.file_url !== fileUrl) {
     try {
-      await deleteUploadThingFileByUrl(c.env, existing.file_url);
+      await deleteStoredFileByUrl(c.env, existing.file_url);
     } catch (error) {
       console.warn('Failed to delete previous verification document', error);
     }
@@ -170,7 +161,7 @@ async function handleDeleteVerificationDocument(c: Context<{ Bindings: Env }>) {
   await removeVerificationDocument(db, user.user_id, documentType);
 
   try {
-    await deleteUploadThingFileByUrl(c.env, existing.file_url);
+    await deleteStoredFileByUrl(c.env, existing.file_url);
   } catch (error) {
     console.warn('Failed to delete verification document', error);
   }

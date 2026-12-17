@@ -11,6 +11,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:migrate:check": "tsx -e \"import { createTestDb } from './test/pg'; (async () => { const { close } = await createTestDb(); await close(); console.log('PGlite migration apply check passed.'); })();\"",
     "db:seed": "tsx scripts/seed-pg.ts",
+    "db:migrate:uploadthing-to-r2": "tsx scripts/migrate-uploadthing-to-r2.ts",
     "db:migrate:from-d1": "tsx scripts/migrate-d1-to-pg.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
@@ -21,7 +22,6 @@
     "drizzle-orm": "^0.45.4",
     "hono": "^4.8.12",
     "pg": "^8.23.1",
-    "uploadthing": "^7.7.4",
     "zod": "^4.4.3"
   },
   "devDependencies": {

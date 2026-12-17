@@ -1,19 +1,28 @@
+import { useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiRequestError } from '../../../shared/api/http';
 import {
+  AVAILABILITY_LABEL,
   CLEANLINESS_LABEL,
   ENVIRONMENT_LABEL,
   SLEEP_LABEL,
   SMOKING_LABEL,
   SOCIAL_LABEL,
   compatibilityBand,
+  sendRoommateRequest,
+  setRoommateSaved,
+  type Availability,
   type RoommateCard,
 } from '../roommates.api';
 import { formatPeso } from '../../payments/payments';
-import { buttonClasses } from '../../../shared/ui/Button';
+import { Button, buttonClasses } from '../../../shared/ui/Button';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Field, TextArea } from '../../../shared/ui/Field';
+import { Icon } from '../../../shared/ui/Icon';
+import { Modal } from '../../../shared/ui/Modal';
+import { useAuth } from '../../auth/auth-context';
 
 export const PROFILE_PATH = '/boarder/roommates/profile';
 
@@ -64,14 +73,29 @@ export function CompatibilityPill({ score }: { score: number }) {
   );
 }
 
+export function AvailabilityBadge({ status }: { status: Availability }) {
+  const tone =
+    status === 'not_looking'
+      ? 'bg-cream text-muted'
+      : status === 'currently_boarding'
+      ? 'bg-info-tint text-info-ink'
+      : 'bg-mint/60 text-primary';
+
+  return (
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${tone}`}>
+      {AVAILABILITY_LABEL[status]}
+    </span>
+  );
+}
+
 export function TraitChips({ profile }: { profile: RoommateCard }) {
   const traits = [
     SLEEP_LABEL[profile.sleep_schedule],
     CLEANLINESS_LABEL[profile.cleanliness],
-    SMOKING_LABEL[profile.smoking],
+    profile.smoking !== 'prefer_not_to_say' ? SMOKING_LABEL[profile.smoking] : null,
     `${ENVIRONMENT_LABEL[profile.environment]} space`,
     SOCIAL_LABEL[profile.social],
-  ];
+  ].filter((trait): trait is string => Boolean(trait));
 
   return (
     <ul className="flex flex-wrap gap-1.5" aria-label="Lifestyle">
@@ -81,6 +105,104 @@ export function TraitChips({ profile }: { profile: RoommateCard }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+export function SaveProfileButton({
+  userId,
+  saved,
+  showLabel = false,
+  onError,
+}: {
+  userId: number;
+  saved: boolean;
+  showLabel?: boolean;
+  onError?: (error: Error) => void;
+}) {
+  const { token } = useAuth();
+  const queryClient = useQueryClient();
+  const toggle = useMutation({
+    mutationFn: () => setRoommateSaved(token!, userId, !saved),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['roommates'] }),
+    onError: (error: Error) => onError?.(error),
+  });
+
+  return (
+    <button
+      type="button"
+      aria-pressed={saved}
+      aria-label={saved ? 'Remove saved profile' : 'Save profile'}
+      title={saved ? 'Saved' : 'Save profile'}
+      disabled={toggle.isPending}
+      onClick={() => toggle.mutate()}
+      className={buttonClasses({
+        variant: 'outline',
+        size: 'sm',
+        className: `${showLabel ? 'gap-1.5' : 'px-2.5'} ${saved ? 'border-primary/50 bg-mint/60' : ''}`,
+      })}
+    >
+      <Icon name="bookmark" size={16} className={saved ? 'text-primary' : 'text-muted'} />
+      {showLabel ? <span>{saved ? 'Saved' : 'Save'}</span> : null}
+    </button>
+  );
+}
+
+export function RequestModal({
+  open,
+  name,
+  receiverId,
+  onClose,
+  onSent,
+}: {
+  open: boolean;
+  name: string;
+  receiverId: number;
+  onClose: () => void;
+  onSent: () => void;
+}) {
+  const { token } = useAuth();
+  const [message, setMessage] = useState('');
+  const send = useMutation({
+    mutationFn: () => sendRoommateRequest(token!, receiverId, message.trim()),
+    onSuccess: () => {
+      setMessage('');
+      onSent();
+    },
+  });
+
+  return (
+    <Modal open={open} onClose={onClose} title={`Send ${name} a roommate request`}>
+      <form
+        className="space-y-4"
+        onSubmit={event => {
+          event.preventDefault();
+          send.mutate();
+        }}
+      >
+        <Field
+          label="Message (optional)"
+          htmlFor="rr-message"
+          error={send.isError ? errorMessage(send.error, 'Could not send.') : null}
+        >
+          <TextArea
+            id="rr-message"
+            rows={4}
+            maxLength={500}
+            placeholder="Say hi and share what you're looking for."
+            value={message}
+            onChange={event => setMessage(event.target.value)}
+          />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={send.isPending}>
+            {send.isPending ? 'Sending…' : 'Send request'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

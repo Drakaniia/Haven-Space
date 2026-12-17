@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import app from '../src/index';
 import { createTestDb } from './pg';
+import { createMemoryR2 } from './memory-r2';
 import {
   createEnv,
   seedUsers,
@@ -64,7 +65,9 @@ describe('landlord verification document routes', () => {
       expect(body.data).toEqual(
         expect.objectContaining({
           document_type: 'government_id',
-          file_url: 'https://utfs.io/f/key-id-front.jpg',
+          file_url: expect.stringMatching(
+            /^http:\/\/localhost\/files\/private\/verification\/3\/[0-9a-f-]+\.jpg$/
+          ),
           verification_status: 'pending',
         })
       );
@@ -165,15 +168,16 @@ describe('landlord verification document routes', () => {
     }
   });
 
-  it('keeps one live file per slot and deletes the replaced UploadThing file', async () => {
+  it('keeps one live file per slot and deletes the replaced stored file', async () => {
     const { pg, db, close } = await createTestDb();
 
     try {
       await seedUsers(pg);
-      const deleted: string[][] = [];
-      const env = createEnv(db, deleted);
+      const privateR2 = createMemoryR2();
+      const env = createEnv(db, privateR2);
 
       await upload(env, 'government_id', 'id-first.jpg');
+      const [firstKey] = privateR2.keys();
       await upload(env, 'government_id', 'id-second.jpg');
 
       const live = await pg.query<{ file_name: string }>(
@@ -184,7 +188,8 @@ describe('landlord verification document routes', () => {
       );
 
       expect(live.rows).toEqual([{ file_name: 'id-second.jpg' }]);
-      expect(deleted).toEqual([['key-id-first.jpg']]);
+      expect(privateR2.deleted).toEqual([firstKey]);
+      expect(privateR2.keys()).toHaveLength(1);
     } finally {
       await close();
     }
@@ -237,10 +242,11 @@ describe('landlord verification document routes', () => {
 
     try {
       await seedUsers(pg);
-      const deleted: string[][] = [];
-      const env = createEnv(db, deleted);
+      const privateR2 = createMemoryR2();
+      const env = createEnv(db, privateR2);
 
       await upload(env, 'government_id', 'id.jpg');
+      const [key] = privateR2.keys();
       await app.request(
         'http://localhost/api/landlord/verification/submit',
         { method: 'POST', headers: { 'X-User-ID': '3' } },
@@ -269,7 +275,7 @@ describe('landlord verification document routes', () => {
       expect(removed.status).toBe(200);
       expect(removedBody.message).toBe('Document removed');
       expect(removedBody.data.verification_status).toBe('pending');
-      expect(deleted).toEqual([['key-id.jpg']]);
+      expect(privateR2.deleted).toEqual([key]);
     } finally {
       await close();
     }

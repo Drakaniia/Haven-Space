@@ -1,37 +1,17 @@
 import type { PGlite } from '@electric-sql/pglite';
 
 import type { Database } from '../src/db';
-import type { Env, UploadThingDeleteFiles, UploadThingUploadFiles } from '../src/env';
+import type { Env } from '../src/env';
 import app from '../src/index';
+import { createMemoryR2, type MemoryR2 } from './memory-r2';
 
-const uploadedBatches: { names: string[]; metadata?: Record<string, unknown> }[] = [];
-
-export function createEnv(db: Database, deleted: string[][] = []): Env {
-  const uploadFiles: UploadThingUploadFiles = async (files, metadata) => {
-    uploadedBatches.push({ names: files.map(file => file.name), metadata });
-
-    return files.map(file => ({
-      data: {
-        key: `key-${file.name}`,
-        name: file.name,
-        size: file.size,
-        ufsUrl: `https://utfs.io/f/key-${file.name}`,
-      },
-      error: null,
-    }));
-  };
-  const deleteFiles: UploadThingDeleteFiles = async keys => {
-    deleted.push(keys);
-  };
-
+export function createEnv(db: Database, privateR2: MemoryR2 = createMemoryR2()): Env {
   return {
     APP_ENV: 'test',
     APP_ORIGIN: 'http://localhost:4173',
     JWT_SECRET: 'test-secret',
     TEST_DB: db,
-    UPLOADTHING_TOKEN: 'test-token',
-    UPLOADTHING_UPLOAD_FILES: uploadFiles,
-    UPLOADTHING_DELETE_FILES: deleteFiles,
+    PRIVATE_FILES: privateR2.bucket,
   };
 }
 

@@ -4,3 +4,4 @@ export * from './roommates';
 export * from './tenancy';
 export * from './messages';
 export * from './payments';
+export * from './maintenance';

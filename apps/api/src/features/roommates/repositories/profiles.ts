@@ -1,6 +1,6 @@
 import { eq, sql, type SQL } from 'drizzle-orm';
 
-import { roommateProfiles, type Database } from '../../../db';
+import { roommateProfiles, roommateSavedProfiles, type Database } from '../../../db';
 import type { MatchProfile } from '../roommate-match';
 
 /**
@@ -20,6 +20,16 @@ export interface RoommateProfileInput extends MatchProfile {
   other_habits: string;
   about_me: string;
   is_discoverable: boolean;
+  availability_status:
+    | 'looking_for_room'
+    | 'looking_for_roommate'
+    | 'currently_boarding'
+    | 'open_to_relocation'
+    | 'not_looking';
+  show_age: boolean;
+  show_gender: boolean;
+  cooking: 'frequently' | 'sometimes' | 'rarely' | null;
+  interests: string[];
 }
 
 export interface RoommateProfileRow extends RoommateProfileInput {
@@ -151,6 +161,7 @@ export interface DiscoverFilters {
   environment: string | null;
   social: string | null;
   smoking: string | null;
+  savedOnly: boolean;
 }
 
 /**
@@ -165,6 +176,8 @@ export async function listDiscoverableProfiles(
   const conditions: SQL[] = [
     sql`rp.user_id <> ${viewerId}`,
     sql`rp.is_discoverable = true`,
+    // "Not looking" boarders keep their profile but leave discovery (issue #112 §4).
+    sql`rp.availability_status <> 'not_looking'`,
     visibleProfileClause,
     notBlockedCondition(viewerId, 'rp.user_id'),
   ];
@@ -182,6 +195,20 @@ export async function listDiscoverableProfiles(
     if (value) {
       conditions.push(sql`${sql.raw(column)} = ${value}`);
     }
+  }
+
+  // A hidden gender must not be revealed by filtering on it.
+  if (filters.gender) {
+    conditions.push(sql`rp.show_gender = true`);
+  }
+
+  if (filters.savedOnly) {
+    conditions.push(sql`
+      EXISTS (
+        SELECT 1 FROM roommate_saved_profiles s
+        WHERE s.user_id = ${viewerId} AND s.saved_user_id = rp.user_id
+      )
+    `);
   }
 
   if (filters.city) {
@@ -240,7 +267,7 @@ export async function findViewableProfile(
         AND ${visibleProfileClause}
         AND ${notBlockedCondition(viewerId, 'rp.user_id')}
     ) AS viewable
-    WHERE is_discoverable = true OR linked = true
+    WHERE (is_discoverable = true AND availability_status <> 'not_looking') OR linked = true
     LIMIT 1
   `);
 
@@ -270,4 +297,35 @@ export async function isBlockedEitherWay(db: Database, a: number, b: number): Pr
   `);
 
   return result.rows.length > 0;
+}
+
+/** Saving is idempotent: a repeat save is a no-op, so there are never duplicates. */
+export async function insertSavedRoommate(
+  db: Database,
+  userId: number,
+  savedUserId: number
+): Promise<void> {
+  await db
+    .insert(roommateSavedProfiles)
+    .values({ user_id: userId, saved_user_id: savedUserId })
+    .onConflictDoNothing();
+}
+
+export async function deleteSavedRoommate(
+  db: Database,
+  userId: number,
+  savedUserId: number
+): Promise<void> {
+  await db.execute(sql`
+    DELETE FROM roommate_saved_profiles
+    WHERE user_id = ${userId} AND saved_user_id = ${savedUserId}
+  `);
+}
+
+export async function listSavedRoommateIds(db: Database, userId: number): Promise<Set<number>> {
+  const result = await db.execute(sql`
+    SELECT saved_user_id FROM roommate_saved_profiles WHERE user_id = ${userId}
+  `);
+
+  return new Set(result.rows.map(row => Number((row as { saved_user_id: number }).saved_user_id)));
 }

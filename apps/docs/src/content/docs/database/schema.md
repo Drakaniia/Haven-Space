@@ -85,3 +85,9 @@ pnpm --filter @haven-space/api migrate:remote
 | ---------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `0008_platform_settings.sql` | `platform_settings` (seeded defaults for maintenance, terms/privacy versions, fee %, admin notifications) |
 | `0017_admin_audit_log.sql`   | `admin_audit_log`                                                                                         |
+
+### Maintenance
+
+| Migration                       | Tables                                                                                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0002_maintenance_requests.sql` | `maintenance_requests` (generated `reference` `MR-000123`, name snapshots), `maintenance_comments`, `maintenance_photos` (private R2 URLs), `maintenance_status_events`. Independent of billing. |

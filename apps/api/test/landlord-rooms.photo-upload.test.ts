@@ -3,26 +3,12 @@ import { describe, expect, it } from 'vitest';
 import app from '../src/index';
 import { createRoomsTestDb, formDataWithRoomPhoto } from './landlord-rooms.fixtures';
 
-describe('landlord room routes', () => {
-  it('uploads room photos through UploadThing and records returned URLs', async () => {
-    const uploaded: { names: string[]; metadata?: Record<string, unknown> }[] = [];
-    const { pg, env, close } = await createRoomsTestDb({
-      uploadFiles: async (files, metadata) => {
-        uploaded.push({ names: files.map(file => file.name), metadata });
+const ROOM_URL = (ext: string) =>
+  new RegExp(`^http://localhost/files/public/room-photo/3/[0-9a-f-]+\\.${ext}$`);
 
-        return [
-          {
-            data: {
-              key: 'room-front-key',
-              name: 'front.jpg',
-              size: 11,
-              ufsUrl: 'https://utfs.io/f/room-front-key',
-            },
-            error: null,
-          },
-        ];
-      },
-    });
+describe('landlord room routes', () => {
+  it('uploads room photos to public storage and records returned URLs', async () => {
+    const { pg, env, publicR2, close } = await createRoomsTestDb();
 
     try {
       const response = await app.request(
@@ -46,21 +32,12 @@ describe('landlord room routes', () => {
       expect(body.data.errors).toEqual([]);
       expect(body.data.photos).toHaveLength(1);
       expect(body.data.photos[0]).toMatchObject({
-        photo_url: 'https://utfs.io/f/room-front-key',
+        photo_url: expect.stringMatching(ROOM_URL('jpg')),
         is_cover: true,
         display_order: 0,
       });
-      expect(uploaded).toEqual([
-        {
-          names: ['front.jpg'],
-          metadata: {
-            landlordId: 3,
-            propertyId: 10,
-            roomId: 11,
-            route: 'landlord-room-photos',
-          },
-        },
-      ]);
+      expect(publicR2.keys()).toHaveLength(1);
+      expect(publicR2.keys()[0]).toMatch(/^room-photo\/3\//);
 
       const rows = (
         await pg.query(
@@ -70,7 +47,7 @@ describe('landlord room routes', () => {
       expect(rows).toEqual([
         {
           room_id: 11,
-          photo_url: 'https://utfs.io/f/room-front-key',
+          photo_url: expect.stringMatching(ROOM_URL('jpg')),
           is_cover: true,
           display_order: 0,
         },
@@ -111,7 +88,7 @@ describe('landlord room routes', () => {
       expect(body.message).toBe('1 photo(s) uploaded successfully');
       expect(body.data.errors).toEqual([]);
       expect(body.data.photos[0]).toMatchObject({
-        photo_url: 'https://utfs.io/f/key-side.png',
+        photo_url: expect.stringMatching(ROOM_URL('png')),
         is_cover: false,
         display_order: 3,
       });
@@ -159,12 +136,8 @@ describe('landlord room routes', () => {
     }
   });
 
-  it('returns UploadThing room photo failures without recording rows', async () => {
-    const { pg, env, close } = await createRoomsTestDb({
-      uploadFiles: async () => [
-        { data: null, error: { message: 'UploadThing rejected the room photo' } },
-      ],
-    });
+  it('returns 500 without recording rows when the bucket is not bound', async () => {
+    const { pg, env, close } = await createRoomsTestDb();
 
     try {
       const response = await app.request(
@@ -174,14 +147,10 @@ describe('landlord room routes', () => {
           headers: { 'X-User-ID': '3' },
           body: formDataWithRoomPhoto('roomPhotos[]', 'front.jpg'),
         },
-        env
+        { ...env, PUBLIC_FILES: undefined }
       );
 
-      expect(response.status).toBe(400);
-      expect(await response.json()).toEqual({
-        error: 'No photos were saved. Check file types (jpg/png/webp) and sizes (max 5 MB).',
-        errors: ['File front.jpg: UploadThing rejected the room photo'],
-      });
+      expect(response.status).toBe(500);
       expect(
         Number(
           (await pg.query<{ count: string }>('SELECT COUNT(*) AS count FROM room_photos')).rows[0]

@@ -1,18 +1,23 @@
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '../../../shared/ui/Card';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { Field, SelectInput, TextInput } from '../../../shared/ui/Field';
 import { PageHeader } from '../../../shared/ui/PageHeader';
 import { Skeleton } from '../../../shared/ui/Skeleton';
-import { buttonClasses } from '../../../shared/ui/Button';
+import { ToastStack, useToasts } from '../../../shared/ui/Toast';
+import { Button, buttonClasses } from '../../../shared/ui/Button';
 import {
+  AvailabilityBadge,
   CompatibilityPill,
+  RequestModal,
   RoommatePhoto,
   RoommateQueryError,
+  SaveProfileButton,
   TraitChips,
   budgetRange,
+  errorMessage,
   formatDay,
 } from '../../../features/roommates/components/RoommateBits';
 import {
@@ -52,7 +57,10 @@ const CHOICE_FILTERS = [
 
 function DiscoverRoommatesPage() {
   const { token } = useAuth();
+  const queryClient = useQueryClient();
+  const { toasts, push, dismiss } = useToasts();
   const [filters, setFilters] = useState<DiscoverQuery>({ sort: 'compatibility' });
+  const [requestTarget, setRequestTarget] = useState<{ id: number; name: string } | null>(null);
   const set = (key: keyof DiscoverQuery, value: string) =>
     setFilters(current => ({ ...current, [key]: value }));
 
@@ -64,9 +72,11 @@ function DiscoverRoommatesPage() {
   });
   const cards = query.data?.data ?? [];
   const filtered = Object.entries(filters).some(([key, value]) => key !== 'sort' && value);
+  const savedOnly = filters.saved === '1';
 
   return (
     <div className="space-y-6">
+      <ToastStack toasts={toasts} onDismiss={dismiss} />
       <PageHeader
         title="Roommate Finder"
         icon="users"
@@ -145,44 +155,104 @@ function DiscoverRoommatesPage() {
             </SelectInput>
           </Field>
         </form>
-        {filtered ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            className={buttonClasses({ variant: 'ghost', size: 'sm', className: 'mt-3' })}
-            onClick={() => setFilters({ sort: filters.sort })}
+            aria-pressed={savedOnly}
+            className={buttonClasses({
+              variant: 'outline',
+              size: 'sm',
+              className: savedOnly ? 'border-primary/50 bg-mint/60' : '',
+            })}
+            onClick={() => set('saved', savedOnly ? '' : '1')}
           >
-            Clear filters
+            {savedOnly ? 'Showing saved profiles' : 'Saved profiles only'}
           </button>
-        ) : null}
+          {filtered ? (
+            <button
+              type="button"
+              className={buttonClasses({ variant: 'ghost', size: 'sm' })}
+              onClick={() => setFilters({ sort: filters.sort })}
+            >
+              Clear filters
+            </button>
+          ) : null}
+        </div>
       </Card>
 
-      {query.isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map(key => (
-            <Skeleton key={key} className="h-64 rounded-2xl" />
-          ))}
+      <section aria-labelledby="potential-roommates-heading" className="space-y-4">
+        <div>
+          <h2 id="potential-roommates-heading" className="text-lg font-semibold text-ink">
+            Potential Roommates
+          </h2>
+          <p className="text-sm text-muted">
+            Discover people whose lifestyle, interests, and living preferences match yours.
+          </p>
         </div>
-      ) : query.isError ? (
-        <RoommateQueryError error={query.error} retry={() => void query.refetch()} />
-      ) : cards.length === 0 ? (
-        <EmptyState
-          icon="users"
-          title={filtered ? 'No roommates match these filters' : 'No matching roommates yet'}
-          description={
-            filtered
-              ? 'Try widening your budget or clearing a filter.'
-              : 'New boarders join every week. Check back soon, or loosen your preferences in your profile.'
-          }
-        />
-      ) : (
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-live="polite">
-          {cards.map(card => (
-            <li key={card.user_id}>
-              <RoommateCardView card={card} />
-            </li>
-          ))}
-        </ul>
-      )}
+
+        {query.isLoading ? (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {[0, 1, 2].map(key => (
+              <Skeleton key={key} className="h-72 rounded-2xl" />
+            ))}
+          </div>
+        ) : query.isError ? (
+          <RoommateQueryError error={query.error} retry={() => void query.refetch()} />
+        ) : cards.length === 0 ? (
+          <EmptyState
+            icon="users"
+            title={
+              savedOnly
+                ? 'No saved profiles match'
+                : filtered
+                ? 'No roommates found matching your current preferences'
+                : 'No available profiles yet'
+            }
+            description={
+              filtered
+                ? 'Try adjusting your filters to discover more potential roommates.'
+                : "There's no one available to discover right now. Check back later as more tenants join Roommate Finder."
+            }
+            action={
+              filtered ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setFilters({ sort: filters.sort })}
+                >
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-live="polite">
+            {cards.map(card => (
+              <li key={card.user_id}>
+                <RoommateCardView
+                  card={card}
+                  onConnect={() => setRequestTarget({ id: card.user_id, name: card.display_name })}
+                  onSaveError={err =>
+                    push({ tone: 'error', message: errorMessage(err, 'Could not update saved profile.') })
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <RequestModal
+        open={Boolean(requestTarget)}
+        name={requestTarget?.name ?? ''}
+        receiverId={requestTarget?.id ?? 0}
+        onClose={() => setRequestTarget(null)}
+        onSent={() => {
+          setRequestTarget(null);
+          void queryClient.invalidateQueries({ queryKey: ['roommates'] });
+          push({ tone: 'success', message: 'Roommate request sent.' });
+        }}
+      />
     </div>
   );
 }
@@ -193,25 +263,54 @@ function linkLabel(card: RoommateCard): string | null {
   return card.link.direction === 'outgoing' ? 'Request sent' : 'Wants to connect';
 }
 
-function RoommateCardView({ card }: { card: RoommateCard }) {
+const MAX_CARD_INTERESTS = 4;
+
+function RoommateCardView({
+  card,
+  onConnect,
+  onSaveError,
+}: {
+  card: RoommateCard;
+  onConnect: () => void;
+  onSaveError: (error: Error) => void;
+}) {
   const status = linkLabel(card);
+  const visibleInterests = card.interests.slice(0, MAX_CARD_INTERESTS);
+  const extraInterests = Math.max(0, card.interests.length - MAX_CARD_INTERESTS);
+  const subtitle = [
+    card.school_or_workplace || OCCUPATION_LABEL[card.occupation_type],
+    card.preferred_city,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
-    <Card className="flex h-full flex-col gap-4">
+    <Card className="flex h-full flex-col gap-3.5 transition-shadow hover:shadow-md">
       <div className="flex items-start gap-3">
         <RoommatePhoto name={card.display_name} url={card.photo_url} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-semibold text-ink">
-            {card.display_name}, {card.age}
-          </h2>
-          <p className="truncate text-sm text-muted">
-            {OCCUPATION_LABEL[card.occupation_type]} · {card.preferred_city}
-          </p>
-          <div className="mt-2">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="truncate text-base font-semibold text-ink">
+              {card.display_name}
+              {card.age !== null ? `, ${card.age}` : ''}
+            </h3>
+            <SaveProfileButton
+              userId={card.user_id}
+              saved={card.saved}
+              onError={onSaveError}
+            />
+          </div>
+          <p className="truncate text-sm text-muted">{subtitle}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <CompatibilityPill score={card.compatibility} />
+            <AvailabilityBadge status={card.availability_status} />
           </div>
         </div>
       </div>
+
+      {card.about_excerpt ? (
+        <p className="line-clamp-2 text-sm text-gray-ink">{card.about_excerpt}</p>
+      ) : null}
 
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <div>
@@ -226,21 +325,32 @@ function RoommateCardView({ card }: { card: RoommateCard }) {
 
       <TraitChips profile={card} />
 
-      {card.reasons.length > 0 ? (
-        <ul className="space-y-1 text-sm text-gray-ink">
-          {card.reasons.slice(0, 3).map(reason => (
-            <li key={reason} className="flex gap-2">
-              <span aria-hidden className="text-success-ink">
-                ✓
-              </span>
-              {reason}
+      {visibleInterests.length > 0 ? (
+        <ul className="flex flex-wrap gap-1.5" aria-label="Interests">
+          {visibleInterests.map(interest => (
+            <li
+              key={interest}
+              className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs text-muted"
+            >
+              {interest}
             </li>
           ))}
+          {extraInterests > 0 ? (
+            <li className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs font-medium text-muted">
+              +{extraInterests} more
+            </li>
+          ) : null}
         </ul>
       ) : null}
 
-      <div className="mt-auto flex items-center justify-between gap-3 pt-2">
-        {status ? <span className="text-xs font-medium text-muted">{status}</span> : <span />}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
+        {status ? (
+          <span className="text-xs font-medium text-muted">{status}</span>
+        ) : (
+          <Button size="sm" onClick={onConnect}>
+            Connect
+          </Button>
+        )}
         <Link
           to="/boarder/roommates/$userId"
           params={{ userId: String(card.user_id) }}

@@ -29,6 +29,7 @@ import { Route as BoarderApplicationsRouteImport } from './routes/boarder/applic
 import { Route as BoarderConfirmBookingRouteImport } from './routes/boarder/confirm-booking'
 import { Route as BoarderFindARoomRouteImport } from './routes/boarder/find-a-room'
 import { Route as BoarderHouseRulesRouteImport } from './routes/boarder/house-rules'
+import { Route as BoarderMaintenanceRouteImport } from './routes/boarder/maintenance'
 import { Route as BoarderMessagesRouteImport } from './routes/boarder/messages'
 import { Route as BoarderPaymentsRouteImport } from './routes/boarder/payments'
 import { Route as BoarderRoommatesRouteImport } from './routes/boarder/roommates'
@@ -195,6 +196,11 @@ const BoarderFindARoomRoute = BoarderFindARoomRouteImport.update({
 const BoarderHouseRulesRoute = BoarderHouseRulesRouteImport.update({
   id: '/boarder/house-rules',
   path: '/boarder/house-rules',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BoarderMaintenanceRoute = BoarderMaintenanceRouteImport.update({
+  id: '/boarder/maintenance',
+  path: '/boarder/maintenance',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BoarderMessagesRoute = BoarderMessagesRouteImport.update({
@@ -557,6 +563,7 @@ export interface FileRoutesByFullPath {
   '/boarder/confirm-booking': typeof BoarderConfirmBookingRoute
   '/boarder/find-a-room': typeof BoarderFindARoomRouteWithChildren
   '/boarder/house-rules': typeof BoarderHouseRulesRoute
+  '/boarder/maintenance': typeof BoarderMaintenanceRoute
   '/boarder/messages': typeof BoarderMessagesRouteWithChildren
   '/boarder/payments': typeof BoarderPaymentsRouteWithChildren
   '/boarder/roommates': typeof BoarderRoommatesRouteWithChildren
@@ -642,6 +649,7 @@ export interface FileRoutesByTo {
   '/boarder/application-submitted': typeof BoarderApplicationSubmittedRoute
   '/boarder/confirm-booking': typeof BoarderConfirmBookingRoute
   '/boarder/house-rules': typeof BoarderHouseRulesRoute
+  '/boarder/maintenance': typeof BoarderMaintenanceRoute
   '/boarder/settings': typeof BoarderSettingsRoute
   '/boarder/tenancy': typeof BoarderTenancyRoute
   '/landlord/activity': typeof LandlordActivityRoute
@@ -723,6 +731,7 @@ export interface FileRoutesById {
   '/boarder/confirm-booking': typeof BoarderConfirmBookingRoute
   '/boarder/find-a-room': typeof BoarderFindARoomRouteWithChildren
   '/boarder/house-rules': typeof BoarderHouseRulesRoute
+  '/boarder/maintenance': typeof BoarderMaintenanceRoute
   '/boarder/messages': typeof BoarderMessagesRouteWithChildren
   '/boarder/payments': typeof BoarderPaymentsRouteWithChildren
   '/boarder/roommates': typeof BoarderRoommatesRouteWithChildren
@@ -813,6 +822,7 @@ export interface FileRouteTypes {
     | '/boarder/confirm-booking'
     | '/boarder/find-a-room'
     | '/boarder/house-rules'
+    | '/boarder/maintenance'
     | '/boarder/messages'
     | '/boarder/payments'
     | '/boarder/roommates'
@@ -898,6 +908,7 @@ export interface FileRouteTypes {
     | '/boarder/application-submitted'
     | '/boarder/confirm-booking'
     | '/boarder/house-rules'
+    | '/boarder/maintenance'
     | '/boarder/settings'
     | '/boarder/tenancy'
     | '/landlord/activity'
@@ -978,6 +989,7 @@ export interface FileRouteTypes {
     | '/boarder/confirm-booking'
     | '/boarder/find-a-room'
     | '/boarder/house-rules'
+    | '/boarder/maintenance'
     | '/boarder/messages'
     | '/boarder/payments'
     | '/boarder/roommates'
@@ -1067,6 +1079,7 @@ export interface RootRouteChildren {
   BoarderConfirmBookingRoute: typeof BoarderConfirmBookingRoute
   BoarderFindARoomRoute: typeof BoarderFindARoomRouteWithChildren
   BoarderHouseRulesRoute: typeof BoarderHouseRulesRoute
+  BoarderMaintenanceRoute: typeof BoarderMaintenanceRoute
   BoarderMessagesRoute: typeof BoarderMessagesRouteWithChildren
   BoarderPaymentsRoute: typeof BoarderPaymentsRouteWithChildren
   BoarderRoommatesRoute: typeof BoarderRoommatesRouteWithChildren
@@ -1243,6 +1256,13 @@ declare module '@tanstack/react-router' {
       path: '/boarder/house-rules'
       fullPath: '/boarder/house-rules'
       preLoaderRoute: typeof BoarderHouseRulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/boarder/maintenance': {
+      id: '/boarder/maintenance'
+      path: '/boarder/maintenance'
+      fullPath: '/boarder/maintenance'
+      preLoaderRoute: typeof BoarderMaintenanceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/boarder/messages': {
@@ -1899,6 +1919,7 @@ const rootRouteChildren: RootRouteChildren = {
   BoarderConfirmBookingRoute: BoarderConfirmBookingRoute,
   BoarderFindARoomRoute: BoarderFindARoomRouteWithChildren,
   BoarderHouseRulesRoute: BoarderHouseRulesRoute,
+  BoarderMaintenanceRoute: BoarderMaintenanceRoute,
   BoarderMessagesRoute: BoarderMessagesRouteWithChildren,
   BoarderPaymentsRoute: BoarderPaymentsRouteWithChildren,
   BoarderRoommatesRoute: BoarderRoommatesRouteWithChildren,

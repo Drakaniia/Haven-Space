@@ -4,7 +4,7 @@ import type { Context, Hono } from 'hono';
 import type { Env } from '../../../env';
 import { requireDb } from '../../../lib/db';
 import { errorResponse, jsonResponse } from '../../../lib/http';
-import { uploadFilesToUploadThing } from '../../../lib/uploadthing';
+import { storeFiles } from '../../../lib/storage';
 import { readJsonObject } from '../../../lib/validation';
 import {
   findNotificationPreferences,
@@ -102,20 +102,11 @@ async function handleAvatarUpload(c: Context<{ Bindings: Env }>) {
     return errorResponse(400, 'Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed');
   }
 
-  const [uploaded] = await uploadFilesToUploadThing(c.env, [file], {
-    userId: authUser.user_id,
+  const [{ url: avatarUrl }] = await storeFiles(c.env, c.req.url, [file], {
+    visibility: 'public',
     purpose: 'avatar',
+    ownerId: authUser.user_id,
   });
-
-  if (!uploaded?.data || uploaded.error) {
-    return errorResponse(502, uploaded?.error?.message || 'Failed to upload avatar');
-  }
-
-  const avatarUrl = uploaded.data.ufsUrl || uploaded.data.url || uploaded.data.appUrl;
-
-  if (!avatarUrl) {
-    return errorResponse(502, 'UploadThing did not return an avatar URL');
-  }
 
   await updateUserAvatarUrl(db, authUser.user_id, avatarUrl);
   const updated = await findUserProfileById(db, authUser.user_id);

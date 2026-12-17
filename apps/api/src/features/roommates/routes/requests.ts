@@ -127,6 +127,7 @@ export function registerRequestRoutes(routes: Hono<{ Bindings: Env }>) {
     if (
       !receiver ||
       !receiver.is_discoverable ||
+      receiver.availability_status === 'not_looking' ||
       !(await canReceiveRequests(db, receiverId)) ||
       (await isBlockedEitherWay(db, user.user_id, receiverId))
     ) {
