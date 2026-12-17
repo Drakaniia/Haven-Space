@@ -37,6 +37,7 @@ export const users = pgTable(
       .notNull()
       .defaultNow(),
     deleted_at: timestamp('deleted_at', { withTimezone: true, mode: 'string' }),
+    anonymized_at: timestamp('anonymized_at', { withTimezone: true, mode: 'string' }),
   },
   t => [
     check('users_role_check', sql`${t.role} IN ('boarder', 'landlord', 'admin')`),
