@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   MAINTENANCE_CATEGORIES,
@@ -10,6 +10,7 @@ import {
   type MaintenanceStatus,
 } from '@haven-space/contracts/maintenance';
 import { useAuth } from '../../auth/auth-context';
+import { useDebounced } from '../../../shared/hooks/useDebounced';
 import { Button } from '../../../shared/ui/Button';
 import { DataTable } from '../../../shared/ui/DataTable';
 import { EmptyState } from '../../../shared/ui/EmptyState';
@@ -38,18 +39,6 @@ const CARDS: { key: keyof MaintenanceCounts; label: string; status?: Maintenance
   { key: 'resolved', label: 'Resolved', status: 'resolved' },
   { key: 'rejected', label: 'Rejected', status: 'rejected' },
 ];
-
-function useDebounced<T>(value: T, ms = 300): T {
-  const [debounced, setDebounced] = useState(value);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), ms);
-
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-
-  return debounced;
-}
 
 const priorityCell = (r: MaintenanceRequestSummary) => (
   <StatusBadge status={r.priority} label={PRIORITY_LABELS[r.priority]} />

@@ -7,6 +7,7 @@ import { Field, SelectInput, TextInput } from '../../../shared/ui/Field';
 import { PageHeader } from '../../../shared/ui/PageHeader';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { ToastStack, useToasts } from '../../../shared/ui/Toast';
+import { useDebounced } from '../../../shared/hooks/useDebounced';
 import { Button, buttonClasses } from '../../../shared/ui/Button';
 import {
   AvailabilityBadge,
@@ -64,13 +65,21 @@ function DiscoverRoommatesPage() {
   const set = (key: keyof DiscoverQuery, value: string) =>
     setFilters(current => ({ ...current, [key]: value }));
 
+  // Typed fields wait for a pause so each keystroke doesn't refetch; selects apply at once.
+  const applied = {
+    ...filters,
+    city: useDebounced(filters.city),
+    budget_min: useDebounced(filters.budget_min),
+    budget_max: useDebounced(filters.budget_max),
+  };
   const query = useQuery({
-    queryKey: ['roommates', 'discover', filters],
-    queryFn: () => discoverRoommates(token!, filters),
+    queryKey: ['roommates', 'discover', applied],
+    queryFn: () => discoverRoommates(token!, applied),
     enabled: Boolean(token),
     placeholderData: previous => previous,
   });
   const cards = query.data?.data ?? [];
+  const stale = query.isPlaceholderData;
   const filtered = Object.entries(filters).some(([key, value]) => key !== 'sort' && value);
   const savedOnly = filters.saved === '1';
 
@@ -181,12 +190,24 @@ function DiscoverRoommatesPage() {
       </Card>
 
       <section aria-labelledby="potential-roommates-heading" className="space-y-4">
-        <div>
-          <h2 id="potential-roommates-heading" className="text-lg font-semibold text-ink">
-            Potential Roommates
-          </h2>
-          <p className="text-sm text-muted">
-            Discover people whose lifestyle, interests, and living preferences match yours.
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+          <div>
+            <h2 id="potential-roommates-heading" className="text-lg font-semibold text-ink">
+              Potential Roommates
+            </h2>
+            <p className="text-sm text-muted">
+              Discover people whose lifestyle, interests, and living preferences match yours.
+            </p>
+          </div>
+          {/* One short announcement per result change, instead of re-reading every card. */}
+          <p role="status" className="text-sm tabular-nums text-muted">
+            {query.isLoading
+              ? ''
+              : stale
+              ? 'Updating…'
+              : query.isSuccess
+              ? `${cards.length} ${cards.length === 1 ? 'profile' : 'profiles'}`
+              : ''}
           </p>
         </div>
 
@@ -209,7 +230,9 @@ function DiscoverRoommatesPage() {
                 : 'No available profiles yet'
             }
             description={
-              filtered
+              savedOnly
+                ? 'Tap the bookmark on a profile card to keep it here, or clear filters to see everyone.'
+                : filtered
                 ? 'Try adjusting your filters to discover more potential roommates.'
                 : "There's no one available to discover right now. Check back later as more tenants join Roommate Finder."
             }
@@ -226,14 +249,22 @@ function DiscoverRoommatesPage() {
             }
           />
         ) : (
-          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-live="polite">
+          <ul
+            className={`grid gap-4 transition-opacity duration-150 md:grid-cols-2 xl:grid-cols-3 ${
+              stale ? 'opacity-60' : ''
+            }`}
+            aria-busy={stale}
+          >
             {cards.map(card => (
               <li key={card.user_id}>
                 <RoommateCardView
                   card={card}
                   onConnect={() => setRequestTarget({ id: card.user_id, name: card.display_name })}
                   onSaveError={err =>
-                    push({ tone: 'error', message: errorMessage(err, 'Could not update saved profile.') })
+                    push({
+                      tone: 'error',
+                      message: errorMessage(err, 'Could not update saved profile.'),
+                    })
                   }
                 />
               </li>
@@ -285,22 +316,21 @@ function RoommateCardView({
     .join(' · ');
 
   return (
-    <Card className="flex h-full flex-col gap-3.5 transition-shadow hover:shadow-md">
+    <Card className="flex h-full flex-col gap-3.5">
       <div className="flex items-start gap-3">
         <RoommatePhoto name={card.display_name} url={card.photo_url} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="truncate text-base font-semibold text-ink">
-              {card.display_name}
-              {card.age !== null ? `, ${card.age}` : ''}
+            {/* Truncate the name only, so a long name never hides the age. */}
+            <h3 className="flex min-w-0 text-base font-semibold text-ink" title={card.display_name}>
+              <span className="truncate">{card.display_name}</span>
+              {card.age !== null ? <span className="shrink-0">, {card.age}</span> : null}
             </h3>
-            <SaveProfileButton
-              userId={card.user_id}
-              saved={card.saved}
-              onError={onSaveError}
-            />
+            <SaveProfileButton userId={card.user_id} saved={card.saved} onError={onSaveError} />
           </div>
-          <p className="truncate text-sm text-muted">{subtitle}</p>
+          <p className="truncate text-sm text-muted" title={subtitle}>
+            {subtitle}
+          </p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <CompatibilityPill score={card.compatibility} />
             <AvailabilityBadge status={card.availability_status} />
@@ -356,7 +386,7 @@ function RoommateCardView({
           params={{ userId: String(card.user_id) }}
           className={buttonClasses({ variant: 'outline', size: 'sm' })}
         >
-          View profile
+          View full profile
         </Link>
       </div>
     </Card>
