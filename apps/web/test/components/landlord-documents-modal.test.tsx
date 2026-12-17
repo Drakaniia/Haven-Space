@@ -1,9 +1,13 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { LandlordDocumentsModal } from '../../src/features/admin/components/LandlordDocumentsModal';
 import type { AdminLandlordDetail } from '@haven-space/contracts/admin';
+
+vi.mock('../../src/features/auth/auth-context', () => ({
+  useAuth: () => ({ token: 'token-1' }),
+}));
 
 afterEach(() => cleanup());
 
