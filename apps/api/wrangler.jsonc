@@ -36,7 +36,7 @@
       "triggers": {
         "crons": ["0 17 * * *"]
       },
-      // `haven-space-db-staging` Hyperdrive config: PlanetScale `haven-space-db` branch `staging`.
+      // `haven-space-db-staging` Hyperdrive config: Neon `haven-space` (`raspy-glitter-08266911`) branch `staging`.
       "hyperdrive": [
         {
           "binding": "HYPERDRIVE",
@@ -49,6 +49,7 @@
       ]
     }
   },
+  // `haven-space-db` Hyperdrive config: Neon `haven-space` (`raspy-glitter-08266911`) branch `main`.
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
