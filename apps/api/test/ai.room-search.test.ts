@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { parseRoomQuery } from '../src/features/ai/routes/room-query';
 import { createEnv, createTestDb, postChat } from './ai.fixtures';
@@ -39,28 +39,6 @@ describe('parseRoomQuery', () => {
   });
 });
 
-const originalFetch = globalThis.fetch;
-let systemPrompt = '';
-
-function mockGemini(): void {
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (!url.startsWith('https://generativelanguage.googleapis.com/')) {
-      return originalFetch(input, init);
-    }
-    const body = JSON.parse(String(init?.body)) as {
-      systemInstruction?: { parts: Array<{ text: string }> };
-    };
-    systemPrompt = body.systemInstruction?.parts[0]?.text ?? '';
-    return Response.json({ candidates: [{ content: { parts: [{ text: 'Mock answer' }] } }] });
-  }) as typeof fetch;
-}
-
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-  systemPrompt = '';
-});
-
 const SEED = `
   INSERT INTO users (id, first_name, last_name, email, password_hash, role, is_verified, email_verified)
   VALUES (3, 'Ana', 'Reyes', 'ana@example.com', 'x', 'landlord', true, true);
@@ -78,16 +56,16 @@ const SEED = `
 `;
 
 describe('Haven AI room search', () => {
-  it('returns matching listings and tells the model about them', async () => {
+  it('returns matching listings in response and matches', async () => {
     const { pg, db, close } = await createTestDb();
     try {
       await pg.exec(SEED);
-      mockGemini();
 
       const response = await postChat(createEnv(db), {
         message: 'Which rooms are under ₱5,000 a month?',
       });
       const body = (await response.json()) as {
+        response: string;
         matches: {
           type: string;
           total: number;
@@ -101,8 +79,8 @@ describe('Haven AI room search', () => {
       expect(body.matches.total).toBe(1);
       expect(body.matches.search).toEqual({ price_max: 5000, sort_by: 'price-low' });
       expect(body.matches.properties.map(p => p.id)).toEqual([10]);
-      expect(systemPrompt).toContain('Pine House');
-      expect(systemPrompt).not.toContain('Oak Dorm');
+      expect(body.response).toContain('Pine House');
+      expect(body.response).not.toContain('Oak Dorm');
     } finally {
       await close();
     }
@@ -112,7 +90,6 @@ describe('Haven AI room search', () => {
     const { pg, db, close } = await createTestDb();
     try {
       await pg.exec(SEED);
-      mockGemini();
       const env = createEnv(db);
 
       const aircon = (await (
@@ -124,10 +101,10 @@ describe('Haven AI room search', () => {
       // A new guest each time: no usage cookie is sent.
       const tooCheap = (await (
         await postChat(env, { message: 'rooms in Valencia under 2000' })
-      ).json()) as { matches: { type: string; properties: Array<{ id: number }> } };
+      ).json()) as { response: string; matches: { type: string; properties: Array<{ id: number }> } };
       expect(tooCheap.matches.type).toBe('closest');
       expect(tooCheap.matches.properties.map(p => p.id)).toEqual([10, 11]);
-      expect(systemPrompt).toContain('closest alternatives');
+      expect(tooCheap.response).toContain('Pine House');
     } finally {
       await close();
     }
@@ -137,7 +114,6 @@ describe('Haven AI room search', () => {
     const { pg, db, close } = await createTestDb();
     try {
       await pg.exec(SEED);
-      mockGemini();
 
       const body = (await (
         await postChat(createEnv(db), { message: 'How do I log a rent payment?' })

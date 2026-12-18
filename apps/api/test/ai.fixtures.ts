@@ -9,7 +9,6 @@ export function createEnv(db: Database): Env {
     APP_ENV: 'test',
     APP_ORIGIN: 'http://localhost:4173,http://localhost:8788',
     JWT_SECRET: 'test-secret',
-    GEMINI_API_KEY: 'test-gemini-key',
     TEST_DB: db,
   };
 }

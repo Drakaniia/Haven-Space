@@ -26,7 +26,7 @@ haven-space/
 | Backend API   | Hono, TypeScript, Web Crypto JWT, Zod                     | Cloudflare Workers (`haven-space-api`) |
 | Database      | SQLite via D1 (`haven-space`)                             | Cloudflare D1                          |
 | File Uploads  | Cloudflare R2 bindings                                    | R2                                     |
-| AI Assistant  | Gemini API (`/api/ai/chat`)                               | Google Gemini                          |
+| AI Assistant  | Haven AI (`/api/ai/chat`)                                 | Cloudflare Workers AI (TODO)           |
 | Documentation | Astro + Starlight                                         | Cloudflare Pages (`haven-space-docs`)  |
 
 ## Core Architectural Principles
