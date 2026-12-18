@@ -29,6 +29,13 @@
       "when": 1797475232744,
       "tag": "0003_deposit_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797515497620,
+      "tag": "0004_utility_collection_modes",
+      "breakpoints": true
     }
   ]
 }

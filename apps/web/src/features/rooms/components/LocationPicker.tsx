@@ -74,7 +74,6 @@ export function LocationPicker({
         style: getMapboxStyle(),
         center: [start.longitude, start.latitude],
         zoom: value ? 17 : 13,
-        scrollZoom: false,
       });
 
       instance.addControl(new mapboxgl.NavigationControl({ showCompass: true }), 'top-right');

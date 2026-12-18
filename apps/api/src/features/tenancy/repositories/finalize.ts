@@ -1,5 +1,6 @@
 import { inArray, sql, type SQL } from 'drizzle-orm';
 
+import { openDepositSettlements } from '../../deposits/repositories/settlement';
 import { applications, users, type Database } from '../../../db';
 import { cancelTenancyAmenitiesForApplications } from '../../payments/repositories/amenities';
 import { accessiblePropertyCondition } from '../../property-access/repositories';
@@ -72,6 +73,7 @@ export async function finalizeDueLeaveRequests(
     .where(inArray(users.id, boarderIds));
 
   await cancelTenancyAmenitiesForApplications(db, applicationIds);
+  await openDepositSettlements(db, applicationIds);
 
   return applicationIds.length;
 }

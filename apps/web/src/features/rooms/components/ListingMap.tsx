@@ -333,7 +333,6 @@ export function ListingMap({
         center: [DEFAULT_MAP_CENTER.longitude, DEFAULT_MAP_CENTER.latitude],
         zoom: DEFAULT_MAP_ZOOM,
         minZoom: 2,
-        scrollZoom: false,
       });
 
       instance.addControl(new mb.NavigationControl({ showCompass: true }), 'top-right');

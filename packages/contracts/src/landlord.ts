@@ -38,6 +38,8 @@ export interface LandlordProperty {
   type: string;
   description: string;
   address: string;
+  latitude: number | null;
+  longitude: number | null;
   city: string;
   province: string;
   price: number;

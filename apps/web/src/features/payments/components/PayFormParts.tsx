@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import type { UtilityCollectionMode } from '@haven-space/contracts/payments';
 import { Button } from '../../../shared/ui/Button';
 import { Icon } from '../../../shared/ui/Icon';
 import { PAYMENT_METHODS } from '../payments';
@@ -21,6 +22,13 @@ export const METHOD_GROUPS = [
     methods: BOARDER_METHODS.filter(option => option.value !== 'cash'),
   },
 ];
+
+/** The method groups a charge accepts: a utility bill can be cash-only or online-only (#108). */
+export function methodGroupsFor(mode: UtilityCollectionMode) {
+  if (mode === 'cash') return METHOD_GROUPS.filter(group => group.key === 'in_person');
+  if (mode === 'online') return METHOD_GROUPS.filter(group => group.key === 'online');
+  return METHOD_GROUPS;
+}
 
 /** One numbered block of the pay form. */
 export function FormStep({

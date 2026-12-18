@@ -1,10 +1,18 @@
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PublicLayout } from '../shared/layout/PublicLayout';
-import { LOCATION_SUBTITLE, MapEmbed, mapSubtitle } from '../features/rooms/components/MapEmbed';
+import {
+  LOCATION_SUBTITLE,
+  MapEmbed,
+  mapSubtitle,
+  type MapPin,
+} from '../features/rooms/components/MapEmbed';
 import { MapLocationControl } from '../features/rooms/components/MapLocationControl';
 import { buttonClasses } from '../shared/ui/Button';
 import { PageHeader } from '../shared/ui/PageHeader';
 import { useMapLocation } from '../features/rooms/use-map-location';
+import { listAllPublicRooms } from '../features/rooms/public.api';
 
 export const Route = createFileRoute('/maps')({
   component: MapsPage,
@@ -13,6 +21,27 @@ export const Route = createFileRoute('/maps')({
 function MapsPage() {
   const location = useMapLocation();
   const pin = location.coordinates;
+  const { data: listings } = useQuery({
+    queryKey: ['public-rooms', 'map'],
+    queryFn: () => listAllPublicRooms(),
+  });
+  const pins = useMemo<MapPin[]>(
+    () =>
+      (listings ?? []).flatMap(listing =>
+        listing.latitude != null && listing.longitude != null
+          ? [
+              {
+                id: listing.id,
+                latitude: listing.latitude,
+                longitude: listing.longitude,
+                label: listing.title,
+                href: `/rooms/${listing.id}`,
+              },
+            ]
+          : []
+      ),
+    [listings]
+  );
   return (
     <PublicLayout>
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
@@ -32,6 +61,7 @@ function MapsPage() {
             title="Haven Space map"
             heightClass="h-[60vh] sm:h-[70vh]"
             coordinates={pin ?? undefined}
+            pins={pins}
           />
         </div>
 

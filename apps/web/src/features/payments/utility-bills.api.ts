@@ -1,3 +1,4 @@
+import type { UtilityCollectionMode } from '@haven-space/contracts/payments';
 import { getApiBaseUrl } from '../../shared/api/config';
 import { ApiRequestError, apiFetch, jsonOptions } from '../../shared/api/http';
 
@@ -30,7 +31,7 @@ export interface UtilityBill {
   due_date: string;
   room_ids: number[];
   allocation_method: 'equal' | 'manual';
-  collection_mode: 'app' | 'manual';
+  collection_mode: UtilityCollectionMode;
   image_url: string | null;
   status: 'draft' | 'published' | 'cancelled';
   cancel_reason: string | null;
@@ -123,7 +124,7 @@ export interface BillDraftInput {
   due_date: string;
   room_ids: number[];
   allocation_method: 'equal' | 'manual';
-  collection_mode: 'app' | 'manual';
+  collection_mode: UtilityCollectionMode;
   image_url?: string | null;
   tenants: TenantInput[];
 }

@@ -1,5 +1,6 @@
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 
+import { ensureDepositAccount } from '../../deposits/repositories/accounts';
 import { applications, roommateRoomProposals, rooms, users, type Database } from '../../../db';
 
 export interface CreateApplicationInput {
@@ -77,6 +78,7 @@ export async function confirmApplicationBooking(
       updated_at: sql`CURRENT_TIMESTAMP`,
     })
     .where(eq(applications.id, applicationId));
+  await ensureDepositAccount(db, applicationId);
 }
 
 export async function updateBoarderStatus(

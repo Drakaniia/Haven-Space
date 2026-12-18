@@ -1,3 +1,4 @@
+import type { UtilityCollectionMode } from '@haven-space/contracts/payments';
 import {
   and,
   asc,
@@ -17,6 +18,7 @@ import {
   properties,
   rooms,
   users,
+  utilityBills,
   type Database,
 } from '../../../../db';
 import { accessiblePropertyCondition } from '../../../property-access/repositories';
@@ -171,10 +173,11 @@ export async function findChargeForBoarder(
   chargeId: number,
   boarderId: number,
   today: string = manilaToday()
-): Promise<ChargeDto | null> {
+): Promise<(ChargeDto & { collection_mode: UtilityCollectionMode }) | null> {
   const [row] = await db
     .select({
       ...getTableColumns(payments),
+      collection_mode: utilityBills.collection_mode,
       property_title: properties.title,
       grace_days: sql<number>`COALESCE(${properties.late_fee_grace_days}, ${DEFAULT_GRACE_DAYS})`,
       late_fee_amount: sql<number>`COALESCE(${properties.late_fee_amount}, 0)`,
@@ -183,6 +186,7 @@ export async function findChargeForBoarder(
     .from(payments)
     .leftJoin(properties, eq(payments.property_id, properties.id))
     .leftJoin(rooms, eq(payments.room_id, rooms.id))
+    .leftJoin(utilityBills, eq(payments.utility_bill_id, utilityBills.id))
     .where(and(eq(payments.id, chargeId), eq(payments.boarder_id, boarderId)))
     .limit(1);
 
@@ -192,7 +196,10 @@ export async function findChargeForBoarder(
 
   const [charge] = await toCharges(db, [row as unknown as ChargeRow], today);
 
-  return charge ?? null;
+  // Only utility bills restrict how a tenant pays; rent and other charges take any method.
+  return charge
+    ? { ...charge, collection_mode: (row.collection_mode ?? 'both') as UtilityCollectionMode }
+    : null;
 }
 
 export async function findChargeForLandlord(

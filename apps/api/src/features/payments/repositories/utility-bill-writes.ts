@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import type { UtilityCollectionMode } from '@haven-space/contracts/payments';
 
 import { payments, properties, utilityBills, utilityBillTenants, type Database } from '../../../db';
 import { manilaToday } from './helpers';
@@ -30,7 +31,7 @@ export interface BillFieldsInput {
   due_date: string;
   room_ids: number[];
   allocation_method: 'equal' | 'manual';
-  collection_mode: 'app' | 'manual';
+  collection_mode: UtilityCollectionMode;
   image_url: string | null;
 }
 
@@ -236,7 +237,7 @@ export async function publishBill(
   for (const row of included) {
     const charge = charges.find(item => item.boarder_id === row.boarder_id);
     const amount = centsToPesos(row.amount_cents);
-    const collected = bill.collection_mode === 'manual' && row.collected && charge;
+    const collected = bill.collection_mode !== 'online' && row.collected && charge;
     if (collected) {
       await createSubmission(db, {
         chargeId: charge.id,

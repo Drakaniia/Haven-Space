@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { UTILITY_COLLECTION_MODES } from '@haven-space/contracts/payments';
 import type { Hono } from 'hono';
 
 import { utilityBills } from '../../../db';
@@ -87,14 +88,15 @@ function parseFields(body: JsonRecord, propertyId: number): BillFieldsInput | st
   const dueDate = isoDate(trimmed(body, 'due_date'));
   const totalCents = pesosToCents(body.total ?? 0);
   const allocation = trimmed(body, 'allocation_method') || 'equal';
-  const collection = trimmed(body, 'collection_mode') || 'app';
+  const collection = trimmed(body, 'collection_mode') || 'both';
   if (!isUtilityCategory(category)) return 'Pick a bill category';
   if (!title || title.length > 120) return 'Give the bill a title (120 characters max)';
   if (!periodStart || !periodEnd || periodStart > periodEnd) return 'Enter a valid billing period';
   if (!dueDate) return 'Enter a due date';
   if (totalCents === null) return 'Enter a valid total amount';
   if (allocation !== 'equal' && allocation !== 'manual') return 'Pick an allocation method';
-  if (collection !== 'app' && collection !== 'manual') return 'Pick a collection method';
+  const mode = UTILITY_COLLECTION_MODES.find(value => value === collection);
+  if (!mode) return 'Pick a collection method';
   return {
     property_id: propertyId,
     category,
@@ -106,7 +108,7 @@ function parseFields(body: JsonRecord, propertyId: number): BillFieldsInput | st
     due_date: dueDate,
     room_ids: parseIds(body.room_ids),
     allocation_method: allocation,
-    collection_mode: collection,
+    collection_mode: mode,
     image_url: trimmed(body, 'image_url') || null,
   };
 }

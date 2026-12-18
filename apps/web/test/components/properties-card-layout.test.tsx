@@ -42,6 +42,8 @@ const landlordProperty: LandlordProperty = {
   type: 'boarding-house',
   description: '',
   address: '4140 Parker Rd',
+  latitude: null,
+  longitude: null,
   city: 'Allentown',
   province: 'New Mexico',
   price: 12000,

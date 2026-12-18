@@ -125,7 +125,7 @@ export const utilityBills = pgTable(
       .notNull()
       .default(sql`'[]'::jsonb`),
     allocation_method: text('allocation_method').notNull().default('equal'),
-    collection_mode: text('collection_mode').notNull().default('app'),
+    collection_mode: text('collection_mode').notNull().default('both'),
     image_url: text('image_url'),
     status: text('status').notNull().default('draft'),
     cancel_reason: text('cancel_reason'),
