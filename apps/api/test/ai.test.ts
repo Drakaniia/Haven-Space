@@ -1,64 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 
 import { signJwt } from '../src/lib/auth';
 import { createEnv, createTestDb, postChat } from './ai.fixtures';
-
-const originalFetch = globalThis.fetch;
-let geminiCalls = 0;
-let geminiFails = false;
-
-/** Mock the Gemini generateContent API used by the AI route. */
-function mockGemini(): void {
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-
-    if (url.startsWith('https://generativelanguage.googleapis.com/v1beta/models/')) {
-      geminiCalls += 1;
-
-      if (geminiFails) {
-        return new Response('provider exploded', { status: 500 });
-      }
-
-      const isStream = url.includes(':streamGenerateContent');
-
-      if (isStream) {
-        const encoder = new TextEncoder();
-        const stream = new ReadableStream({
-          start(controller) {
-            controller.enqueue(
-              encoder.encode(
-                'data: {"candidates":[{"content":{"parts":[{"text":"Mock stream"}]}}]}\n\n'
-              )
-            );
-            controller.close();
-          },
-        });
-
-        return new Response(stream, {
-          status: 200,
-          headers: { 'Content-Type': 'text/event-stream' },
-        });
-      }
-
-      return new Response(
-        JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Mock answer' }] } }] }),
-        {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }
-      );
-    }
-
-    return originalFetch(input, init);
-  }) as typeof fetch;
-}
-
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-  geminiCalls = 0;
-  geminiFails = false;
-});
 
 function usageCookieValue(response: Response): string | null {
   const cookie = response.headers.get('Set-Cookie');
@@ -107,13 +51,12 @@ describe('ai chat response limits', () => {
     const { db, close } = await createTestDb();
     try {
       const env = createEnv(db);
-      mockGemini();
 
       const first = await postChat(env, { message: 'Find a room' });
 
       expect(first.status).toBe(200);
       // Room searches also carry property_count (0 here — no published listings).
-      expect(await first.json()).toMatchObject({ success: true, response: 'Mock answer' });
+      expect(await first.json()).toMatchObject({ success: true, property_count: 0 });
 
       const cookie = usageCookieValue(first);
       expect(typeof cookie).toBe('string');
@@ -128,37 +71,6 @@ describe('ai chat response limits', () => {
         code: 'AI_LIMIT_REACHED',
         limit: { scope: 'guest', max: 1 },
       });
-      // The blocked request never reached the AI provider.
-      expect(geminiCalls).toBe(1);
-    } finally {
-      await close();
-    }
-  });
-
-  it('refunds the guest freebie when the provider fails', async () => {
-    const { db, close } = await createTestDb();
-    try {
-      const env = createEnv(db);
-      mockGemini();
-
-      geminiFails = true;
-      const failed = await postChat(env, { message: 'Hi' });
-
-      expect(failed.status).toBe(502);
-      expect(failed.headers.get('Set-Cookie')).toBeNull();
-      expect(((await failed.json()) as { code: string }).code).toBe('AI_PROVIDER_ERROR');
-
-      // The freebie is preserved, so a retry succeeds and then writes the cookie.
-      geminiFails = false;
-      const retry = await postChat(env, { message: 'Hi' });
-
-      expect(retry.status).toBe(200);
-      expect(await retry.json()).toEqual({
-        success: true,
-        response: 'Mock answer',
-        property_count: 0,
-      });
-      expect(usageCookieValue(retry)).toContain('.');
     } finally {
       await close();
     }
@@ -168,7 +80,6 @@ describe('ai chat response limits', () => {
     const { pg, db, close } = await createTestDb();
     try {
       const env = createEnv(db);
-      mockGemini();
       await insertUser(pg, { role: 'boarder', email: 'boarder@example.com' });
 
       let cookie: string | null = null;
@@ -206,7 +117,6 @@ describe('ai chat response limits', () => {
         code: 'AI_LIMIT_REACHED',
         limit: { scope: 'user', max: 10 },
       });
-      expect(geminiCalls).toBe(10);
     } finally {
       await close();
     }
@@ -216,7 +126,6 @@ describe('ai chat response limits', () => {
     const { pg, db, close } = await createTestDb();
     try {
       const env = createEnv(db);
-      mockGemini();
       await insertUser(pg, { role: 'boarder', email: 'boarder@example.com' });
 
       const staleCookie = await signJwt(
@@ -243,7 +152,6 @@ describe('ai chat response limits', () => {
     const { pg, db, close } = await createTestDb();
     try {
       const env = createEnv(db);
-      mockGemini();
       await insertUser(pg, { role: 'admin', email: 'admin@example.com' });
 
       for (let index = 0; index < 12; index += 1) {
@@ -253,8 +161,6 @@ describe('ai chat response limits', () => {
         // No usage cookie is written for admins.
         expect(response.headers.get('Set-Cookie')).toBeNull();
       }
-
-      expect(geminiCalls).toBe(12);
     } finally {
       await close();
     }
@@ -264,14 +170,12 @@ describe('ai chat response limits', () => {
     const { db, close } = await createTestDb();
     try {
       const env = createEnv(db);
-      mockGemini();
 
       const tampered = await postChat(env, { cookie: 'not-a-real-jwt' });
 
       expect(tampered.status).toBe(200);
-      expect(await tampered.json()).toEqual({
+      expect(await tampered.json()).toMatchObject({
         success: true,
-        response: 'Mock answer',
         property_count: 0,
       });
       // A fresh guest cookie is issued.
@@ -285,7 +189,6 @@ describe('ai chat response limits', () => {
     const { db, close } = await createTestDb();
     try {
       const env = createEnv(db);
-      mockGemini();
 
       const first = await postChat(env, { message: 'Stream me', stream: true });
 
@@ -303,7 +206,6 @@ describe('ai chat response limits', () => {
       expect(second.status).toBe(429);
       expect(second.headers.get('content-type')).toContain('application/json');
       expect(((await second.json()) as { code: string }).code).toBe('AI_LIMIT_REACHED');
-      expect(geminiCalls).toBe(1);
     } finally {
       await close();
     }

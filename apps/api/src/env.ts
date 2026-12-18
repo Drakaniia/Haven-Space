@@ -12,7 +12,6 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_REDIRECT_URI?: string;
-  GEMINI_API_KEY?: string;
   /** Emails that become admin on Google sign-in (comma-separated). See `lib/bootstrap-admin`. */
   BOOTSTRAP_ADMIN_EMAILS?: string;
   HYPERDRIVE?: Hyperdrive;

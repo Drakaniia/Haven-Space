@@ -13,35 +13,49 @@ import {
   readAiUsage,
   USER_DAILY_MAX_RESPONSES,
 } from './ai-usage';
-import {
-  buildFallbackResponse,
-  geminiChatCompletion,
-  isRegionBlocked,
-  streamGeminiChat,
-  type ChatMessage,
-} from './gemini';
 import { listListingPlaces } from '../../listings/repositories/locations';
 import { fetchRoomContext, formatRoomContext, type RoomListing } from './room-context';
-import { findRoomMatches, formatMatchContext } from './room-matches';
+import { findRoomMatches } from './room-matches';
 import { parseRoomQuery } from './room-query';
 
 const aiRoutes = new Hono<{ Bindings: Env }>();
 
-const MAX_HISTORY_MESSAGES = 10;
+function buildAiResponse(userMessage: string, listings: RoomListing[]): string {
+  if (listings.length > 0) {
+    return `Here are matching listings I found:\n\n${formatRoomContext(
+      listings
+    )}\n\nYou asked: "${userMessage}" — you can view these listings on the Find a Room page. If you need help with payments, maintenance, or tenancy, let me know and I'll point you to the right place in the app.`;
+  }
+  return `You asked: "${userMessage}"\n\nTry browsing Find a Room for listings, or ask about payments, maintenance requests, or tenancy — I can guide you to the right page in the app.`;
+}
 
-const SYSTEM_PROMPT = `You are Haven AI, the friendly and knowledgeable assistant for Haven Space, a boarding house platform in the Philippines connecting boarders with verified landlords.
-Help users find rooms, understand payments, maintenance requests, applications, and tenancy.
-Keep answers concise and practical. If real listings were provided, use them to answer accurately; otherwise, if you do not know something specific about a listing or account, be honest and point the user to the relevant page in the app (Find a Room, Payments, Maintenance, or their landlord).`;
+function streamResponse(
+  message: string,
+  doneFrame: Record<string, unknown>,
+  usageCookie: string | null
+): Response {
+  const encoder = new TextEncoder();
+  const { readable, writable } = new TransformStream();
+  const writer = writable.getWriter();
+  void (async () => {
+    const chunkSize = 24;
+    for (let i = 0; i < message.length; i += chunkSize) {
+      const delta = message.slice(i, i + chunkSize);
+      await writer.write(encoder.encode(`data: ${JSON.stringify({ delta })}\n\n`));
+    }
+    await writer.write(encoder.encode(`data: ${JSON.stringify({ ...doneFrame, done: true })}\n\n`));
+    await writer.close().catch(() => {});
+  })();
+  const headers = new Headers({
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+  });
+  if (usageCookie) headers.append('Set-Cookie', usageCookie);
+  return new Response(readable, { headers });
+}
 
 aiRoutes.post('/api/ai/chat', async c => {
-  const apiKey = c.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return jsonResponse(
-      { success: false, error: 'AI assistant is not configured', code: 'AI_NOT_CONFIGURED' },
-      200
-    );
-  }
-
   let body: { message?: unknown; history?: unknown; stream?: unknown };
   try {
     body = await c.req.json();
@@ -131,61 +145,23 @@ aiRoutes.post('/api/ai/chat', async c => {
     // DB unavailable — fall back to plain chat
   }
 
-  const messages: ChatMessage[] = [{ role: 'system', content: SYSTEM_PROMPT }];
-
-  if (matches) {
-    messages.push({ role: 'system', content: formatMatchContext(matches) });
-  } else if (listings.length > 0) {
-    messages.push({ role: 'system', content: formatRoomContext(listings) });
-  }
-
-  if (Array.isArray(body.history)) {
-    const recent = body.history.slice(-MAX_HISTORY_MESSAGES);
-    for (const item of recent) {
-      if (!item || typeof item !== 'object') continue;
-      const { role, content } = item as ChatMessage;
-      if (
-        (role === 'user' || role === 'assistant') &&
-        typeof content === 'string' &&
-        content.trim()
-      ) {
-        messages.push({ role, content: content.trim() });
-      }
-    }
-  }
-
-  messages.push({ role: 'user', content: message });
-
+  // TODO: Wire Cloudflare Workers AI (env.AI) here instead of returning the listing-only response.
   const doneFrame = { property_count: listings.length, ...(matches ? { matches } : {}) };
-  const fallbackMessage = buildFallbackResponse(message, listings);
+  const response = buildAiResponse(message, listings);
 
   if (body.stream === true) {
-    return streamGeminiChat(apiKey, messages, doneFrame, usageCookie, fallbackMessage);
+    return streamResponse(response, doneFrame, usageCookie);
   }
 
-  try {
-    const response = await geminiChatCompletion(apiKey, messages);
-    const result = jsonResponse({
-      success: true,
-      response,
-      ...doneFrame,
-    });
-    if (usageCookie) {
-      result.headers.append('Set-Cookie', usageCookie);
-    }
-    return result;
-  } catch (error) {
-    if (error instanceof HttpError && isRegionBlocked(String(error.details ?? error.message))) {
-      const result = jsonResponse({
-        success: true,
-        response: fallbackMessage,
-        ...doneFrame,
-      });
-      if (usageCookie) result.headers.append('Set-Cookie', usageCookie);
-      return result;
-    }
-    throw error;
+  const result = jsonResponse({
+    success: true,
+    response,
+    ...doneFrame,
+  });
+  if (usageCookie) {
+    result.headers.append('Set-Cookie', usageCookie);
   }
+  return result;
 });
 
 export default aiRoutes;
