@@ -9,13 +9,12 @@ export const AUTH_PANEL_IMAGE = '/assets/images/public/login_hero.svg';
 export const AUTH_PANEL_IMAGE_ALT =
   'Find your haven, right next door. Verified boarding houses near you, managed by trusted landlords.';
 
-/** Shared crisp-surface input tweak for auth screens, matching the airy mockup canvas. */
+/** Shared crisp-surface input tweak for auth screens, matching the refined system. */
 export const AUTH_INPUT_CLASS =
-  '!rounded-xl !border-[#dfdbd0] !bg-white/95 !px-3.5 !py-2 !text-[0.9375rem] !shadow-[0_1px_2px_rgb(28_32_25/0.03)] hover:!border-[#cbc5b6] focus:!border-primary';
+  '!rounded-lg !border-border-strong !bg-surface !px-3 !py-2 !text-[0.9375rem] !shadow-[inset_0_1px_1px_rgb(28_32_25/0.03)] hover:!border-ink/35 focus:!border-primary';
 
-/** Shared pill primary CTA styling for auth screens. */
-export const AUTH_SUBMIT_CLASS =
-  '!h-11 !rounded-full !text-[0.9375rem] shadow-[0_4px_14px_-4px_rgb(53_97_42/0.45)]';
+/** Shared primary CTA styling for auth screens. */
+export const AUTH_SUBMIT_CLASS = '!h-10 !rounded-lg !text-[0.9375rem]';
 
 /**
  * Two-panel auth frame: atmospheric artwork pinned on the left (desktop only) that softly
@@ -92,9 +91,9 @@ export function AuthSplitLayout({
         <path d="M150 180 C235 148, 310 156, 420 102 L420 180 Z" fill="url(#auth-hill-front)" />
       </svg>
 
-      {/* Right form panel */}
-      <main className="relative z-10 flex min-h-screen w-full items-start justify-center px-5 pb-10 pt-7 sm:items-center sm:px-8 sm:py-8 lg:ml-[48%] lg:w-[52%] lg:px-10">
-        <div className="rise-in w-full max-w-[376px]">
+      {/* Right form panel — safe vertical padding so short viewports scroll instead of clipping */}
+      <main className="relative z-10 flex min-h-screen w-full items-start justify-center px-4 py-8 sm:px-8 sm:py-10 lg:ml-[48%] lg:w-[52%] lg:items-center lg:px-10">
+        <div className="rise-in my-auto w-full max-w-[408px] rounded-2xl border border-border bg-surface/95 p-6 shadow-lift sm:p-7">
           <Link
             to="/"
             className="mb-5 inline-flex items-center gap-2 rounded-lg sm:mb-6"
@@ -145,10 +144,10 @@ export function GoogleButton({
       onClick={onClick}
       disabled={isDisabled}
       aria-busy={loading}
-      className={`flex h-11 w-full items-center justify-center gap-2.5 rounded-full border px-4 text-[0.875rem] font-semibold transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.985] motion-reduce:active:scale-100 ${
+      className={`flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border px-4 text-[0.875rem] font-semibold transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.985] motion-reduce:active:scale-100 ${
         isDisabled
           ? 'cursor-not-allowed border-border bg-subtle text-muted shadow-none'
-          : 'border-[#dfdbd0] bg-white/95 text-ink shadow-[0_1px_2px_rgb(28_32_25/0.04)] hover:border-[#cbc5b6] hover:bg-white'
+          : 'border-border-strong bg-surface text-ink shadow-card hover:border-ink/35 hover:bg-subtle/40'
       }`}
     >
       {loading ? (

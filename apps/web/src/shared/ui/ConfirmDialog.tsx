@@ -66,11 +66,11 @@ export function ConfirmDialog({
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
       aria-describedby="confirm-dialog-message"
-      className="modal-fade fixed inset-0 z-50 flex items-end justify-center bg-ink/35 p-4 backdrop-blur-[3px] sm:items-center"
+      className="modal-fade fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-ink/35 p-4 backdrop-blur-[2px] sm:items-center"
       onClick={busy ? undefined : onCancel}
     >
       <div
-        className="modal-pop w-full max-w-md rounded-[20px] border border-border/70 bg-surface p-6 shadow-pop"
+        className="modal-pop my-auto w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-pop sm:p-6"
         onClick={event => event.stopPropagation()}
       >
         <h2

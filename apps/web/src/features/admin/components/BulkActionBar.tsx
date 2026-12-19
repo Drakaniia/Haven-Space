@@ -45,7 +45,7 @@ export function BulkActionBar({
 }) {
   return (
     <div className="sticky bottom-4 z-30 mt-6" role="region" aria-label="Bulk actions">
-      <div className="chrome-float mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl border border-border px-4 py-3 shadow-pop">
+      <div className="chrome-float mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border border-border px-4 py-2.5 shadow-pop">
         <p className="text-sm text-ink" aria-live="polite">
           <span className="tabular font-semibold">{count}</span> selected
           {hiddenCount > 0 ? (

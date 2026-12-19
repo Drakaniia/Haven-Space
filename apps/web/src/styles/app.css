@@ -73,11 +73,11 @@
   --font-sans: 'Hanken Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Fraunces', ui-serif, Georgia, 'Times New Roman', serif;
 
-  /* Elevation: most things sit flat. `card` is a hairline lift; `pop` is for
-     floating layers only (menus, modals, toasts). Warm-tinted, never grey. */
-  --shadow-card: 0 1px 0 rgb(28 32 25 / 0.03), 0 1px 3px rgb(28 32 25 / 0.06);
-  --shadow-lift: 0 1px 2px rgb(28 32 25 / 0.05), 0 8px 24px -8px rgb(28 32 25 / 0.14);
-  --shadow-pop: 0 2px 6px rgb(28 32 25 / 0.06), 0 24px 48px -12px rgb(28 32 25 / 0.22);
+  /* Elevation: most things sit flat behind hairline borders. `card` is a whisper
+     of lift; `pop` is for floating layers only (menus, modals, toasts). */
+  --shadow-card: 0 1px 0 rgb(28 32 25 / 0.02), 0 1px 2px rgb(28 32 25 / 0.04);
+  --shadow-lift: 0 2px 4px rgb(28 32 25 / 0.04), 0 6px 16px -6px rgb(28 32 25 / 0.1);
+  --shadow-pop: 0 4px 12px rgb(28 32 25 / 0.08), 0 18px 38px -10px rgb(28 32 25 / 0.18);
 
   /* Motion. `settle` ≈ a critically damped spring (no overshoot). `out` is
      the strong ease-out for entrances; `drawer` is the iOS sheet curve. */
@@ -225,9 +225,9 @@ table,
    layers — cards stay opaque. All degrade to solid under reduced
    transparency or increased contrast. */
 .chrome-topbar {
-  background-color: rgb(246 242 233 / 0.78);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  background-color: rgb(246 242 233 / 0.86);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
 }
 
 .chrome-sidebar {

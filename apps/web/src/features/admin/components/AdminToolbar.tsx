@@ -99,7 +99,7 @@ export function FilterChips<T extends string>({
       <div
         role="group"
         aria-labelledby={labelId}
-        className="flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-border/80 bg-subtle p-0.5"
+        className="flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border bg-subtle/80 p-0.5"
       >
         {options.map(option => {
           const active = option.value === value;
@@ -109,7 +109,7 @@ export function FilterChips<T extends string>({
               type="button"
               aria-pressed={active}
               onClick={() => onChange(option.value)}
-              className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-sm font-medium transition-[background-color,color,box-shadow] duration-150 ease-out ${
+              className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium transition-[background-color,color,box-shadow] duration-150 ease-out ${
                 active
                   ? 'bg-surface text-ink shadow-card'
                   : 'text-gray-ink hover:bg-surface/60 hover:text-ink'
@@ -132,7 +132,7 @@ export function FilterChips<T extends string>({
 /** Shown in place of the table when filters exclude every row. */
 export function NoMatches({ noun, onClear }: { noun: string; onClear: () => void }) {
   return (
-    <div className="rounded-2xl border border-dashed border-border-strong bg-surface/70 px-6 py-10 text-center">
+    <div className="rounded-xl border border-dashed border-border-strong bg-subtle/40 px-6 py-10 text-center">
       <p className="font-display text-lg font-medium text-ink">No {noun} match these filters</p>
       <p className="mx-auto mt-1.5 max-w-md text-sm text-gray-ink">
         Try a different search term, or clear the filters to see everything.

@@ -47,7 +47,7 @@ export function BoarderFilters({
       <div
         role="group"
         aria-label="Filter boarders by status"
-        className="flex h-11 items-center gap-0.5 self-end rounded-xl bg-subtle p-1 sm:col-span-2 sm:w-fit lg:col-span-1"
+        className="flex h-10 items-center gap-0.5 self-end rounded-lg border border-border bg-subtle/80 p-0.5 sm:col-span-2 sm:w-fit lg:col-span-1"
       >
         {STATUS_FILTERS.map(option => (
           <button
@@ -55,7 +55,7 @@ export function BoarderFilters({
             type="button"
             aria-pressed={statusFilter === option.value}
             onClick={() => setStatusFilter(option.value)}
-            className={`inline-flex h-full flex-1 items-center justify-center rounded-lg px-3.5 text-sm font-semibold transition-[background-color,color,box-shadow] duration-150 ${
+            className={`inline-flex h-full flex-1 items-center justify-center rounded-md px-3 text-sm font-semibold transition-[background-color,color,box-shadow] duration-150 ${
               statusFilter === option.value
                 ? 'bg-surface text-ink shadow-card'
                 : 'text-gray-ink hover:text-ink'

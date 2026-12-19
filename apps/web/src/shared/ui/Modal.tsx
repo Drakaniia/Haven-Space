@@ -136,37 +136,37 @@ export function Modal({
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:items-center">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 bg-ink/35 backdrop-blur-[3px]"
+            className="fixed inset-0 bg-ink/35 backdrop-blur-[2px]"
             onClick={onClose}
           />
           <motion.div
             ref={panelRef}
             onKeyDown={handlePanelKeyDown}
-            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+            initial={{ opacity: 0, scale: 0.96, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className={`relative w-full ${SIZES[size]} max-h-[90vh] overflow-y-auto overscroll-contain rounded-[20px] border border-border/70 bg-surface p-6 shadow-pop sm:p-7`}
+            className={`relative my-auto w-full ${SIZES[size]} max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-5 shadow-pop sm:p-6`}
             onClick={e => e.stopPropagation()}
           >
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <h2 className="font-display text-[1.375rem] font-medium leading-tight tracking-[-0.015em] text-ink">
+            <div className="mb-4 flex items-start justify-between gap-4 border-b border-border/70 pb-3.5">
+              <h2 className="font-display text-[1.25rem] font-medium leading-tight tracking-[-0.015em] text-ink sm:text-[1.375rem]">
                 {title}
               </h2>
               <button
                 type="button"
                 aria-label="Close"
                 onClick={onClose}
-                className="-mr-1.5 -mt-1 rounded-full p-2 text-gray-ink transition-[background-color,transform] duration-100 ease-out hover:bg-subtle hover:text-ink active:scale-[0.94]"
+                className="-mr-1.5 -mt-1 rounded-lg p-1.5 text-gray-ink transition-[background-color,transform] duration-100 ease-out hover:bg-subtle hover:text-ink active:scale-[0.94]"
               >
                 <Icon name="close" size={18} />
               </button>

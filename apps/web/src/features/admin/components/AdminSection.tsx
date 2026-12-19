@@ -123,7 +123,7 @@ export function StatStrip({ items, label }: { items: StatItem[]; label: string }
   return (
     <dl
       aria-label={label}
-      className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border/80 bg-border/70 shadow-card sm:grid-cols-4"
+      className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border/80 shadow-card sm:grid-cols-4"
     >
       {items.map(item => (
         <div key={item.label} className="bg-surface px-4 py-3.5">

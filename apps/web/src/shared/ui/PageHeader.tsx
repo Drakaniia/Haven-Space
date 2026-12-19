@@ -22,19 +22,19 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-      <div className="flex min-w-0 items-start gap-3.5">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-border/80 pb-5">
+      <div className="flex min-w-0 items-start gap-3">
         {icon ? (
-          <span className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mint text-primary">
-            <Icon name={icon} size={22} />
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-primary/15 bg-mint text-primary">
+            <Icon name={icon} size={20} />
           </span>
         ) : null}
         <div className="min-w-0">
-          <h1 className="font-display text-[1.875rem] font-medium leading-[1.1] tracking-[-0.02em] text-ink sm:text-[2.125rem]">
+          <h1 className="font-display text-[1.625rem] font-medium leading-[1.15] tracking-[-0.02em] text-ink sm:text-[1.875rem]">
             {title}
           </h1>
           {subtitle ? (
-            <p className="mt-2 max-w-2xl text-[0.9375rem] leading-relaxed text-gray-ink">
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-gray-ink">
               {subtitle}
             </p>
           ) : null}
