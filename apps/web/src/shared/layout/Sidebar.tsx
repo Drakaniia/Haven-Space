@@ -90,31 +90,49 @@ function NavLinkItem({
       onFocus={collapsed ? event => onShowTooltip?.(item.label, event.currentTarget) : undefined}
       onBlur={collapsed ? onHideTooltip : undefined}
       aria-label={collapsed ? item.label : undefined}
-      // `Link` emits `aria-current="page"` on the active item and merges
-      // `activeProps.className` with the base classes.
-      className={`group relative flex items-center gap-3 rounded-lg text-sm text-gray-ink transition-[background-color,color,transform] duration-150 ease-out hover:bg-subtle hover:text-ink active:scale-[0.98] motion-reduce:transition-none ${
-        collapsed ? 'mx-auto size-9 justify-center' : 'h-9 px-2.5'
-      }`}
+      // Constant `pl-[9px]` keeps the 18px icon centered at 28px in the 56px rail
+      // so icons never jump horizontally while the width animates.
+      className="group relative flex h-9 w-full items-center gap-2.5 overflow-hidden whitespace-nowrap rounded-lg pl-[9px] pr-2.5 text-sm text-gray-ink transition-[background-color,color,transform] duration-150 ease-out hover:bg-subtle hover:text-ink active:scale-[0.98] motion-reduce:transition-none"
       activeProps={{
         className: 'bg-mint !text-primary-dark font-semibold hover:bg-mint',
       }}
     >
       <Icon name={item.icon} size={18} className="shrink-0" />
-      {!collapsed ? <span className="truncate">{item.label}</span> : null}
+      <span
+        aria-hidden={collapsed}
+        className={`truncate transition-opacity duration-150 ease-out motion-reduce:transition-none ${
+          collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'
+        }`}
+      >
+        {item.label}
+      </span>
       {unreadCount > 0 ? (
-        collapsed ? (
+        <>
           <span
-            aria-label={`${unreadCount} unread ${unreadCount === 1 ? 'message' : 'messages'}`}
-            className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-clay ring-2 ring-surface"
+            aria-label={
+              collapsed
+                ? `${unreadCount} unread ${unreadCount === 1 ? 'message' : 'messages'}`
+                : undefined
+            }
+            aria-hidden={!collapsed}
+            className={`absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-clay ring-2 ring-surface transition-opacity duration-150 motion-reduce:transition-none ${
+              collapsed ? 'opacity-100' : 'pointer-events-none opacity-0'
+            }`}
           />
-        ) : (
           <span
-            aria-label={`${unreadCount} unread ${unreadCount === 1 ? 'message' : 'messages'}`}
-            className="ml-auto min-w-5 rounded-full bg-clay px-1.5 text-center text-[11px] font-bold leading-5 text-white"
+            aria-label={
+              !collapsed
+                ? `${unreadCount} unread ${unreadCount === 1 ? 'message' : 'messages'}`
+                : undefined
+            }
+            aria-hidden={collapsed}
+            className={`ml-auto min-w-5 shrink-0 rounded-full bg-clay px-1.5 text-center text-[11px] font-bold leading-5 text-white transition-opacity duration-150 motion-reduce:transition-none ${
+              collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'
+            }`}
           >
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
-        )
+        </>
       ) : null}
     </Link>
   );
@@ -148,19 +166,27 @@ function NavList({
   return (
     <>
       {groups.map(([group, items], index) => (
-        <div
-          key={group}
-          className={
-            collapsed ? (index === 0 ? 'px-1.5' : 'mt-3 px-1.5') : index === 0 ? 'px-2.5' : 'mt-5 px-2.5'
-          }
-        >
-          {!collapsed && groups.length > 1 ? (
-            <p className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted">
-              {group}
-            </p>
-          ) : null}
-          {collapsed && index > 0 ? (
-            <span aria-hidden="true" className="mx-auto mb-2.5 block h-px w-6 bg-border" />
+        <div key={group} className={index === 0 ? 'px-2.5' : 'mt-2 px-2.5'}>
+          {/* Constant h-6 slot keeps icons pinned vertically while label and divider crossfade. */}
+          {groups.length > 1 ? (
+            <div className="relative flex h-6 items-center overflow-hidden">
+              <p
+                aria-hidden={collapsed}
+                className={`truncate px-2.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted transition-opacity duration-150 ease-out motion-reduce:transition-none ${
+                  collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'
+                }`}
+              >
+                {group}
+              </p>
+              {index > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute left-1.5 right-auto top-1/2 h-px w-6 -translate-y-1/2 bg-border transition-opacity duration-150 ease-out motion-reduce:transition-none ${
+                    collapsed ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+              ) : null}
+            </div>
           ) : null}
           <div className="space-y-0.5">
             {items.map(item => (
@@ -305,12 +331,14 @@ export function Sidebar({
           a bounded height to scroll in. The page stays the scroll container (no ancestor
           may set `overflow`). */}
       <aside
-        className={`chrome-sidebar hidden shrink-0 flex-col transition-[width] duration-200 ease-[var(--ease-settle)] motion-reduce:transition-none lg:sticky lg:top-0 lg:flex lg:h-screen ${
+        className={`chrome-sidebar hidden h-full shrink-0 flex-col transition-[width] duration-[240ms] ease-[var(--ease-settle)] motion-reduce:transition-none lg:flex ${
           collapsed ? 'w-14' : 'w-60'
         }`}
       >
-        {collapsed ? (
-          <div className="flex h-14 shrink-0 items-center justify-center">
+        {/* Single unified header keeps the logo pinned at the exact same x/y position
+            across collapse and expand instead of swapping DOM branches. */}
+        <div className="flex h-14 shrink-0 items-center overflow-hidden px-2.5">
+          {collapsed ? (
             <button
               type="button"
               aria-label="Open sidebar"
@@ -325,30 +353,57 @@ export function Sidebar({
               <img
                 src="/assets/images/Haven_Space_Logo.png"
                 alt=""
-                className="h-7 w-7 object-contain transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0"
+                className="h-7 w-7 object-contain transition-[opacity,transform] duration-150 ease-out group-hover:scale-95 group-hover:opacity-0 group-focus-visible:scale-95 group-focus-visible:opacity-0 motion-reduce:transition-none"
               />
-              <span className="pointer-events-none absolute inset-0 grid place-items-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+              <span className="pointer-events-none absolute inset-0 grid scale-95 place-items-center opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100 motion-reduce:transition-none">
                 <PanelLeftIcon size={18} />
               </span>
             </button>
-          </div>
-        ) : (
-          <div className="flex h-14 shrink-0 items-center justify-between gap-2 px-3">
-            <Brand collapsed={false} role={user?.role} />
-            <button
-              type="button"
-              aria-label="Collapse sidebar"
-              aria-expanded={true}
-              onClick={toggleCollapsed}
-              className="grid size-9 shrink-0 place-items-center rounded-lg text-gray-ink transition-colors hover:bg-subtle hover:text-ink"
+          ) : (
+            <Link
+              to="/"
+              aria-label="Haven Space home"
+              className="grid size-9 shrink-0 place-items-center rounded-lg transition-colors hover:bg-subtle"
             >
-              <PanelLeftIcon size={18} />
-            </button>
+              <img
+                src="/assets/images/Haven_Space_Logo.png"
+                alt=""
+                className="h-7 w-7 object-contain"
+              />
+            </Link>
+          )}
+          <div
+            aria-hidden={collapsed}
+            className={`ml-2 min-w-0 flex-1 overflow-hidden whitespace-nowrap leading-tight transition-opacity duration-150 ease-out motion-reduce:transition-none ${
+              collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'
+            }`}
+          >
+            <span className="block truncate font-display text-[1.0625rem] font-semibold tracking-[-0.01em] text-ink">
+              Haven Space
+            </span>
+            {user?.role ? (
+              <span className="block truncate text-xs font-medium text-muted">
+                {ROLE_LABEL[user.role] ?? user.role}
+              </span>
+            ) : null}
           </div>
-        )}
+          <button
+            type="button"
+            aria-label="Collapse sidebar"
+            aria-expanded={!collapsed}
+            aria-hidden={collapsed}
+            tabIndex={collapsed ? -1 : 0}
+            onClick={toggleCollapsed}
+            className={`ml-1 grid size-9 shrink-0 place-items-center rounded-lg text-gray-ink transition-[opacity,background-color,color] duration-150 ease-out hover:bg-subtle hover:text-ink motion-reduce:transition-none ${
+              collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'
+            }`}
+          >
+            <PanelLeftIcon size={18} />
+          </button>
+        </div>
         <nav
           aria-label="Primary"
-          className="flex-1 overflow-y-auto py-2"
+          className="custom-scrollbar flex-1 overflow-y-auto overflow-x-hidden py-2"
           onScroll={hideTooltip}
         >
           <NavList
@@ -359,7 +414,7 @@ export function Sidebar({
           />
         </nav>
         {pinnedNav.length > 0 ? (
-          <div className={`shrink-0 border-t border-border/70 py-2 ${collapsed ? 'px-1.5' : 'px-2.5'}`}>
+          <div className="shrink-0 overflow-x-hidden border-t border-border/70 px-2.5 py-2">
             <div className="space-y-0.5">
               {pinnedNav.map(item => (
                 <NavLinkItem
@@ -410,7 +465,7 @@ export function Sidebar({
                 <Icon name="close" size={18} />
               </button>
             </div>
-            <nav aria-label="Primary" className="flex-1 overflow-y-auto py-3">
+            <nav aria-label="Primary" className="custom-scrollbar flex-1 overflow-y-auto py-3">
               <NavList nav={primaryNav} collapsed={false} onNavigate={onMobileClose} />
             </nav>
             {pinnedNav.length > 0 ? (
