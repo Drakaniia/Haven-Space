@@ -34,8 +34,34 @@ vi.mock('../../src/features/rooms/geolocation', () => ({
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
   useLocation: () => ({ pathname: '/boarder' }),
-  Link: ({ children, to, title }: { children: React.ReactNode; to: string; title?: string }) => (
-    <a href={to} title={title}>
+  Link: ({
+    children,
+    to,
+    title,
+    'aria-label': ariaLabel,
+    onMouseEnter,
+    onMouseLeave,
+    onFocus,
+    onBlur,
+  }: {
+    children: React.ReactNode;
+    to: string;
+    title?: string;
+    'aria-label'?: string;
+    onMouseEnter?: React.MouseEventHandler<HTMLAnchorElement>;
+    onMouseLeave?: React.MouseEventHandler<HTMLAnchorElement>;
+    onFocus?: React.FocusEventHandler<HTMLAnchorElement>;
+    onBlur?: React.FocusEventHandler<HTMLAnchorElement>;
+  }) => (
+    <a
+      href={to}
+      title={title}
+      aria-label={ariaLabel}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      onFocus={onFocus}
+      onBlur={onBlur}
+    >
       {children}
     </a>
   ),
@@ -86,13 +112,18 @@ it('keeps the mobile notification panel inset from both edges and closes on Esca
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 for (const nav of [BOARDER_NAV, LANDLORD_NAV, ADMIN_NAV]) {
-  it('keeps collapsed navigation across page changes for ' + nav[0]!.to, () => {
+  it('defaults collapsed and persists expanded state across page changes for ' + nav[0]!.to, () => {
+    localStorage.removeItem('haven.sidebar');
     const view = render(<Sidebar nav={nav} />);
-    fireEvent.click(screen.getByLabelText('Collapse sidebar'));
-    expect(screen.getByTitle(nav[0]!.label)).toBeTruthy();
+    const firstItem = screen.getByLabelText(nav[0]!.label);
+    fireEvent.mouseEnter(firstItem);
+    expect(screen.getByRole('tooltip').textContent).toBe(nav[0]!.label);
+    fireEvent.click(screen.getByLabelText('Open sidebar'));
+    expect(screen.getByText(nav[0]!.label)).toBeTruthy();
     view.unmount();
     render(<Sidebar nav={nav} />);
-    fireEvent.click(screen.getByLabelText('Expand sidebar'));
-    expect(screen.getByText(nav[0]!.label)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Collapse sidebar'));
+    expect(screen.getByLabelText('Open sidebar')).toBeTruthy();
+    localStorage.removeItem('haven.sidebar');
   });
 }

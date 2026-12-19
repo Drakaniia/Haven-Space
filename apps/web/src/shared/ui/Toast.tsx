@@ -102,9 +102,9 @@ export function Toast({
   const styles = TONE_STYLES[tone];
 
   return (
-    <div className="toast-in pointer-events-auto relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-border bg-surface py-2.5 pl-2.5 pr-2 shadow-pop">
+    <div className="toast-in pointer-events-auto relative flex w-full items-center gap-3 overflow-hidden rounded-xl border border-border bg-surface py-2.5 pl-2.5 pr-2 shadow-pop">
       <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${styles.icon}`}
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${styles.icon}`}
       >
         <ToneIcon tone={tone} />
       </span>
@@ -122,7 +122,7 @@ export function Toast({
         type="button"
         aria-label="Dismiss notification"
         onClick={onDismiss}
-        className="shrink-0 rounded-full p-1.5 text-muted transition-colors hover:bg-subtle hover:text-ink"
+        className="shrink-0 rounded-lg p-1.5 text-muted transition-colors hover:bg-subtle hover:text-ink"
       >
         <svg
           viewBox="0 0 24 24"

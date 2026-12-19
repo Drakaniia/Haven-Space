@@ -34,7 +34,7 @@ function AppleCheckbox({
       <span
         aria-hidden="true"
         className={[
-          'flex h-5 w-5 items-center justify-center rounded-full border-[1.6px] transition-all duration-150 ease-out',
+          'flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-[1.5px] transition-all duration-150 ease-out',
           'motion-reduce:transition-none',
           checked
             ? 'border-primary-strong bg-primary-strong text-white shadow-sm scale-100'
@@ -89,12 +89,12 @@ export function DataTable<T>({
   const someSelected = selectable && !allSelected && allIds.some(id => selectedIds?.has(id));
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border/80 bg-surface shadow-card">
+    <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-card">
       <table className="w-full text-left text-sm">
         <thead>
-          <tr className="border-b border-border bg-subtle/70 text-xs text-gray-ink">
+          <tr className="border-b border-border bg-subtle/60 text-xs text-gray-ink">
             {selectable ? (
-              <th className="w-12 px-4 py-3">
+              <th className="w-11 px-4 py-2.5">
                 <AppleCheckbox
                   checked={Boolean(allSelected)}
                   indeterminate={Boolean(someSelected)}
@@ -104,7 +104,7 @@ export function DataTable<T>({
               </th>
             ) : null}
             {expandable ? (
-              <th className="w-12 px-3 py-3" aria-hidden="true">
+              <th className="w-11 px-3 py-2.5" aria-hidden="true">
                 <span className="sr-only">Expand</span>
               </th>
             ) : null}
@@ -112,7 +112,7 @@ export function DataTable<T>({
               <th
                 key={column.header}
                 scope="col"
-                className="whitespace-nowrap px-4 py-3 font-semibold"
+                className="whitespace-nowrap px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.03em] text-gray-ink"
               >
                 {column.header}
               </th>
@@ -133,7 +133,7 @@ export function DataTable<T>({
                   }`}
                 >
                   {selectable ? (
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3">
                       <AppleCheckbox
                         checked={isSelected}
                         ariaLabel={`Select row ${key}`}
@@ -142,14 +142,14 @@ export function DataTable<T>({
                     </td>
                   ) : null}
                   {expandable ? (
-                    <td className="px-3 py-3.5">
+                    <td className="px-3 py-3">
                       {/* Real control with a hit area and press feedback, not a bare text glyph (R12/R21). */}
                       <button
                         type="button"
                         aria-expanded={isOpen}
                         aria-label={isOpen ? `Collapse rows for ${key}` : `Expand rows for ${key}`}
                         onClick={() => toggle(key)}
-                        className="flex h-7 w-7 items-center justify-center rounded-full text-gray-ink transition-all duration-100 ease-out hover:bg-subtle active:scale-[0.94] motion-reduce:transition-none"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-ink transition-all duration-100 ease-out hover:bg-subtle active:scale-[0.94] motion-reduce:transition-none"
                       >
                         <Icon
                           name="chevronDown"
@@ -162,7 +162,7 @@ export function DataTable<T>({
                     </td>
                   ) : null}
                   {columns.map(column => (
-                    <td key={column.header} className="px-4 py-3.5">
+                    <td key={column.header} className="px-4 py-3">
                       {column.cell(row)}
                     </td>
                   ))}

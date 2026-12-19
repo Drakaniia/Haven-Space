@@ -47,14 +47,14 @@ export function DashboardStatCards({ data }: { data: DashboardStats }) {
         >
           <div className="h-full rounded-full bg-primary-strong" style={{ width: `${rate}%` }} />
         </div>
-        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <div className="rounded-xl bg-cream px-3 py-2.5">
+        <dl className="mt-4 grid grid-cols-2 gap-2.5 text-sm">
+          <div className="rounded-lg border border-border/70 bg-subtle/45 px-3 py-2.5">
             <dt className="text-gray-ink">Occupied</dt>
             <dd className="mt-0.5 font-semibold text-ink tabular">
               {`${occupancy.occupied_rooms} of ${occupancy.total_rooms} rooms`}
             </dd>
           </div>
-          <div className="rounded-xl bg-cream px-3 py-2.5">
+          <div className="rounded-lg border border-border/70 bg-subtle/45 px-3 py-2.5">
             <dt className="text-gray-ink">Vacant</dt>
             <dd className="mt-0.5 font-semibold text-ink tabular">
               {`${vacant} ${vacant === 1 ? 'room' : 'rooms'}`}

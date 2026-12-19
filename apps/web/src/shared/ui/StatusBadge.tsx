@@ -104,7 +104,7 @@ export function StatusBadge({
   const style = statusTone(status);
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold capitalize leading-5 ${style}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize leading-4 ring-1 ring-inset ring-current/12 ${style}`}
     >
       {icon ? <Icon name={icon} size={12} className="shrink-0" /> : null}
       {label ?? status.replaceAll('_', ' ')}

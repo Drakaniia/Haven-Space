@@ -162,10 +162,12 @@ export function Drawer({
         onKeyDown={handlePanelKeyDown}
         className={`absolute inset-y-0 right-0 flex w-full flex-col border-l border-border bg-surface shadow-pop ${WIDTHS[width]}`}
       >
-        <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+        <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-3.5">
           <div className="min-w-0">
             {eyebrow ? (
-              <p className="text-[11px] uppercase tracking-wide text-gray-ink">{eyebrow}</p>
+              <p className="text-[11px] font-medium uppercase tracking-wide text-gray-ink">
+                {eyebrow}
+              </p>
             ) : null}
             <h2 id={titleId} className="text-lg font-semibold tracking-tight text-ink">
               {title}
@@ -176,7 +178,7 @@ export function Drawer({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="rounded-full p-1.5 text-gray-ink transition-colors duration-100 hover:bg-subtle active:scale-[0.97]"
+            className="rounded-lg p-1.5 text-gray-ink transition-colors duration-100 hover:bg-subtle hover:text-ink active:scale-[0.97]"
           >
             <Icon name="close" size={18} />
           </button>
@@ -184,7 +186,9 @@ export function Drawer({
 
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
 
-        {footer ? <footer className="border-t border-border px-5 py-4">{footer}</footer> : null}
+        {footer ? (
+          <footer className="border-t border-border bg-subtle/30 px-5 py-3.5">{footer}</footer>
+        ) : null}
       </aside>
     </div>
   );

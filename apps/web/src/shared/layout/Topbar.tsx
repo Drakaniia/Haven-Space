@@ -146,14 +146,14 @@ export function Breadcrumbs() {
  */
 export function Topbar({ onOpenNav }: { onOpenNav?: () => void } = {}) {
   return (
-    <header className="chrome-topbar sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 px-4 sm:px-6 lg:pl-4 lg:pr-6">
+    <header className="chrome-topbar sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 px-3 sm:px-5 lg:pl-2 lg:pr-5">
       <div className="flex min-w-0 items-center gap-2">
         {onOpenNav ? (
           <button
             type="button"
             aria-label="Open navigation"
             onClick={onOpenNav}
-            className="-ml-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-ink transition-colors hover:bg-subtle active:scale-[0.96] lg:hidden"
+            className="-ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle active:scale-[0.96] lg:hidden"
           >
             <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none">
               <path

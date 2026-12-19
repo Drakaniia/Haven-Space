@@ -28,9 +28,9 @@ const VARIANTS: Record<string, string> = {
 };
 
 const SIZES: Record<string, string> = {
-  sm: 'h-8 gap-1.5 rounded-lg px-3 text-sm',
-  md: 'h-10 gap-2 rounded-xl px-4 text-sm',
-  lg: 'h-12 gap-2 rounded-xl px-6 text-base',
+  sm: 'h-8 gap-1.5 rounded-md px-3 text-xs sm:text-sm',
+  md: 'h-9 gap-2 rounded-lg px-3.5 text-sm',
+  lg: 'h-11 gap-2 rounded-lg px-5 text-sm sm:text-base',
 };
 
 export type ButtonVariant =

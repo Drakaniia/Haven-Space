@@ -25,7 +25,10 @@ Wrangler reads local secrets from `apps/api/.dev.vars`. Copy the example file if
 
 ```bash
 cp apps/api/.dev.vars.example apps/api/.dev.vars
+cp apps/api/.env.example apps/api/.env
 ```
+
+`apps/api/.env` holds `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`, the Postgres that `wrangler dev` uses for the `HYPERDRIVE` binding. It must live in `.env`, not `.dev.vars`: Wrangler reads it from its own process environment, and `pnpm cf:api:dev` fails with "you should use a local Postgres connection string" without it.
 
 Key bindings expected by `apps/api/src/env.ts`:
 

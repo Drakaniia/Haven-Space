@@ -5,9 +5,8 @@ GOOGLE_CLIENT_SECRET=replace_with_google_oauth_client_secret
 # Emails that become admin on Google sign-in (comma-separated). Overrides wrangler.jsonc locally.
 BOOTSTRAP_ADMIN_EMAILS=you@example.com
 
-# Local Postgres connection string for `wrangler dev` Hyperdrive binding
-# (e.g. local Docker Postgres or a dev branch on Neon/Supabase).
-CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://postgres:postgres@localhost:5432/haven_space
+# The `wrangler dev` Hyperdrive connection string goes in `.env` (see `.env.example`), not here:
+# Wrangler reads it from the process environment, and `.dev.vars` only feeds Worker bindings.
 
 # Direct Postgres connection string for Drizzle migrations and scripts (`pnpm --filter @haven-space/api db:migrate`).
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/haven_space

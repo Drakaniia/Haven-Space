@@ -20,10 +20,10 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-border-strong bg-surface/70 px-6 py-12 text-center">
+    <div className="rounded-xl border border-dashed border-border-strong bg-subtle/40 px-6 py-10 text-center">
       {icon ? (
-        <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-mint text-primary">
-          <Icon name={icon} size={24} />
+        <span className="mx-auto mb-3.5 flex h-11 w-11 items-center justify-center rounded-xl border border-primary/15 bg-mint text-primary">
+          <Icon name={icon} size={22} />
         </span>
       ) : null}
       <p className="font-display text-xl font-medium tracking-[-0.01em] text-ink">{title}</p>

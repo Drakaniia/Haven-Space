@@ -31,6 +31,95 @@ function useNavGroups(nav: NavItem[]) {
   }, [nav]);
 }
 
+function isSettingsItem(item: NavItem): boolean {
+  return item.icon === 'settings' || item.search?.tab === 'settings';
+}
+
+interface RailTooltip {
+  label: string;
+  top: number;
+  left: number;
+}
+
+function PanelLeftIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="M9 4v16" />
+    </svg>
+  );
+}
+
+function NavLinkItem({
+  item,
+  collapsed,
+  unreadCount,
+  onNavigate,
+  onShowTooltip,
+  onHideTooltip,
+}: {
+  item: NavItem;
+  collapsed: boolean;
+  unreadCount: number;
+  onNavigate?: () => void;
+  onShowTooltip?: (label: string, el: HTMLElement) => void;
+  onHideTooltip?: () => void;
+}) {
+  return (
+    <Link
+      to={item.to}
+      // Root dashboards (`/boarder`, `/landlord`) must match exactly so they
+      // don't stay highlighted on every subpage; `/admin` uses `search` instead.
+      activeOptions={{ exact: item.to === '/boarder' || item.to === '/landlord' }}
+      // `Link` matches on search by default, so passing `search` keeps exactly
+      // one admin section active at a time.
+      search={item.search}
+      onClick={onNavigate}
+      onMouseEnter={collapsed ? event => onShowTooltip?.(item.label, event.currentTarget) : undefined}
+      onMouseLeave={collapsed ? onHideTooltip : undefined}
+      onFocus={collapsed ? event => onShowTooltip?.(item.label, event.currentTarget) : undefined}
+      onBlur={collapsed ? onHideTooltip : undefined}
+      aria-label={collapsed ? item.label : undefined}
+      // `Link` emits `aria-current="page"` on the active item and merges
+      // `activeProps.className` with the base classes.
+      className={`group relative flex items-center gap-3 rounded-lg text-sm text-gray-ink transition-[background-color,color,transform] duration-150 ease-out hover:bg-subtle hover:text-ink active:scale-[0.98] motion-reduce:transition-none ${
+        collapsed ? 'mx-auto size-9 justify-center' : 'h-9 px-2.5'
+      }`}
+      activeProps={{
+        className: 'bg-mint !text-primary-dark font-semibold hover:bg-mint',
+      }}
+    >
+      <Icon name={item.icon} size={18} className="shrink-0" />
+      {!collapsed ? <span className="truncate">{item.label}</span> : null}
+      {unreadCount > 0 ? (
+        collapsed ? (
+          <span
+            aria-label={`${unreadCount} unread ${unreadCount === 1 ? 'message' : 'messages'}`}
+            className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-clay ring-2 ring-surface"
+          />
+        ) : (
+          <span
+            aria-label={`${unreadCount} unread ${unreadCount === 1 ? 'message' : 'messages'}`}
+            className="ml-auto min-w-5 rounded-full bg-clay px-1.5 text-center text-[11px] font-bold leading-5 text-white"
+          >
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </span>
+        )
+      ) : null}
+    </Link>
+  );
+}
+
 /**
  * The nav list itself, shared by the pinned desktop rail and the mobile drawer
  * so both always agree about what exists and what is active.
@@ -39,10 +128,14 @@ function NavList({
   nav,
   collapsed,
   onNavigate,
+  onShowTooltip,
+  onHideTooltip,
 }: {
   nav: NavItem[];
   collapsed: boolean;
   onNavigate?: () => void;
+  onShowTooltip?: (label: string, el: HTMLElement) => void;
+  onHideTooltip?: () => void;
 }) {
   const { user } = useAuth();
   // The unread total rides on the Messages item itself rather than on a
@@ -55,65 +148,34 @@ function NavList({
   return (
     <>
       {groups.map(([group, items], index) => (
-        <div key={group} className={index === 0 ? 'px-3' : 'mt-6 px-3'}>
+        <div
+          key={group}
+          className={
+            collapsed ? (index === 0 ? 'px-1.5' : 'mt-3 px-1.5') : index === 0 ? 'px-2.5' : 'mt-5 px-2.5'
+          }
+        >
           {!collapsed && groups.length > 1 ? (
-            <p className="mb-1.5 px-3 text-xs font-semibold text-muted">{group}</p>
+            <p className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted">
+              {group}
+            </p>
           ) : null}
           {collapsed && index > 0 ? (
-            <span aria-hidden="true" className="mx-auto mb-3 block h-px w-8 bg-border" />
+            <span aria-hidden="true" className="mx-auto mb-2.5 block h-px w-6 bg-border" />
           ) : null}
           <div className="space-y-0.5">
-            {items.map(item => {
-              const unreadCount = item.to === messagesItemPath ? unread : 0;
-
-              return (
-                <Link
-                  // `to` alone is not unique root-wide: admin's eight sections all sit on
-                  // `/admin` and differ only by search (`admin-apple-ui-restructure` R7).
-                  key={`${item.to}${item.search ? `?${searchKey(item.search)}` : ''}`}
-                  to={item.to}
-                  // Root dashboards (`/boarder`, `/landlord`) must match exactly so they
-                  // don't stay highlighted on every subpage; `/admin` uses `search` instead.
-                  activeOptions={{ exact: item.to === '/boarder' || item.to === '/landlord' }}
-                  // `Link` matches on search by default, so passing `search` keeps exactly
-                  // one admin section active at a time.
-                  search={item.search}
-                  onClick={onNavigate}
-                  aria-label={collapsed ? item.label : undefined}
-                  title={collapsed ? item.label : undefined}
-                  // `Link` emits `aria-current="page"` on the active item and merges
-                  // `activeProps.className` with the base classes.
-                  className={`group relative flex items-center gap-4 rounded-full text-[0.9375rem] text-gray-ink transition-[background-color,color,transform] duration-150 ease-out hover:bg-subtle hover:text-ink active:scale-[0.98] motion-reduce:transition-none ${
-                    collapsed ? 'mx-auto size-11 justify-center' : 'h-11 px-4'
-                  }`}
-                  activeProps={{
-                    className: 'bg-mint !text-primary-dark font-semibold hover:bg-mint',
-                  }}
-                >
-                  <Icon name={item.icon} size={20} className="shrink-0" />
-                  {!collapsed ? <span className="truncate">{item.label}</span> : null}
-                  {unreadCount > 0 ? (
-                    collapsed ? (
-                      <span
-                        aria-label={`${unreadCount} unread ${
-                          unreadCount === 1 ? 'message' : 'messages'
-                        }`}
-                        className="absolute right-2 top-2 h-2 w-2 rounded-full bg-clay ring-2 ring-surface"
-                      />
-                    ) : (
-                      <span
-                        aria-label={`${unreadCount} unread ${
-                          unreadCount === 1 ? 'message' : 'messages'
-                        }`}
-                        className="ml-auto min-w-5 rounded-full bg-clay px-1.5 text-center text-[11px] font-bold leading-5 text-white"
-                      >
-                        {unreadCount > 9 ? '9+' : unreadCount}
-                      </span>
-                    )
-                  ) : null}
-                </Link>
-              );
-            })}
+            {items.map(item => (
+              <NavLinkItem
+                // `to` alone is not unique root-wide: admin's sections all sit on
+                // `/admin` and differ only by search (`admin-apple-ui-restructure` R7).
+                key={`${item.to}${item.search ? `?${searchKey(item.search)}` : ''}`}
+                item={item}
+                collapsed={collapsed}
+                unreadCount={item.to === messagesItemPath ? unread : 0}
+                onNavigate={onNavigate}
+                onShowTooltip={onShowTooltip}
+                onHideTooltip={onHideTooltip}
+              />
+            ))}
           </div>
         </div>
       ))}
@@ -164,17 +226,54 @@ export function Sidebar({
   mobileOpen?: boolean;
   onMobileClose?: () => void;
 }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
+  const [tooltip, setTooltip] = useState<RailTooltip | null>(null);
   const { user } = useAuth();
   const { pathname } = useLocation();
+  const { primaryNav, pinnedNav } = useMemo(() => {
+    const primary: NavItem[] = [];
+    const pinned: NavItem[] = [];
+    for (const item of nav) {
+      (isSettingsItem(item) ? pinned : primary).push(item);
+    }
+    return { primaryNav: primary, pinnedNav: pinned };
+  }, [nav]);
+
   useEffect(() => {
     try {
-      setCollapsed(localStorage.getItem('haven.sidebar') === 'collapsed');
+      const saved = localStorage.getItem('haven.sidebar');
+      if (saved === 'expanded') setCollapsed(false);
+      else if (saved === 'collapsed') setCollapsed(true);
     } catch {
-      /* Keep expanded. */
+      /* Keep collapsed. */
     }
   }, []);
   const drawerRef = useRef<HTMLDivElement>(null);
+
+  function showTooltip(label: string, el: HTMLElement) {
+    if (!collapsed) return;
+    const rect = el.getBoundingClientRect();
+    setTooltip({
+      label,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 10,
+    });
+  }
+
+  function hideTooltip() {
+    setTooltip(null);
+  }
+
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setCollapsed(next);
+    setTooltip(null);
+    try {
+      localStorage.setItem('haven.sidebar', next ? 'collapsed' : 'expanded');
+    } catch {
+      /* Storage is optional. */
+    }
+  }
 
   // Close the drawer whenever the route changes underneath it.
   useEffect(() => {
@@ -207,38 +306,83 @@ export function Sidebar({
           may set `overflow`). */}
       <aside
         className={`chrome-sidebar hidden shrink-0 flex-col transition-[width] duration-200 ease-[var(--ease-settle)] motion-reduce:transition-none lg:sticky lg:top-0 lg:flex lg:h-screen ${
-          collapsed ? 'w-[76px]' : 'w-64'
+          collapsed ? 'w-14' : 'w-60'
         }`}
       >
-        <div className="flex h-16 shrink-0 items-center gap-3 px-4">
-          <button
-            type="button"
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-expanded={!collapsed}
-            onClick={() => {
-              setCollapsed(!collapsed);
-              try {
-                localStorage.setItem('haven.sidebar', collapsed ? 'expanded' : 'collapsed');
-              } catch {
-                /* Storage is optional. */
-              }
-            }}
-            className="grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-surface"
-          >
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path
-                d="M3 6h18M3 12h18M3 18h18"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
+        {collapsed ? (
+          <div className="flex h-14 shrink-0 items-center justify-center">
+            <button
+              type="button"
+              aria-label="Open sidebar"
+              aria-expanded={false}
+              onClick={toggleCollapsed}
+              onMouseEnter={event => showTooltip('Open sidebar', event.currentTarget)}
+              onMouseLeave={hideTooltip}
+              onFocus={event => showTooltip('Open sidebar', event.currentTarget)}
+              onBlur={hideTooltip}
+              className="group relative grid size-9 shrink-0 place-items-center rounded-lg text-ink transition-colors hover:bg-subtle focus-visible:bg-subtle"
+            >
+              <img
+                src="/assets/images/Haven_Space_Logo.png"
+                alt=""
+                className="h-7 w-7 object-contain transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0"
               />
-            </svg>
-          </button>
-          {!collapsed && <Brand collapsed={false} role={user?.role} />}
-        </div>
-        <nav aria-label="Primary" className="flex-1 overflow-y-auto py-3">
-          <NavList nav={nav} collapsed={collapsed} />
+              <span className="pointer-events-none absolute inset-0 grid place-items-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+                <PanelLeftIcon size={18} />
+              </span>
+            </button>
+          </div>
+        ) : (
+          <div className="flex h-14 shrink-0 items-center justify-between gap-2 px-3">
+            <Brand collapsed={false} role={user?.role} />
+            <button
+              type="button"
+              aria-label="Collapse sidebar"
+              aria-expanded={true}
+              onClick={toggleCollapsed}
+              className="grid size-9 shrink-0 place-items-center rounded-lg text-gray-ink transition-colors hover:bg-subtle hover:text-ink"
+            >
+              <PanelLeftIcon size={18} />
+            </button>
+          </div>
+        )}
+        <nav
+          aria-label="Primary"
+          className="flex-1 overflow-y-auto py-2"
+          onScroll={hideTooltip}
+        >
+          <NavList
+            nav={primaryNav}
+            collapsed={collapsed}
+            onShowTooltip={showTooltip}
+            onHideTooltip={hideTooltip}
+          />
         </nav>
+        {pinnedNav.length > 0 ? (
+          <div className={`shrink-0 border-t border-border/70 py-2 ${collapsed ? 'px-1.5' : 'px-2.5'}`}>
+            <div className="space-y-0.5">
+              {pinnedNav.map(item => (
+                <NavLinkItem
+                  key={`${item.to}${item.search ? `?${searchKey(item.search)}` : ''}`}
+                  item={item}
+                  collapsed={collapsed}
+                  unreadCount={0}
+                  onShowTooltip={showTooltip}
+                  onHideTooltip={hideTooltip}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {collapsed && tooltip ? (
+          <div
+            role="tooltip"
+            style={{ top: tooltip.top, left: tooltip.left }}
+            className="pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-md bg-ink px-2.5 py-1.5 text-xs font-medium text-surface shadow-lift"
+          >
+            {tooltip.label}
+          </div>
+        ) : null}
       </aside>
 
       {mobileOpen ? (
@@ -253,22 +397,37 @@ export function Sidebar({
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
-            className="drawer-in absolute inset-y-0 left-0 flex rounded-r-3xl w-[min(20rem,86vw)] flex-col bg-surface shadow-pop"
+            className="drawer-in absolute inset-y-0 left-0 flex w-[min(19rem,86vw)] flex-col rounded-r-2xl border-r border-border bg-surface shadow-pop"
           >
-            <div className="flex h-16 items-center justify-between px-5">
+            <div className="flex h-14 items-center justify-between border-b border-border/70 px-4">
               <Brand collapsed={false} role={user?.role} />
               <button
                 type="button"
                 aria-label="Close navigation"
                 onClick={onMobileClose}
-                className="-mr-2 rounded-full p-2 text-gray-ink hover:bg-subtle"
+                className="-mr-1 rounded-lg p-1.5 text-gray-ink hover:bg-subtle hover:text-ink"
               >
                 <Icon name="close" size={18} />
               </button>
             </div>
             <nav aria-label="Primary" className="flex-1 overflow-y-auto py-3">
-              <NavList nav={nav} collapsed={false} onNavigate={onMobileClose} />
+              <NavList nav={primaryNav} collapsed={false} onNavigate={onMobileClose} />
             </nav>
+            {pinnedNav.length > 0 ? (
+              <div className="shrink-0 border-t border-border/70 px-2.5 py-2">
+                <div className="space-y-0.5">
+                  {pinnedNav.map(item => (
+                    <NavLinkItem
+                      key={`${item.to}${item.search ? `?${searchKey(item.search)}` : ''}`}
+                      item={item}
+                      collapsed={false}
+                      unreadCount={0}
+                      onNavigate={onMobileClose}
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
