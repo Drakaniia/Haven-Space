@@ -296,12 +296,12 @@ table,
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .chrome-topbar {
+  .chrome-topbar,
+  .chrome-sidebar {
     background-color: var(--color-cream);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  .chrome-sidebar,
   .chrome-float {
     background-color: var(--color-surface);
     backdrop-filter: none;
