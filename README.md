@@ -17,7 +17,7 @@ Haven Space is a boarding house platform for boarders, landlords, and admins.
 > [!NOTE]
 > **Database migrated from PlanetScale to Neon (2026-12-18):**
 > To avoid PlanetScale metered billing, `haven-space-db` was migrated to **Neon Postgres** (project `haven-space` / `raspy-glitter-08266911`, region `aws-ap-southeast-1`) and Cloudflare Hyperdrive was repointed to Neon:
-> - Production Hyperdrive (`haven-space-db`, `e49150933d044c13a87221201969de01`) → Neon `main` (`br-rapid-night-biolgp25`)
+> - Production Hyperdrive (`haven-space-db`, `ac549a5a72164adf970b5d135ab50370`) → Neon `main` (`br-rapid-night-biolgp25`)
 > - Staging Hyperdrive (`haven-space-db-staging`, `aa511ae6497448518e44ad3fa73b3ae6`) → Neon `staging` (`br-shy-moon-bi4pis6i`)
 > - Cloudflare D1 backups also preserved: `haven-space` (`bc45d25b-7e79-4418-9f8c-b53b206ffc44`) and `haven-space-staging` (`4bd69962-90e7-4253-8751-d97180fb051c`).
 
