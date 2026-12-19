@@ -36,7 +36,8 @@ function HavenAiPage() {
   const [streamingContent, setStreamingContent] = useState('');
   const [guestPromptsUsed, setGuestPromptsUsed] = useState(0);
   const [showLoginModal, setShowLoginModal] = useState(false);
-  const [guestBlocked, setGuestBlocked] = useState(false);
+  const [blockedAsGuest, setGuestBlocked] = useState(false);
+  const guestBlocked = !isAuthenticated && blockedAsGuest;
   const [pendingMessage, setPendingMessage] = useState<string | null>(null);
   const [dailyLimitHit, setDailyLimitHit] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -155,13 +156,18 @@ function HavenAiPage() {
   // returned logged in) or re-show the login prompt (they came back as a
   // guest). Also fires when the Google OAuth `#auth=` hash flips auth state.
   useEffect(() => {
-    if (!isHydrated || !pendingRef.current) return;
+    if (!isHydrated) return;
+    if (isAuthenticated) {
+      setGuestBlocked(false);
+      setShowLoginModal(false);
+      clearPendingState();
+    }
+    if (!pendingRef.current) return;
 
     if (isAuthenticated) {
       const message = pendingRef.current;
       pendingRef.current = null;
       setPendingMessage(null);
-      clearPendingState();
       void sendRef.current(message);
     } else {
       setShowLoginModal(true);
@@ -291,7 +297,11 @@ function HavenAiPage() {
         </div>
       </main>
 
-      <LoginPromptOverlay open={showLoginModal} redirect={REDIRECT_PATH} onNotNow={handleNotNow} />
+      <LoginPromptOverlay
+        open={!isAuthenticated && showLoginModal}
+        redirect={REDIRECT_PATH}
+        onNotNow={handleNotNow}
+      />
     </div>
   );
 }

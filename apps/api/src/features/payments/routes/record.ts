@@ -132,40 +132,45 @@ export function registerRecordRoutes(router: Hono<{ Bindings: Env }>) {
 
     // A landlord recording is a verified submission from the start (spec D29), so
     // the boarder still sees who recorded it and when.
-    for (const item of selected) {
-      const itemAmount = roundMoney(Number(item.row.amount ?? 0) + Number(item.row.late_fee ?? 0));
+    await db.transaction(async tx => {
+      const writer = tx as unknown as typeof db;
+      for (const item of selected) {
+        const itemAmount = roundMoney(
+          Number(item.row.amount ?? 0) + Number(item.row.late_fee ?? 0)
+        );
 
-      await createSubmission(db, {
-        chargeId: item.id,
-        amount: itemAmount,
-        submittedBy: user.user_id,
-        method,
-        methodLabel: methodLabel || null,
-        reference: recordedReference,
-        proofUrl: proofUrl || null,
-        notes: notes || 'Recorded by landlord',
-        status: 'verified',
-        verifiedBy: user.user_id,
-        verifiedAt: today,
-      });
+        await createSubmission(writer, {
+          chargeId: item.id,
+          amount: itemAmount,
+          submittedBy: user.user_id,
+          method,
+          methodLabel: methodLabel || null,
+          reference: recordedReference,
+          proofUrl: proofUrl || null,
+          notes: notes || 'Recorded by landlord',
+          status: 'verified',
+          verifiedBy: user.user_id,
+          verifiedAt: today,
+        });
 
-      await settleCharge(db, item.id, {
-        paymentMethod: method,
-        methodLabel: methodLabel || null,
-        reference: recordedReference,
-        paidDate,
-        notes: notes || null,
-      });
+        await settleCharge(writer, item.id, {
+          actorId: user.user_id,
+          paymentMethod: method,
+          methodLabel: methodLabel || null,
+          reference: recordedReference,
+          paidDate,
+          notes: notes || null,
+        });
 
-      await notifyBoarderOfDecision(db, {
-        boarderId: Number(item.row.boarder_id),
-        chargeId: item.id,
-        total: itemAmount,
-        approved: true,
-        type: 'payment_recorded',
-      });
-    }
-
+        await notifyBoarderOfDecision(writer, {
+          boarderId: Number(item.row.boarder_id),
+          chargeId: item.id,
+          total: itemAmount,
+          approved: true,
+          type: 'payment_recorded',
+        });
+      }
+    });
     // Paying rent settles the current cycle and automatically creates (or shifts)
     // the next month's rent bill using early/on-time vs late rules.
     const settledRentCharge = selected.find(

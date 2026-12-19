@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { Protected } from '../../features/auth/components/Protected';
 import { RoleShell } from '../../shared/layout/RoleShell';
+import { DeleteAccount } from '../../features/deposits/DeleteAccount';
 import { AccountSecurityCard } from '../../features/settings/components/AccountSecurityCard';
 import { NotificationPreferencesCard } from '../../features/settings/components/NotificationPreferencesCard';
 import { SettingsSection } from '../../features/settings/components/SettingsSection';
@@ -232,6 +233,14 @@ function SettingsPage() {
               <NotificationPreferencesCard token={token!} role="landlord" pushToast={push} />
             </SettingsSection>
 
+            <SettingsSection label="Account closure">
+              <DeleteAccount
+                role="landlord"
+                token={token!}
+                password={!!profile.data.user.has_password}
+                google={!!profile.data.user.google_connected}
+              />
+            </SettingsSection>
             <SettingsSection label="Security">
               <AccountSecurityCard
                 token={token!}

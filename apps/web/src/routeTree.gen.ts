@@ -27,6 +27,7 @@ import { Route as BoarderAnnouncementsRouteImport } from './routes/boarder/annou
 import { Route as BoarderApplicationSubmittedRouteImport } from './routes/boarder/application-submitted'
 import { Route as BoarderApplicationsRouteImport } from './routes/boarder/applications'
 import { Route as BoarderConfirmBookingRouteImport } from './routes/boarder/confirm-booking'
+import { Route as BoarderDepositsRouteImport } from './routes/boarder/deposits'
 import { Route as BoarderFindARoomRouteImport } from './routes/boarder/find-a-room'
 import { Route as BoarderHouseRulesRouteImport } from './routes/boarder/house-rules'
 import { Route as BoarderMaintenanceRouteImport } from './routes/boarder/maintenance'
@@ -42,6 +43,7 @@ import { Route as LandlordAnnouncementsRouteImport } from './routes/landlord/ann
 import { Route as LandlordApplicationsRouteImport } from './routes/landlord/applications'
 import { Route as LandlordBoardersRouteImport } from './routes/landlord/boarders'
 import { Route as LandlordCalendarRouteImport } from './routes/landlord/calendar'
+import { Route as LandlordDepositsRouteImport } from './routes/landlord/deposits'
 import { Route as LandlordInvitationsRouteImport } from './routes/landlord/invitations'
 import { Route as LandlordListingsRouteImport } from './routes/landlord/listings'
 import { Route as LandlordMaintenanceRouteImport } from './routes/landlord/maintenance'
@@ -188,6 +190,11 @@ const BoarderConfirmBookingRoute = BoarderConfirmBookingRouteImport.update({
   path: '/boarder/confirm-booking',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BoarderDepositsRoute = BoarderDepositsRouteImport.update({
+  id: '/boarder/deposits',
+  path: '/boarder/deposits',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BoarderFindARoomRoute = BoarderFindARoomRouteImport.update({
   id: '/boarder/find-a-room',
   path: '/boarder/find-a-room',
@@ -261,6 +268,11 @@ const LandlordBoardersRoute = LandlordBoardersRouteImport.update({
 const LandlordCalendarRoute = LandlordCalendarRouteImport.update({
   id: '/landlord/calendar',
   path: '/landlord/calendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LandlordDepositsRoute = LandlordDepositsRouteImport.update({
+  id: '/landlord/deposits',
+  path: '/landlord/deposits',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LandlordInvitationsRoute = LandlordInvitationsRouteImport.update({
@@ -561,6 +573,7 @@ export interface FileRoutesByFullPath {
   '/boarder/application-submitted': typeof BoarderApplicationSubmittedRoute
   '/boarder/applications': typeof BoarderApplicationsRouteWithChildren
   '/boarder/confirm-booking': typeof BoarderConfirmBookingRoute
+  '/boarder/deposits': typeof BoarderDepositsRoute
   '/boarder/find-a-room': typeof BoarderFindARoomRouteWithChildren
   '/boarder/house-rules': typeof BoarderHouseRulesRoute
   '/boarder/maintenance': typeof BoarderMaintenanceRoute
@@ -574,6 +587,7 @@ export interface FileRoutesByFullPath {
   '/landlord/applications': typeof LandlordApplicationsRoute
   '/landlord/boarders': typeof LandlordBoardersRoute
   '/landlord/calendar': typeof LandlordCalendarRoute
+  '/landlord/deposits': typeof LandlordDepositsRoute
   '/landlord/invitations': typeof LandlordInvitationsRoute
   '/landlord/listings': typeof LandlordListingsRouteWithChildren
   '/landlord/maintenance': typeof LandlordMaintenanceRoute
@@ -648,6 +662,7 @@ export interface FileRoutesByTo {
   '/boarder/announcements': typeof BoarderAnnouncementsRoute
   '/boarder/application-submitted': typeof BoarderApplicationSubmittedRoute
   '/boarder/confirm-booking': typeof BoarderConfirmBookingRoute
+  '/boarder/deposits': typeof BoarderDepositsRoute
   '/boarder/house-rules': typeof BoarderHouseRulesRoute
   '/boarder/maintenance': typeof BoarderMaintenanceRoute
   '/boarder/settings': typeof BoarderSettingsRoute
@@ -657,6 +672,7 @@ export interface FileRoutesByTo {
   '/landlord/applications': typeof LandlordApplicationsRoute
   '/landlord/boarders': typeof LandlordBoardersRoute
   '/landlord/calendar': typeof LandlordCalendarRoute
+  '/landlord/deposits': typeof LandlordDepositsRoute
   '/landlord/invitations': typeof LandlordInvitationsRoute
   '/landlord/maintenance': typeof LandlordMaintenanceRoute
   '/landlord/maps': typeof LandlordMapsRoute
@@ -729,6 +745,7 @@ export interface FileRoutesById {
   '/boarder/application-submitted': typeof BoarderApplicationSubmittedRoute
   '/boarder/applications': typeof BoarderApplicationsRouteWithChildren
   '/boarder/confirm-booking': typeof BoarderConfirmBookingRoute
+  '/boarder/deposits': typeof BoarderDepositsRoute
   '/boarder/find-a-room': typeof BoarderFindARoomRouteWithChildren
   '/boarder/house-rules': typeof BoarderHouseRulesRoute
   '/boarder/maintenance': typeof BoarderMaintenanceRoute
@@ -742,6 +759,7 @@ export interface FileRoutesById {
   '/landlord/applications': typeof LandlordApplicationsRoute
   '/landlord/boarders': typeof LandlordBoardersRoute
   '/landlord/calendar': typeof LandlordCalendarRoute
+  '/landlord/deposits': typeof LandlordDepositsRoute
   '/landlord/invitations': typeof LandlordInvitationsRoute
   '/landlord/listings': typeof LandlordListingsRouteWithChildren
   '/landlord/maintenance': typeof LandlordMaintenanceRoute
@@ -820,6 +838,7 @@ export interface FileRouteTypes {
     | '/boarder/application-submitted'
     | '/boarder/applications'
     | '/boarder/confirm-booking'
+    | '/boarder/deposits'
     | '/boarder/find-a-room'
     | '/boarder/house-rules'
     | '/boarder/maintenance'
@@ -833,6 +852,7 @@ export interface FileRouteTypes {
     | '/landlord/applications'
     | '/landlord/boarders'
     | '/landlord/calendar'
+    | '/landlord/deposits'
     | '/landlord/invitations'
     | '/landlord/listings'
     | '/landlord/maintenance'
@@ -907,6 +927,7 @@ export interface FileRouteTypes {
     | '/boarder/announcements'
     | '/boarder/application-submitted'
     | '/boarder/confirm-booking'
+    | '/boarder/deposits'
     | '/boarder/house-rules'
     | '/boarder/maintenance'
     | '/boarder/settings'
@@ -916,6 +937,7 @@ export interface FileRouteTypes {
     | '/landlord/applications'
     | '/landlord/boarders'
     | '/landlord/calendar'
+    | '/landlord/deposits'
     | '/landlord/invitations'
     | '/landlord/maintenance'
     | '/landlord/maps'
@@ -987,6 +1009,7 @@ export interface FileRouteTypes {
     | '/boarder/application-submitted'
     | '/boarder/applications'
     | '/boarder/confirm-booking'
+    | '/boarder/deposits'
     | '/boarder/find-a-room'
     | '/boarder/house-rules'
     | '/boarder/maintenance'
@@ -1000,6 +1023,7 @@ export interface FileRouteTypes {
     | '/landlord/applications'
     | '/landlord/boarders'
     | '/landlord/calendar'
+    | '/landlord/deposits'
     | '/landlord/invitations'
     | '/landlord/listings'
     | '/landlord/maintenance'
@@ -1077,6 +1101,7 @@ export interface RootRouteChildren {
   BoarderApplicationSubmittedRoute: typeof BoarderApplicationSubmittedRoute
   BoarderApplicationsRoute: typeof BoarderApplicationsRouteWithChildren
   BoarderConfirmBookingRoute: typeof BoarderConfirmBookingRoute
+  BoarderDepositsRoute: typeof BoarderDepositsRoute
   BoarderFindARoomRoute: typeof BoarderFindARoomRouteWithChildren
   BoarderHouseRulesRoute: typeof BoarderHouseRulesRoute
   BoarderMaintenanceRoute: typeof BoarderMaintenanceRoute
@@ -1090,6 +1115,7 @@ export interface RootRouteChildren {
   LandlordApplicationsRoute: typeof LandlordApplicationsRoute
   LandlordBoardersRoute: typeof LandlordBoardersRoute
   LandlordCalendarRoute: typeof LandlordCalendarRoute
+  LandlordDepositsRoute: typeof LandlordDepositsRoute
   LandlordInvitationsRoute: typeof LandlordInvitationsRoute
   LandlordListingsRoute: typeof LandlordListingsRouteWithChildren
   LandlordMaintenanceRoute: typeof LandlordMaintenanceRoute
@@ -1244,6 +1270,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BoarderConfirmBookingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/boarder/deposits': {
+      id: '/boarder/deposits'
+      path: '/boarder/deposits'
+      fullPath: '/boarder/deposits'
+      preLoaderRoute: typeof BoarderDepositsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/boarder/find-a-room': {
       id: '/boarder/find-a-room'
       path: '/boarder/find-a-room'
@@ -1347,6 +1380,13 @@ declare module '@tanstack/react-router' {
       path: '/landlord/calendar'
       fullPath: '/landlord/calendar'
       preLoaderRoute: typeof LandlordCalendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/landlord/deposits': {
+      id: '/landlord/deposits'
+      path: '/landlord/deposits'
+      fullPath: '/landlord/deposits'
+      preLoaderRoute: typeof LandlordDepositsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/landlord/invitations': {
@@ -1917,6 +1957,7 @@ const rootRouteChildren: RootRouteChildren = {
   BoarderApplicationSubmittedRoute: BoarderApplicationSubmittedRoute,
   BoarderApplicationsRoute: BoarderApplicationsRouteWithChildren,
   BoarderConfirmBookingRoute: BoarderConfirmBookingRoute,
+  BoarderDepositsRoute: BoarderDepositsRoute,
   BoarderFindARoomRoute: BoarderFindARoomRouteWithChildren,
   BoarderHouseRulesRoute: BoarderHouseRulesRoute,
   BoarderMaintenanceRoute: BoarderMaintenanceRoute,
@@ -1930,6 +1971,7 @@ const rootRouteChildren: RootRouteChildren = {
   LandlordApplicationsRoute: LandlordApplicationsRoute,
   LandlordBoardersRoute: LandlordBoardersRoute,
   LandlordCalendarRoute: LandlordCalendarRoute,
+  LandlordDepositsRoute: LandlordDepositsRoute,
   LandlordInvitationsRoute: LandlordInvitationsRoute,
   LandlordListingsRoute: LandlordListingsRouteWithChildren,
   LandlordMaintenanceRoute: LandlordMaintenanceRoute,

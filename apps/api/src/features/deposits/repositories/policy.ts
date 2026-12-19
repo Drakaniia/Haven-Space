@@ -103,11 +103,19 @@ export async function saveDepositPolicy(
     amounts.advance_rent_cents = 0;
   }
   const limits = await getDepositLimits(db);
-  const problems = limitViolations(
-    amounts,
-    limits,
-    await minCoveredRentCents(db, propertyId, limits.rent_cap_cents)
-  );
+  const coveredRent = await minCoveredRentCents(db, propertyId, limits.rent_cap_cents);
+  if (
+    !input.deposit_refundable &&
+    amounts.security_deposit_cents > 0 &&
+    limits.enforced &&
+    coveredRent !== null
+  ) {
+    throw new DepositError(
+      422,
+      'Covered security deposits must be refundable after permitted deductions'
+    );
+  }
+  const problems = limitViolations(amounts, limits, coveredRent);
   if (problems.length > 0) throw new DepositError(422, problems.join('. '), 'ra9653_limit');
 
   const values = {

@@ -18,13 +18,34 @@ export async function getDepositSettlement(
       settlement_date, notes, evidence_url
     FROM deposit_settlements WHERE account_id = ${accountId}
   `);
-  return (result.rows[0] as unknown as DepositSettlement | undefined) ?? null;
+  const settlement = result.rows[0] as unknown as DepositSettlement | undefined;
+  if (!settlement) return null;
+  if (settlement.status === 'pending_settlement' || settlement.status === 'disputed') {
+    const acct = await db.execute(
+      sql`SELECT application_id FROM deposit_accounts WHERE id=${accountId}`
+    );
+    const dues = await unpaidDues(db, Number(acct.rows[0]?.application_id));
+    const balances = await accountBalances(db, accountId);
+    return {
+      ...settlement,
+      outstanding_rent_cents: dues.rent,
+      unpaid_utilities_cents: dues.utilities,
+      unpaid_other_cents: dues.other,
+      total_payable_cents: dues.rent + dues.utilities + dues.other,
+      total_deductions_cents: balances.reduce((n, b) => n + b.deducted_cents, 0),
+      total_refundable_cents: balances.reduce(
+        (n, b) => n + b.remaining_cents + b.pending_refund_cents,
+        0
+      ),
+    };
+  }
+  return settlement;
 }
 
 async function unpaidDues(db: Database, applicationId: number) {
   const rows = (
     await db.execute(sql`
-      SELECT charge_type, COALESCE(SUM(ROUND(amount * 100)), 0)::int AS cents
+      SELECT charge_type, COALESCE(SUM(ROUND((amount + COALESCE(late_fee,0)) * 100)), 0)::int AS cents
       FROM payments
       WHERE application_id = ${applicationId} AND status IN ${UNPAID}
       GROUP BY charge_type
@@ -54,14 +75,25 @@ async function accountBalances(db: Database, accountId: number) {
 export async function openDepositSettlement(db: Database, applicationId: number): Promise<void> {
   await ensureDepositAccount(db, applicationId);
   const acct = (
-    await db.execute(sql`SELECT id, clearance_status FROM deposit_accounts WHERE application_id = ${applicationId}`)
+    await db.execute(
+      sql`SELECT id, clearance_status FROM deposit_accounts WHERE application_id = ${applicationId}`
+    )
   ).rows[0] as { id: number; clearance_status: string } | undefined;
   if (!acct || acct.clearance_status !== 'not_required') return;
 
   const accountId = Number(acct.id);
   const held = (await accountBalances(db, accountId)).reduce((s, b) => s + b.remaining_cents, 0);
   const dues = await unpaidDues(db, applicationId);
-  if (held <= 0 && dues.rent + dues.utilities + dues.other <= 0) return;
+  if (
+    held <= 0 &&
+    dues.rent + dues.utilities + dues.other <= 0 &&
+    !(
+      await db.execute(
+        sql`SELECT 1 FROM deposit_ledger_entries WHERE account_id=${accountId} LIMIT 1`
+      )
+    ).rows.length
+  )
+    return;
 
   await db.execute(sql`
     INSERT INTO deposit_settlements
@@ -81,6 +113,7 @@ export async function openDepositSettlements(db: Database, applicationIds: numbe
 }
 
 /**
+ * Historical behavior before explicit approval in #103:
  * Landlord submits the settlement. Remaining balances become pending refunds (boarder gets the
  * dispute window) and the account moves to `for_review`; it is settled once the window closes.
  */
@@ -104,26 +137,25 @@ export async function submitSettlement(
 
     const balances = await accountBalances(tx as unknown as Database, accountId);
     const dues = await unpaidDues(tx as unknown as Database, Number(acct.application_id));
-    const refundable = balances.filter(b => b.remaining_cents > 0 && b.category !== 'advance_rent');
-    const refundCents = refundable.reduce((s, b) => s + b.remaining_cents, 0);
+    if (balances.some(b => b.remaining_cents > 0 || b.pending_refund_cents > 0)) {
+      throw new DepositError(
+        409,
+        'Record all applications and obtain refund confirmations before final review'
+      );
+    }
+    const refundCents = balances.reduce((sum, b) => sum + b.refunded_cents, 0);
     const deducted = balances.reduce((s, b) => s + b.deducted_cents, 0);
     const owed = dues.rent + dues.utilities + dues.other;
+    if (owed) throw new DepositError(409, 'Resolve outstanding bills first');
+    if (input.evidence_url && !input.evidence_url.startsWith('https://'))
+      throw new DepositError(400, 'Use an HTTPS evidence link');
+    if (!input.notes) throw new DepositError(400, 'Enter the final settlement notes');
 
-    for (const b of refundable) {
-      await tx.execute(sql`
-        INSERT INTO deposit_ledger_entries
-          (account_id, category, entry_type, amount_cents, status, entry_date, description,
-           refund_method, idempotency_key, performed_by, performed_by_name, dispute_deadline_at)
-        VALUES (${accountId}, ${b.category}, 'refund', ${b.remaining_cents}, 'pending',
-          to_char(now(), 'YYYY-MM-DD'), 'Checkout settlement refund', ${input.refund_method},
-          ${`settlement-${accountId}-${b.category}`}, ${actor.userId}, ${actor.name},
-          now() + interval '7 days')
-        ON CONFLICT DO NOTHING
-      `);
-    }
-
+    await tx.execute(sql`INSERT INTO notifications(user_id,type,title,message)
+      SELECT boarder_id,'payment','Review final settlement',${input.notes} FROM deposit_accounts WHERE id=${accountId}`);
     await tx.execute(sql`
-      UPDATE deposit_settlements SET status = 'for_review', total_deductions_cents = ${deducted},
+      UPDATE deposit_settlements SET status = 'for_review', outstanding_rent_cents = ${dues.rent},
+        unpaid_utilities_cents = ${dues.utilities}, unpaid_other_cents = ${dues.other},total_deductions_cents = ${deducted},
         total_refundable_cents = ${refundCents}, total_payable_cents = ${owed},
         settlement_date = to_char(now(), 'YYYY-MM-DD'), notes = ${input.notes},
         evidence_url = ${input.evidence_url}, settled_by = ${actor.userId}, updated_at = now()
@@ -137,28 +169,34 @@ export async function submitSettlement(
 }
 
 /**
+ * Replaced legacy behavior in #103. Boarder approval is now required. Previously:
  * Lazy close-out, same pattern as `finalizeDueTenancies`: any read of the deposit pages first
  * completes refunds whose dispute window passed and settles accounts with nothing left open.
  */
-export async function closeElapsedSettlements(db: Database): Promise<void> {
-  await db.execute(sql`
-    UPDATE deposit_ledger_entries
-    SET status = 'completed', confirmed_at = now()
-    WHERE entry_type = 'refund' AND status = 'pending' AND dispute_deadline_at <= now()
-  `);
-  const settled = await db.execute(sql`
-    UPDATE deposit_accounts da SET clearance_status = 'settled', updated_at = now()
-    WHERE da.clearance_status = 'for_review'
-      AND NOT EXISTS (
-        SELECT 1 FROM deposit_ledger_entries e
-        WHERE e.account_id = da.id AND e.status IN ('pending', 'disputed')
-      )
-    RETURNING da.id
-  `);
-  const ids = (settled.rows as Array<{ id: number }>).map(r => Number(r.id));
-  if (ids.length === 0) return;
-  await db.execute(sql`
-    UPDATE deposit_settlements SET status = 'settled', settled_at = now(), updated_at = now()
-    WHERE account_id IN (${sql.join(ids.map(id => sql`${id}`), sql`, `)})
-  `);
+export async function reviewSettlement(
+  db: Database,
+  id: number,
+  boarder: number,
+  dispute: string | null
+) {
+  await db.transaction(async tx => {
+    const status = dispute ? 'disputed' : 'settled';
+    const updated =
+      await tx.execute(sql`UPDATE deposit_accounts SET clearance_status=${status}, updated_at=now()
+      WHERE id=${id} AND boarder_id=${boarder} AND clearance_status='for_review'
+      AND NOT EXISTS (SELECT FROM payments WHERE application_id=deposit_accounts.application_id AND status IN ${UNPAID})
+      RETURNING id`);
+    if (!updated.rows.length) throw new DepositError(409, 'Settlement is not ready for review');
+    await tx.execute(sql`UPDATE deposit_settlements SET status=${status}, updated_at=now(),
+      notes=concat_ws(E'\n',notes,${dispute}::text), settled_at=CASE WHEN ${status}='settled' THEN now() END
+      WHERE account_id=${id}`);
+  });
+}
+
+export async function confirmRefund(db: Database, entry: number, boarder: number) {
+  const updated =
+    await db.execute(sql`UPDATE deposit_ledger_entries e SET status='completed',confirmed_at=now()
+    FROM deposit_accounts da WHERE da.id=e.account_id AND da.boarder_id=${boarder}
+    AND e.id=${entry} AND e.entry_type='refund' AND e.status='pending' RETURNING e.id`);
+  if (!updated.rows.length) throw new DepositError(409, 'No pending refund for this account');
 }

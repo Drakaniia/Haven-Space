@@ -94,7 +94,10 @@ function ChooseRolePage() {
       const user = await completeGoogle({ pendingToken: pending.token, ...input });
       window.clearTimeout(timeout);
       setPendingToast('success', `Welcome back, ${user.first_name}!`);
-      void navigate({ to: resolvePostAuthPath(user, session?.redirect ?? searchRedirect) });
+      await navigate({
+        to: resolvePostAuthPath(user, session?.redirect ?? searchRedirect),
+        replace: true,
+      });
     } catch (err) {
       window.clearTimeout(timeout);
       const message =

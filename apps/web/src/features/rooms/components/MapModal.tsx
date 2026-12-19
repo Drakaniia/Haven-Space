@@ -9,6 +9,7 @@ export const MAP_MODAL_TITLE = 'Find boarding houses near you';
 /**
  * The map as a dialog, so a page does not lose its place.
  *
+ * The home hero now requests location on open (#124). Previous behavior follows.
  * Two hosts share it and differ by one prop (spec `hero-map-modal`): `/find-a-room` gets the
  * interactive map — the control row, the embed and the geolocation hook, the same pieces `/maps`
  * uses, unchanged (spec `find-a-room-map-modal` D17) — while the home hero passes `viewOnly` and gets
@@ -18,6 +19,7 @@ export const MAP_MODAL_TITLE = 'Find boarding houses near you';
 export function MapModal({
   open,
   onClose,
+  locateOnOpen = false,
   viewOnly = false,
 }: {
   open: boolean;
@@ -26,6 +28,7 @@ export function MapModal({
    * Drop the geolocation hook and its control. `false` (the default) is the interactive dialog;
    * `true` is the view-only home-hero dialog, which must never ask for a position.
    */
+  locateOnOpen?: boolean;
   viewOnly?: boolean;
 }) {
   return (
@@ -36,7 +39,13 @@ export function MapModal({
       {/* Structural, not cosmetic (D18/R10): while closed neither child exists, so the interactive
           body's geolocation hook and the iframe cannot run on page load — even for an opted-in user,
           and even on the public home page. */}
-      {open ? viewOnly ? <MapModalViewOnlyBody /> : <MapModalBody /> : null}
+      {open ? (
+        viewOnly ? (
+          <MapModalViewOnlyBody />
+        ) : (
+          <MapModalBody locateOnOpen={locateOnOpen} />
+        )
+      ) : null}
     </Modal>
   );
 }
@@ -47,8 +56,8 @@ export function MapModal({
  * No `autoApply` override: the saved preference behaves exactly as it does on `/maps`, so an
  * opted-in visitor sees their position as soon as the dialog opens (D7).
  */
-function MapModalBody() {
-  const location = useMapLocation();
+function MapModalBody({ locateOnOpen }: { locateOnOpen: boolean }) {
+  const location = useMapLocation({ locateOnOpen });
   const pin = location.coordinates;
 
   return (

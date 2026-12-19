@@ -79,11 +79,12 @@ function NavList({
                   // one admin section active at a time.
                   search={item.search}
                   onClick={onNavigate}
+                  aria-label={collapsed ? item.label : undefined}
                   title={collapsed ? item.label : undefined}
                   // `Link` emits `aria-current="page"` on the active item and merges
                   // `activeProps.className` with the base classes.
-                  className={`group relative flex items-center gap-3 rounded-xl text-[0.9375rem] text-gray-ink transition-[background-color,color,transform] duration-150 ease-out hover:bg-subtle hover:text-ink active:scale-[0.98] motion-reduce:transition-none ${
-                    collapsed ? 'h-11 justify-center' : 'h-10 px-3'
+                  className={`group relative flex items-center gap-4 rounded-full text-[0.9375rem] text-gray-ink transition-[background-color,color,transform] duration-150 ease-out hover:bg-subtle hover:text-ink active:scale-[0.98] motion-reduce:transition-none ${
+                    collapsed ? 'mx-auto size-11 justify-center' : 'h-11 px-4'
                   }`}
                   activeProps={{
                     className: 'bg-mint !text-primary-dark font-semibold hover:bg-mint',
@@ -166,6 +167,13 @@ export function Sidebar({
   const [collapsed, setCollapsed] = useState(false);
   const { user } = useAuth();
   const { pathname } = useLocation();
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem('haven.sidebar') === 'collapsed');
+    } catch {
+      /* Keep expanded. */
+    }
+  }, []);
   const drawerRef = useRef<HTMLDivElement>(null);
 
   // Close the drawer whenever the route changes underneath it.
@@ -198,38 +206,39 @@ export function Sidebar({
           a bounded height to scroll in. The page stays the scroll container (no ancestor
           may set `overflow`). */}
       <aside
-        className={`chrome-sidebar hidden shrink-0 flex-col border-r border-border transition-[width] duration-200 ease-[var(--ease-settle)] motion-reduce:transition-none lg:sticky lg:top-0 lg:flex lg:h-screen ${
+        className={`chrome-sidebar hidden shrink-0 flex-col transition-[width] duration-200 ease-[var(--ease-settle)] motion-reduce:transition-none lg:sticky lg:top-0 lg:flex lg:h-screen ${
           collapsed ? 'w-[76px]' : 'w-64'
         }`}
       >
-        <div
-          className={`flex h-16 items-center ${
-            collapsed ? 'justify-center px-2' : 'justify-between px-5'
-          }`}
-        >
-          <Brand collapsed={collapsed} role={user?.role} />
-        </div>
-        <nav aria-label="Primary" className="flex-1 overflow-y-auto py-3">
-          <NavList nav={nav} collapsed={collapsed} />
-        </nav>
-        <div className={`border-t border-border p-3 ${collapsed ? 'flex justify-center' : ''}`}>
+        <div className="flex h-16 shrink-0 items-center gap-3 px-4">
           <button
             type="button"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!collapsed}
-            onClick={() => setCollapsed(v => !v)}
-            className={`flex h-9 items-center gap-2 rounded-lg text-sm text-gray-ink transition-colors hover:bg-subtle hover:text-ink ${
-              collapsed ? 'w-9 justify-center' : 'w-full px-3'
-            }`}
+            onClick={() => {
+              setCollapsed(!collapsed);
+              try {
+                localStorage.setItem('haven.sidebar', collapsed ? 'expanded' : 'collapsed');
+              } catch {
+                /* Storage is optional. */
+              }
+            }}
+            className="grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-surface"
           >
-            <Icon
-              name="chevronLeft"
-              size={16}
-              className={`transition-transform duration-200 ${collapsed ? 'rotate-180' : ''}`}
-            />
-            {!collapsed ? <span>Collapse</span> : null}
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path
+                d="M3 6h18M3 12h18M3 18h18"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
           </button>
+          {!collapsed && <Brand collapsed={false} role={user?.role} />}
         </div>
+        <nav aria-label="Primary" className="flex-1 overflow-y-auto py-3">
+          <NavList nav={nav} collapsed={collapsed} />
+        </nav>
       </aside>
 
       {mobileOpen ? (
@@ -244,7 +253,7 @@ export function Sidebar({
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
-            className="drawer-in absolute inset-y-0 left-0 flex w-[min(20rem,86vw)] flex-col bg-surface shadow-pop"
+            className="drawer-in absolute inset-y-0 left-0 flex rounded-r-3xl w-[min(20rem,86vw)] flex-col bg-surface shadow-pop"
           >
             <div className="flex h-16 items-center justify-between px-5">
               <Brand collapsed={false} role={user?.role} />

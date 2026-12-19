@@ -239,7 +239,7 @@ test('the map dialog takes the widest panel and a taller frame on desktop', () =
 
   expect(parts().panel.className).toContain('sm:max-w-6xl');
 
-  const frame = container.querySelector('iframe');
+  const frame = container.querySelector('[role="region"][aria-label="Haven Space map"]');
   expect(frame).not.toBeNull();
   expect(frame?.className).toContain('h-[60vh]');
   expect(frame?.className).toContain('sm:h-[70vh]');

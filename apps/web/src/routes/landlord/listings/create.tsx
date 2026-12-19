@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { PolicyFields, emptyPolicy } from '../../../features/deposits/Policy';
 import { VerificationNotice } from '../../../features/landlord/components/VerificationNotice';
 import { Button } from '../../../shared/ui/Button';
 import { Card } from '../../../shared/ui/Card';
@@ -53,6 +54,7 @@ function CreateListingPage() {
   // up front instead of letting them fill it in and fail at the end.
   const needsVerification = !user?.is_verified;
   const navigate = useNavigate();
+  const [policy, setPolicy] = useState<typeof emptyPolicy>();
   const [form, setForm] = useState({
     propertyName: '',
     propertyType: 'boarding-house',
@@ -85,6 +87,7 @@ function CreateListingPage() {
     mutationFn: async () => {
       const result = await createListing(token!, {
         ...form,
+        depositPolicy: policy,
         propertyRooms: rooms.length,
         propertyCapacity: Number(form.propertyCapacity),
         propertyLatitude: point?.latitude ?? null,
@@ -226,6 +229,15 @@ function CreateListingPage() {
             changeRoomCount={changeRoomCount}
           />
 
+          <label>
+            <input
+              type="checkbox"
+              checked={!!policy}
+              onChange={e => setPolicy(e.target.checked ? emptyPolicy : undefined)}
+            />{' '}
+            Set a property-wide deposit and advance policy
+          </label>
+          {policy && <PolicyFields policy={policy} onChange={setPolicy} />}
           <section aria-label="Rooms" className="flex flex-col gap-4">
             <div>
               <h2 className="text-lg font-semibold tracking-tight">Rooms</h2>

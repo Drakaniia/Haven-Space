@@ -54,7 +54,7 @@ export async function createBootstrapAdmin(
   }
 
   const { firstName, lastName } = splitGoogleName(profile);
-  const userId = await createGoogleUserAccount(db, {
+  const created = await createGoogleUserAccount(db, {
     firstName,
     lastName,
     email,
@@ -67,11 +67,6 @@ export async function createBootstrapAdmin(
     boarderStatus: null,
     phoneNumber: null,
   });
-  const created = await findUserAccountById(db, userId);
-
-  if (!created) {
-    throw new Error('Unable to create the admin account');
-  }
 
   return created;
 }

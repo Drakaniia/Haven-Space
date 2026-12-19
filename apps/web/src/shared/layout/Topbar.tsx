@@ -146,7 +146,7 @@ export function Breadcrumbs() {
  */
 export function Topbar({ onOpenNav }: { onOpenNav?: () => void } = {}) {
   return (
-    <header className="chrome-topbar sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
+    <header className="chrome-topbar sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 px-4 sm:px-6 lg:pl-4 lg:pr-6">
       <div className="flex min-w-0 items-center gap-2">
         {onOpenNav ? (
           <button
@@ -173,7 +173,7 @@ export function Topbar({ onOpenNav }: { onOpenNav?: () => void } = {}) {
       </div>
       <span
         aria-hidden="true"
-        className="chrome-scroll-edge pointer-events-none absolute inset-x-0 top-full h-6"
+        className="chrome-scroll-edge pointer-events-none absolute inset-x-0 top-full h-2"
       />
     </header>
   );

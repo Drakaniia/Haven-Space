@@ -69,16 +69,18 @@ export async function confirmApplicationBooking(
   applicationId: number,
   paymentMethod: string
 ): Promise<void> {
-  await db
-    .update(applications)
-    .set({
-      status: 'confirmed',
-      payment_method: paymentMethod,
-      confirmed_at: sql`CURRENT_TIMESTAMP`,
-      updated_at: sql`CURRENT_TIMESTAMP`,
-    })
-    .where(eq(applications.id, applicationId));
-  await ensureDepositAccount(db, applicationId);
+  await db.transaction(async tx => {
+    await tx
+      .update(applications)
+      .set({
+        status: 'confirmed',
+        payment_method: paymentMethod,
+        confirmed_at: sql`CURRENT_TIMESTAMP`,
+        updated_at: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(applications.id, applicationId));
+    await ensureDepositAccount(tx as unknown as Database, applicationId);
+  });
 }
 
 export async function updateBoarderStatus(

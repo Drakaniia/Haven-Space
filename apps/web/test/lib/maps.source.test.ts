@@ -29,7 +29,7 @@ test('every location-enabled surface renders the shared location control', () =>
   }
 });
 
-test('the home hero map dialog is view-only: no control, no wiring, nothing to ask for a position', () => {
+test('the hero requests a position only through the opened dialog', () => {
   // Same reasoning the retired `/public-maps` page had: dropping any of these would silently
   // re-enable "use my location" on a page that must never ask for a position, so the absence is
   // asserted rather than assumed.
@@ -43,7 +43,7 @@ test('the home hero map dialog is view-only: no control, no wiring, nothing to a
   expect(source).not.toContain('url=');
   // It still renders the dialog, and opts into the view-only variant.
   expect(source).toContain('<MapModal');
-  expect(source).toContain('viewOnly');
+  expect(source).toMatch(/<MapModal[^>]*[\s\S]*?locateOnOpen/);
 });
 
 test('the view-only map body is the interactive one minus every geolocation piece', () => {
@@ -231,7 +231,9 @@ test('the map body only exists while the dialog is open', () => {
   // Structural guard, not cosmetic: with this gate removed, a remembered opt-in would run a
   // geolocation lookup as soon as the host page loads, before the dialog is ever opened. Both
   // bodies sit behind the same `open` gate — the view-only one just has nothing to run.
-  const gate = source.split('\n').find(line => line.includes('<MapModalBody'));
+  const gate = source
+    .slice(source.indexOf('{open ?'), source.indexOf('</Modal>'))
+    .replace(/\s+/g, ' ');
   expect(gate).toBeDefined();
   expect(gate).toContain('open ?');
   expect(gate).toContain('viewOnly ?');

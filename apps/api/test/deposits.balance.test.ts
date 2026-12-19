@@ -8,7 +8,12 @@ import {
   normalizeArrangement,
 } from '../src/features/deposits/repositories/balance';
 
-const entry = (category: string, entry_type: string, amount_cents: number, status = 'recorded') => ({
+const entry = (
+  category: string,
+  entry_type: string,
+  amount_cents: number,
+  status = 'recorded'
+) => ({
   category,
   entry_type,
   amount_cents,
@@ -16,6 +21,19 @@ const entry = (category: string, entry_type: string, amount_cents: number, statu
 });
 
 describe('deposit balances', () => {
+  it('keeps original receipts separate from subsequent corrections', () => {
+    const [deposit] = computeBalances([
+      entry('security_deposit', 'payment', 10000),
+      entry('security_deposit', 'adjustment_in', 3000),
+      entry('security_deposit', 'adjustment_out', 1000),
+    ]);
+    expect(deposit).toMatchObject({
+      original_cents: 10000,
+      adjustment_in_cents: 3000,
+      adjustment_out_cents: 1000,
+      remaining_cents: 12000,
+    });
+  });
   it('subtracts deductions, applications and refunds from payments', () => {
     const balances = computeBalances([
       entry('security_deposit', 'payment', 500000),
@@ -32,9 +50,9 @@ describe('deposit balances', () => {
       pending_refund_cents: 100000,
       refunded_cents: 50000,
       remaining_cents: 230000,
-      status: 'held',
+      status: 'pending_refund',
     });
-    expect(balances.find(b => b.category === 'advance_rent')!.status).toBe('cleared');
+    expect(balances.find(b => b.category === 'advance_rent')!.status).toBe('fully_applied');
   });
 
   it('ignores voided entries', () => {
@@ -65,20 +83,36 @@ describe('policy rules', () => {
   };
 
   it('flags amounts above the RA 9653 months limit', () => {
-    const policy = { arrangement: 'both' as const, security_deposit_cents: 900000, advance_rent_cents: 500000 };
+    const policy = {
+      arrangement: 'both' as const,
+      security_deposit_cents: 900000,
+      advance_rent_cents: 500000,
+    };
     expect(limitViolations(policy, limits, 400000)).toHaveLength(2);
     expect(limitViolations(policy, limits, 450000)).toHaveLength(1);
   });
 
   it('skips the check when disabled or no room is covered', () => {
-    const policy = { arrangement: 'both' as const, security_deposit_cents: 9e6, advance_rent_cents: 9e6 };
+    const policy = {
+      arrangement: 'both' as const,
+      security_deposit_cents: 9e6,
+      advance_rent_cents: 9e6,
+    };
     expect(limitViolations(policy, { ...limits, enforced: false }, 400000)).toEqual([]);
     expect(limitViolations(policy, limits, null)).toEqual([]);
   });
 
   it('zeroes amounts the arrangement does not use', () => {
     expect(
-      normalizeArrangement({ arrangement: 'security_deposit', security_deposit_cents: 5, advance_rent_cents: 9 })
-    ).toEqual({ arrangement: 'security_deposit', security_deposit_cents: 5, advance_rent_cents: 0 });
+      normalizeArrangement({
+        arrangement: 'security_deposit',
+        security_deposit_cents: 5,
+        advance_rent_cents: 9,
+      })
+    ).toEqual({
+      arrangement: 'security_deposit',
+      security_deposit_cents: 5,
+      advance_rent_cents: 0,
+    });
   });
 });

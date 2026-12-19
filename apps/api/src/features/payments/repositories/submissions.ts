@@ -1,3 +1,6 @@
+import { HttpError } from '../../../lib/http';
+import { ensureDepositAccount } from '../../deposits/repositories/accounts';
+import { appendLedgerEntry } from '../../deposits/repositories/ledger';
 import { and, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
 
 import { payments, paymentSubmissions, properties, rooms, users, type Database } from '../../../db';
@@ -86,6 +89,7 @@ export async function settleCharge(
   db: Database,
   chargeId: number,
   input: {
+    actorId?: number;
     paymentMethod: string;
     methodLabel?: string | null;
     reference: string;
@@ -93,7 +97,7 @@ export async function settleCharge(
     notes?: string | null;
   }
 ): Promise<void> {
-  await db
+  const [bill] = await db
     .update(payments)
     .set({
       status: 'paid',
@@ -108,7 +112,36 @@ export async function settleCharge(
         input.notes !== undefined && input.notes !== null ? input.notes : sql`${payments.notes}`,
       updated_at: sql`CURRENT_TIMESTAMP`,
     })
-    .where(eq(payments.id, chargeId));
+    .where(
+      and(
+        eq(payments.id, chargeId),
+        sql`${payments.status} IN ('pending','overdue','awaiting_verification')`
+      )
+    )
+    .returning();
+  if (!bill) throw new HttpError(409, 'Charge already settled');
+  if (!bill?.application_id || !['deposit', 'advance'].includes(bill.charge_type)) return;
+  await ensureDepositAccount(db, bill.application_id);
+  const actor = input.actorId ?? bill.landlord_id;
+  const result = await db.execute(sql`SELECT da.id,concat_ws(' ',u.first_name,u.last_name) AS name
+    FROM deposit_accounts da JOIN users u ON u.id=${actor} WHERE da.application_id=${bill.application_id}`);
+  const row = result.rows[0]!;
+  await appendLedgerEntry(
+    db,
+    Number(row.id),
+    {
+      category: bill.charge_type === 'deposit' ? 'security_deposit' : 'advance_rent',
+      entry_type: 'payment',
+      amount_cents: Math.round(bill.amount * 100),
+      entry_date: input.paidDate.slice(0, 10),
+      period_start: bill.period_start,
+      period_end: bill.period_end,
+      related_payment_id: chargeId,
+      description: 'Verified payment #' + chargeId,
+      idempotency_key: 'bill-' + chargeId,
+    },
+    { userId: actor, name: String(row.name) }
+  );
 }
 
 export async function findSubmissionForLandlord(

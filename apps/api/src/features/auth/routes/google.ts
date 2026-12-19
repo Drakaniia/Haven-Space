@@ -39,7 +39,7 @@ import {
   authErrorRedirect,
 } from './helpers.js';
 import { normalizeEmail, safeRedirectPath, stringField } from './helpers.js';
-import { verifyJwt } from '../../../lib/auth';
+import { signJwt, verifyJwt } from '../../../lib/auth';
 
 import {
   createGooglePendingToken,
@@ -151,6 +151,22 @@ export async function handleGoogleCallback(c: Context<{ Bindings: Env }>): Promi
         );
       }
 
+      if (
+        state.redirect === '/auth/verify-deletion' &&
+        user.role !== 'admin' &&
+        user.google_id &&
+        c.env.JWT_SECRET
+      ) {
+        const proof = await signJwt(
+          { type: 'delete_account', account: Number(user.id), google: user.google_id },
+          c.env.JWT_SECRET,
+          300
+        );
+        return redirectResponse(
+          new URL('/' + user.role + '/settings#deletion=' + proof, origin).toString(),
+          clearGoogleStateHeaders(c)
+        );
+      }
       const { accessToken, refreshToken } = await authTokens(user, c.env.JWT_SECRET);
       const formattedUser = await formatUserResponse(db, user);
       const redirectPath = resolvePostAuthPath(formattedUser, state?.redirect);
@@ -233,7 +249,7 @@ export async function handleGoogleComplete(c: Context<{ Bindings: Env }>): Promi
   const googleId = payload.googleId;
   const email = payload.email;
 
-  const complete = async (account: UserAccountRow): Promise<Response> => {
+  const complete = async (account: UserAccountRow, newlyCreated = false): Promise<Response> => {
     // The pending token only exists after Google verified `email`.
     const user = await withBootstrapAdmin(c.env, db, account, email);
 
@@ -245,7 +261,7 @@ export async function handleGoogleComplete(c: Context<{ Bindings: Env }>): Promi
     }
 
     const { accessToken, refreshToken } = await authTokens(user, c.env.JWT_SECRET);
-    const formattedUser = await formatUserResponse(db, user);
+    const formattedUser = await formatUserResponse(db, user, newlyCreated);
 
     return authResponse(
       c.env,
@@ -262,13 +278,14 @@ export async function handleGoogleComplete(c: Context<{ Bindings: Env }>): Promi
 
   // Already linked to this Google account (e.g. a replayed or reused pending
   // token): treat as a normal login and skip creation/linking.
-  const byGoogleId = await findUserAccountByGoogleId(db, googleId);
+  const [byGoogleId, byEmail] = await Promise.all([
+    findUserAccountByGoogleId(db, googleId),
+    findUserAccountByEmail(db, email),
+  ]);
 
   if (byGoogleId) {
     return await complete(byGoogleId);
   }
-
-  const byEmail = await findUserAccountByEmail(db, email);
 
   if (byEmail) {
     if (byEmail.google_id && byEmail.google_id !== googleId) {
@@ -319,7 +336,7 @@ export async function handleGoogleComplete(c: Context<{ Bindings: Env }>): Promi
     stringField(body, 'lastName') ||
     (typeof payload.lastName === 'string' && payload.lastName ? payload.lastName : 'User');
 
-  const userId = await createGoogleUserAccount(db, {
+  const created = await createGoogleUserAccount(db, {
     firstName,
     lastName,
     email,
@@ -335,7 +352,7 @@ export async function handleGoogleComplete(c: Context<{ Bindings: Env }>): Promi
 
   if (role === 'landlord') {
     await createLandlordProfile(db, {
-      userId,
+      userId: created.id,
       boardingHouseName: stringField(body, 'businessName'),
       boardingHouseDescription: stringField(body, 'businessDescription'),
       city: stringField(body, 'city'),
@@ -343,11 +360,5 @@ export async function handleGoogleComplete(c: Context<{ Bindings: Env }>): Promi
     });
   }
 
-  const created = await findUserAccountById(db, userId);
-
-  if (!created) {
-    return errorResponse(500, 'Unexpected Google signup error');
-  }
-
-  return await complete(created);
+  return await complete(created, true);
 }
