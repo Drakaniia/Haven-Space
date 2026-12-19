@@ -19,7 +19,7 @@ export function RestrictionBanner({
     <motion.div
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mb-6 rounded-2xl bg-warning-tint border border-warning-border p-4 shadow-sm"
+      className="mb-6 rounded-xl border border-warning-border bg-warning-tint p-4"
     >
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">

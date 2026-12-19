@@ -41,9 +41,9 @@ export function RoleShell({
         <Topbar onOpenNav={hasNav ? () => setNavOpen(true) : undefined} />
         <main
           id="main-content"
-          className="mx-2 mb-3 flex-1 rounded-3xl border border-border bg-surface px-3 pb-20 pt-5 sm:mx-4 sm:px-6 lg:ml-0 lg:px-8 lg:pt-8"
+          className="mx-2 mb-2 flex-1 rounded-2xl border border-border bg-surface px-4 pb-16 pt-5 shadow-card sm:mx-3 sm:mb-3 sm:px-6 lg:ml-0 lg:mr-3 lg:px-8 lg:pt-7"
         >
-          <div className="mx-auto max-w-[1240px]">
+          <div className="mx-auto max-w-[1280px]">
             <RestrictionBanner
               isIncomplete={onboardingIncomplete}
               isSkipped={onboardingSkipped}

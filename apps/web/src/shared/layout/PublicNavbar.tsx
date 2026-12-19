@@ -48,7 +48,7 @@ export function PublicNavbar() {
     >
       <nav
         aria-label="Main"
-        className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8"
+        className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8"
       >
         <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="Haven Space home">
           <img
@@ -88,7 +88,7 @@ export function PublicNavbar() {
               </Link>
               <Link
                 to="/auth/choose"
-                className="inline-flex h-9 items-center rounded-xl bg-primary-strong px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97]"
+                className="inline-flex h-9 items-center rounded-lg bg-primary-strong px-3.5 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.97]"
               >
                 Join Haven
               </Link>
@@ -100,7 +100,7 @@ export function PublicNavbar() {
             aria-expanded={menuOpen}
             aria-controls="public-mobile-menu"
             onClick={() => setMenuOpen(v => !v)}
-            className="-mr-2 flex h-10 w-10 items-center justify-center rounded-xl text-ink transition-colors hover:bg-subtle md:hidden"
+            className="-mr-1.5 flex h-9 w-9 items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle md:hidden"
           >
             <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none">
               {menuOpen ? (
@@ -133,7 +133,7 @@ export function PublicNavbar() {
               <li key={link.to}>
                 <Link
                   to={link.to}
-                  className="flex h-12 items-center rounded-xl px-3 text-base font-medium text-ink hover:bg-subtle"
+                  className="flex h-11 items-center rounded-lg px-3 text-base font-medium text-ink hover:bg-subtle"
                   activeProps={{ className: 'bg-mint !text-primary-dark' }}
                 >
                   {link.label}
@@ -144,7 +144,7 @@ export function PublicNavbar() {
               <li className="mt-2 border-t border-border pt-3">
                 <Link
                   to="/auth/login"
-                  className="flex h-12 items-center rounded-xl px-3 text-base font-semibold text-ink hover:bg-subtle"
+                  className="flex h-11 items-center rounded-lg px-3 text-base font-semibold text-ink hover:bg-subtle"
                 >
                   Log in
                 </Link>

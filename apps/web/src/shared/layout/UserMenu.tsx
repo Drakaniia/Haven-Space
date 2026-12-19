@@ -61,11 +61,13 @@ export function UserMenu() {
         aria-expanded={open}
         aria-label={`Account menu for ${fullName}`}
         onClick={() => setOpen(value => !value)}
-        className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-2.5 transition-colors ${
-          open ? 'border-border-strong bg-surface' : 'border-border bg-surface/70 hover:bg-surface'
+        className={`flex items-center gap-2 rounded-lg border py-1 pl-1 pr-2.5 transition-colors ${
+          open
+            ? 'border-border-strong bg-surface shadow-card'
+            : 'border-border bg-surface/80 hover:border-border-strong hover:bg-surface'
         }`}
       >
-        <Avatar user={user} size={30} />
+        <Avatar user={user} size={26} />
         <span className="hidden max-w-28 truncate text-sm font-semibold sm:inline">
           {user.first_name}
         </span>
@@ -79,9 +81,9 @@ export function UserMenu() {
       {open ? (
         <div
           role="menu"
-          className="menu-pop absolute right-0 z-40 mt-2 w-64 origin-top-right rounded-2xl border border-border bg-surface p-1.5 shadow-pop"
+          className="menu-pop absolute right-0 z-40 mt-1.5 w-64 origin-top-right rounded-xl border border-border bg-surface p-1.5 shadow-pop"
         >
-          <div className="mb-1 rounded-xl bg-cream px-3 py-3">
+          <div className="mb-1 rounded-lg border border-border/60 bg-subtle/60 px-3 py-2.5">
             <div className="flex items-center gap-3">
               <Avatar user={user} size={40} />
               <div className="min-w-0">
