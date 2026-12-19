@@ -258,6 +258,8 @@ export async function resolveDeposit(
       and(
         eq(payments.id, chargeId),
         eq(payments.charge_type, 'deposit'),
+        isNull(payments.deposit_resolution),
+        sql`NOT EXISTS (SELECT 1 FROM deposit_accounts da WHERE da.application_id=${payments.application_id})`,
         sql`${payments.property_id} IN (
           SELECT p.id FROM properties p
           WHERE p.deleted_at IS NULL AND ${accessiblePropertyCondition(landlordId, 'p')}

@@ -40,7 +40,8 @@ export type MapLocationState = {
  */
 export function useMapLocation({
   autoApply = true,
-}: { autoApply?: boolean } = {}): MapLocationState {
+  locateOnOpen = false,
+}: { autoApply?: boolean; locateOnOpen?: boolean } = {}): MapLocationState {
   const [status, setStatus] = useState<MapLocationStatus>('idle');
   const [coordinates, setCoordinates] = useState<UserCoordinates | null>(null);
   // Starts false so the server render and the first client render agree (no hydration mismatch);
@@ -62,8 +63,9 @@ export function useMapLocation({
   useEffect(() => {
     const canLocate = supportsGeolocation();
     setSupported(canLocate);
-    if (!canLocate || !autoApply || !hasLocationOptIn()) return;
+    if (!canLocate || !autoApply || (!locateOnOpen && !hasLocationOptIn())) return;
 
+    if (locateOnOpen) setStatus('locating');
     const id = ++requestId.current;
     getCurrentCoordinates()
       .then(next => {
@@ -72,9 +74,10 @@ export function useMapLocation({
         setStatus('active');
       })
       .catch(() => {
+        if (mounted.current && id === requestId.current) setStatus('idle');
         // Silent fall back to the default view (spec D6); the opt-in is left in place.
       });
-  }, [autoApply]);
+  }, [autoApply, locateOnOpen]);
 
   const useMyLocation = useCallback(() => {
     if (!supportsGeolocation()) return;

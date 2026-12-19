@@ -112,7 +112,7 @@ export function MapEmbed({
     if (!map.current) return;
     marker.current?.setLngLat([targetLng, targetLat]);
     map.current.flyTo({ center: [targetLng, targetLat], zoom: targetZoom });
-  }, [targetLat, targetLng, targetZoom]);
+  }, [ready, targetLat, targetLng, targetZoom]);
 
   useEffect(() => {
     const mapboxgl = mapbox.current;

@@ -1,3 +1,6 @@
+import { eligibility, deleteClearedAccount } from '../repositories/deletion';
+import { verifyJwt } from '../../../lib/auth';
+import { clearAuthResponse } from './shared';
 import { compare, hash } from 'bcryptjs';
 import type { Context, Hono } from 'hono';
 
@@ -185,6 +188,42 @@ async function handleUpdateNotificationPreferences(c: Context<{ Bindings: Env }>
 }
 
 export function registerProfileRoutes(routes: Hono<{ Bindings: Env }>) {
+  routes.get('/api/users/deletion', async c => {
+    const user = await requireUser(c);
+    if (user.role === 'admin')
+      return errorResponse(403, 'Admins cannot delete their accounts here');
+    return jsonResponse(await eligibility(requireDb(c.env), user));
+  });
+  routes.post('/api/users/deletion', async c => {
+    const db = requireDb(c.env);
+    const user = await requireUser(c);
+    if (user.role === 'admin')
+      return errorResponse(403, 'Admins cannot delete their accounts here');
+    const body = await readJsonObject(c.req.raw);
+    if (body.confirm !== true) return errorResponse(400, 'Confirm account deletion');
+    const credentials = await findPasswordUserById(db, user.user_id);
+    if (!credentials) return errorResponse(401, 'Sign in again');
+    const proof =
+      body.proof && typeof body.proof === 'string' && c.env.JWT_SECRET
+        ? await verifyJwt(body.proof, c.env.JWT_SECRET)
+        : null;
+    const google =
+      credentials.google_id &&
+      proof?.type === 'delete_account' &&
+      proof.account === user.user_id &&
+      proof.google === credentials.google_id;
+    if (
+      !google &&
+      !(
+        credentials.password_hash &&
+        typeof body.password === 'string' &&
+        (await compare(body.password, credentials.password_hash))
+      )
+    )
+      return errorResponse(403, 'Confirm your password or verify your Google account again');
+    await deleteClearedAccount(db, user, credentials);
+    return clearAuthResponse(c.env);
+  });
   routes.get('/api/users/profile', handleProfile);
   routes.put('/api/users/profile', handleUpdateProfile);
   routes.patch('/api/users/profile', handleUpdateProfile);

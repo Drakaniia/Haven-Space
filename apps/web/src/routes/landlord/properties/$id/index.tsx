@@ -8,6 +8,7 @@ import {
   RoomSummaryCard,
 } from '../../../../features/properties/components/PropertyOverview';
 import { PropertyPublicListing } from '../../../../features/properties/components/PropertyPublicListing';
+import { PolicyEditor } from '../../../../features/deposits/Policy';
 import { PropertyTabs } from '../../../../features/properties/components/PropertyTabs';
 import { PublicationToggle } from '../../../../features/properties/components/PublicationToggle';
 import { Button, buttonClasses } from '../../../../shared/ui/Button';
@@ -186,6 +187,7 @@ function PropertyDetailPage() {
         </Card>
       ) : null}
 
+      <PolicyEditor token={token!} id={detail.id} />
       <PropertyTabs propertyId={detail.id} active={tab} />
 
       {redirectingToRooms ? null : (

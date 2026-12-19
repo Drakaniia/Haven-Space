@@ -30,6 +30,7 @@ export const BOARDER_NAV: NavItem[] = [
     icon: 'announcement',
     group: 'Communication',
   },
+  { to: '/boarder/deposits', label: 'Deposits & advances', icon: 'banknotes', group: 'Payments' },
   { to: '/boarder/payments', label: 'Payments', icon: 'payment', group: 'Payments' },
   {
     to: '/boarder/payments/amenities',
@@ -82,6 +83,7 @@ export const LANDLORD_NAV: NavItem[] = [
   { to: '/landlord/applications', label: 'Applications', icon: 'application', group: 'Main' },
   { to: '/landlord/boarders', label: 'Tenants', icon: 'users', group: 'Main' },
   { to: '/landlord/messages', label: 'Messages', icon: 'chat', group: 'Communication' },
+  { to: '/landlord/deposits', label: 'Deposits & advances', icon: 'banknotes', group: 'Payments' },
   { to: '/landlord/payments', label: 'Payments', icon: 'payment', group: 'Payments' },
   {
     to: '/landlord/payments/amenities',

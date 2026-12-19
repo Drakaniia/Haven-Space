@@ -36,14 +36,14 @@ function maintenanceRequestId(metadata: unknown): number | null {
  * (spec `approve-leave-request` §4.6). Only routes the app can render are
  * accepted — an unknown string renders as plain text rather than a dead link.
  */
-function notificationRoute(metadata: unknown): '/boarder/tenancy' | null {
+function notificationRoute(metadata: unknown): '/boarder/tenancy' | '/boarder/deposits' | null {
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
     return null;
   }
 
   const route = (metadata as Record<string, unknown>).route;
 
-  return route === '/boarder/tenancy' ? route : null;
+  return route === '/boarder/tenancy' || route === '/boarder/deposits' ? route : null;
 }
 
 export function NotificationBell() {
@@ -116,7 +116,7 @@ export function NotificationBell() {
   const unreadCount = unread.data?.data.unread_count ?? 0;
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="sm:relative">
       <button
         type="button"
         aria-label={`Notifications${unreadCount ? ` (${unreadCount} unread)` : ''}`}
@@ -151,9 +151,9 @@ export function NotificationBell() {
         <div
           role="dialog"
           aria-label="Notifications"
-          className="menu-pop absolute -right-12 z-40 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-surface shadow-pop sm:right-0"
+          className="menu-pop absolute inset-x-4 top-full z-40 sm:left-auto sm:mt-2 sm:w-96 overflow-hidden rounded-2xl border border-border bg-surface shadow-pop sm:right-0"
         >
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between border-b border-border px-4 py-3">
             <p className="font-display text-lg font-medium tracking-[-0.01em] text-ink">
               Notifications
             </p>
@@ -174,7 +174,7 @@ export function NotificationBell() {
           ) : list.error ? (
             <p className="px-4 py-6 text-center text-sm text-error-ink">{list.error.message}</p>
           ) : list.data && list.data.data.length > 0 ? (
-            <ul className="max-h-[26rem] divide-y divide-border overflow-y-auto overscroll-contain">
+            <ul className="max-h-[min(26rem,calc(100dvh-9rem))] divide-y divide-border overflow-y-auto overscroll-contain">
               {list.data.data.map(notification => {
                 const invitationId =
                   notification.type === 'property_invitation'

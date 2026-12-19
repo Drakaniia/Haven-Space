@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 
 import type {
+  UnlinkedPayment,
   DepositAccountDetail,
   DepositAccountSummary,
   DepositLedgerEntry,
@@ -16,17 +17,21 @@ import { getDepositSettlement } from './settlement';
  * copied into `policy_snapshot` so later policy edits never reach an existing tenancy.
  * Idempotent: the unique index on `application_id` makes a repeat call a no-op.
  */
-export async function ensureDepositAccount(db: Database, applicationId: number): Promise<void> {
+export async function ensureDepositAccount(
+  db: Database,
+  applicationId: number,
+  snapshot = true
+): Promise<void> {
   await db.execute(sql`
     INSERT INTO deposit_accounts
       (application_id, boarder_id, landlord_id, property_id, room_id, policy_snapshot, policy_version)
     SELECT app.id, app.boarder_id, p.landlord_id, p.id, app.room_id,
-      COALESCE(to_jsonb(dp) - 'id' - 'created_at' - 'updated_at' - 'updated_by', '{}'::jsonb),
+      COALESCE(to_jsonb(dp) - 'id' - 'created_at' - 'updated_at' - 'updated_by', '{}'::jsonb) || jsonb_build_object('rent_cents',round(r.price*100)),
       COALESCE(dp.version, 0)
     FROM applications app
     JOIN rooms r ON r.id = app.room_id
     JOIN properties p ON p.id = r.property_id
-    LEFT JOIN deposit_policies dp ON dp.property_id = p.id
+    LEFT JOIN deposit_policies dp ON dp.property_id = p.id AND ${snapshot}
     WHERE app.id = ${applicationId}
     ON CONFLICT (application_id) DO NOTHING
   `);
@@ -99,10 +104,12 @@ export function listBoarderAccounts(db: Database, boarderId: number) {
 export async function getAccountDetail(
   db: Database,
   accountId: number,
-  access: { landlordId: number } | { boarderId: number }
+  access: { landlordId: number } | { boarderId: number } | { admin: true }
 ): Promise<DepositAccountDetail | null> {
   const who =
-    'landlordId' in access
+    'admin' in access
+      ? sql`true`
+      : 'landlordId' in access
       ? accessiblePropertyCondition(access.landlordId, 'p')
       : sql`da.boarder_id = ${access.boarderId}`;
   const [account] = await selectAccounts(db, sql`da.id = ${accountId} AND ${who}`);
@@ -118,7 +125,12 @@ export async function getAccountDetail(
     `)
   ).rows as unknown as DepositLedgerEntry[];
 
-  return { ...account, entries, settlement: await getDepositSettlement(db, accountId) };
+  const bills = (
+    await db.execute(sql`SELECT id,charge_type,round((amount+COALESCE(late_fee,0))*100)::int AS amount_cents,
+    period_start,period_end FROM payments WHERE application_id=${account.application_id} AND status IN ('pending','overdue')
+    AND charge_type NOT IN ('deposit','advance') ORDER BY due_date`)
+  ).rows as unknown as DepositAccountDetail['bills'];
+  return { ...account, bills, entries, settlement: await getDepositSettlement(db, accountId) };
 }
 
 /** True when the landlord owns the account's property or has shared access to it. */
@@ -133,4 +145,25 @@ export async function landlordCanAccessAccount(
     WHERE da.id = ${accountId} AND ${accessiblePropertyCondition(landlordId, 'p')}
   `);
   return result.rows.length > 0;
+}
+
+export async function unlinkedPayments(
+  db: Database,
+  access: { landlordId: number } | { boarderId: number },
+  billId?: number
+) {
+  const scope =
+    'landlordId' in access
+      ? accessiblePropertyCondition(access.landlordId, 'p')
+      : sql`pay.boarder_id=${access.boarderId}`;
+  const rows =
+    await db.execute(sql`SELECT pay.id,pay.application_id,concat_ws(' ',u.first_name,u.last_name) AS boarder_name,p.title AS property_name,
+ round(pay.amount*100)::int AS amount_cents, pay.charge_type, to_char(pay.paid_date AT TIME ZONE 'Asia/Manila','YYYY-MM-DD') AS paid_date,
+ pay.period_start,pay.period_end,pay.deposit_resolution
+ FROM payments pay JOIN applications app ON app.id=pay.application_id AND app.boarder_id=pay.boarder_id
+ JOIN rooms r ON r.id=app.room_id JOIN properties p ON p.id=r.property_id AND p.id=pay.property_id
+ JOIN users u ON u.id=pay.boarder_id WHERE ${scope} AND pay.status='paid' AND pay.charge_type IN ('deposit','advance')
+ AND NOT EXISTS (SELECT FROM deposit_ledger_entries e WHERE e.related_payment_id=pay.id AND e.entry_type='payment')
+ ${billId ? sql`AND pay.id=${billId}` : sql``} ORDER BY pay.id`);
+  return rows.rows as unknown as UnlinkedPayment[];
 }

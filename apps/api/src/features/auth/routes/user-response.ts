@@ -1,7 +1,7 @@
 import type { Database } from '../../../db';
 import { determineBoarderStatus, type UserAccountRow } from '../../users/repositories';
 
-export async function formatUserResponse(db: Database, user: UserAccountRow) {
+export async function formatUserResponse(db: Database, user: UserAccountRow, newlyCreated = false) {
   const response: Record<string, unknown> = {
     id: Number(user.id),
     user_id: Number(user.id),
@@ -23,7 +23,9 @@ export async function formatUserResponse(db: Database, user: UserAccountRow) {
   };
 
   if (user.role === 'boarder') {
-    response.boarder_status = await determineBoarderStatus(db, Number(user.id));
+    response.boarder_status = newlyCreated
+      ? 'new'
+      : await determineBoarderStatus(db, Number(user.id));
   }
 
   return response;

@@ -61,23 +61,26 @@ export function registerSubmissionRoutes(router: Hono<{ Bindings: Env }>) {
 
     const paidDate = manilaDateFromSql(submission.created_at);
 
-    await updateSubmissionDecision(db, submissionId, {
-      status: 'verified',
-      verifiedBy: user.user_id,
+    await db.transaction(async tx => {
+      const writer = tx as unknown as typeof db;
+      await updateSubmissionDecision(writer, submissionId, {
+        status: 'verified',
+        verifiedBy: user.user_id,
+      });
+      await settleCharge(writer, Number(submission.payment_id), {
+        actorId: user.user_id,
+        paymentMethod: submission.payment_method,
+        methodLabel: submission.payment_method_label ?? null,
+        reference: submission.reference_number,
+        paidDate,
+      });
+      await notifyBoarderOfDecision(writer, {
+        boarderId: Number(submission.boarder_id),
+        chargeId: Number(submission.payment_id),
+        total: roundMoney(Number(submission.amount ?? 0)),
+        approved: true,
+      });
     });
-    await settleCharge(db, Number(submission.payment_id), {
-      paymentMethod: submission.payment_method,
-      methodLabel: submission.payment_method_label ?? null,
-      reference: submission.reference_number,
-      paidDate,
-    });
-    await notifyBoarderOfDecision(db, {
-      boarderId: Number(submission.boarder_id),
-      chargeId: Number(submission.payment_id),
-      total: roundMoney(Number(submission.amount ?? 0)),
-      approved: true,
-    });
-
     let nextDueDate: string | null = null;
     const applicationId = Number(submission.application_id ?? 0);
 

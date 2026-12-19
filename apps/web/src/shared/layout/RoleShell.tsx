@@ -39,7 +39,10 @@ export function RoleShell({
       {hasNav && <Sidebar nav={nav} mobileOpen={navOpen} onMobileClose={closeNav} />}
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onOpenNav={hasNav ? () => setNavOpen(true) : undefined} />
-        <main id="main-content" className="flex-1 px-4 pb-20 pt-6 sm:px-6 lg:px-10 lg:pt-8">
+        <main
+          id="main-content"
+          className="mx-2 mb-3 flex-1 rounded-3xl border border-border bg-surface px-3 pb-20 pt-5 sm:mx-4 sm:px-6 lg:ml-0 lg:px-8 lg:pt-8"
+        >
           <div className="mx-auto max-w-[1240px]">
             <RestrictionBanner
               isIncomplete={onboardingIncomplete}

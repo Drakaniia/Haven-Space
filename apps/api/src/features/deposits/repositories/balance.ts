@@ -1,3 +1,4 @@
+import { HttpError } from '../../../lib/http';
 import {
   DEPOSIT_CATEGORIES,
   type DepositArrangement,
@@ -20,9 +21,9 @@ export interface LedgerLike {
   status: string;
 }
 
-export class DepositError extends Error {
-  constructor(public status: number, message: string, public code = 'invalid_deposit') {
-    super(message);
+export class DepositError extends HttpError {
+  constructor(status: number, message: string, code = 'invalid_deposit') {
+    super(status, message, { code });
   }
 }
 
@@ -33,6 +34,8 @@ export function computeBalances(entries: readonly LedgerLike[]): DepositCategory
     const balance: DepositCategoryBalance = {
       category,
       original_cents: 0,
+      adjustment_in_cents: 0,
+      adjustment_out_cents: 0,
       applied_cents: 0,
       deducted_cents: 0,
       refunded_cents: 0,
@@ -40,30 +43,43 @@ export function computeBalances(entries: readonly LedgerLike[]): DepositCategory
       remaining_cents: 0,
       status: 'none',
     };
-    let adjustedOut = 0;
 
     for (const e of entries) {
       if (e.category !== category || (e.status as DepositEntryStatus) === 'voided') continue;
       const type = e.entry_type as DepositEntryType;
-      if (CREDITS.includes(type)) balance.original_cents += e.amount_cents;
+      if (type === 'payment') balance.original_cents += e.amount_cents;
+      else if (type === 'adjustment_in') balance.adjustment_in_cents += e.amount_cents;
       else if (type === 'application') balance.applied_cents += e.amount_cents;
       else if (type === 'deduction') balance.deducted_cents += e.amount_cents;
-      else if (type === 'adjustment_out') adjustedOut += e.amount_cents;
+      else if (type === 'adjustment_out') balance.adjustment_out_cents += e.amount_cents;
       else if (type === 'refund') {
-        if (e.status === 'pending') balance.pending_refund_cents += e.amount_cents;
+        if (e.status !== 'completed') balance.pending_refund_cents += e.amount_cents;
         else balance.refunded_cents += e.amount_cents;
       }
     }
 
     balance.remaining_cents =
-      balance.original_cents -
+      balance.original_cents +
+      balance.adjustment_in_cents -
       balance.applied_cents -
       balance.deducted_cents -
       balance.refunded_cents -
       balance.pending_refund_cents -
-      adjustedOut;
-    balance.status =
-      balance.original_cents === 0 ? 'none' : balance.remaining_cents > 0 ? 'held' : 'cleared';
+      balance.adjustment_out_cents;
+    const available = balance.remaining_cents > 0;
+    if (balance.original_cents || balance.adjustment_in_cents)
+      balance.status = category === 'advance_rent' ? 'unused' : 'held';
+    if (balance.applied_cents) balance.status = available ? 'partially_applied' : 'fully_applied';
+    if (balance.deducted_cents || balance.adjustment_out_cents)
+      balance.status = available ? 'partially_deducted' : 'cleared';
+    if (balance.refunded_cents)
+      balance.status =
+        balance.refunded_cents === balance.original_cents + balance.adjustment_in_cents
+          ? 'fully_refunded'
+          : 'partially_refunded';
+    if (balance.pending_refund_cents) balance.status = 'pending_refund';
+    if (entries.some(e => e.category === category && e.status === 'disputed'))
+      balance.status = 'disputed';
     return balance;
   });
 }
@@ -75,7 +91,7 @@ export function assertEntryFits(
   entryType: DepositEntryType,
   amountCents: number
 ): void {
-  if (!Number.isInteger(amountCents) || amountCents <= 0) {
+  if (!Number.isInteger(amountCents) || amountCents <= 0 || amountCents > 2147483647) {
     throw new DepositError(400, 'Enter an amount greater than zero');
   }
   if (CREDITS.includes(entryType)) return;

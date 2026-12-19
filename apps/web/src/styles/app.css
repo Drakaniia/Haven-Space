@@ -231,7 +231,7 @@ table,
 }
 
 .chrome-sidebar {
-  background-color: rgb(255 253 248 / 0.92);
+  background-color: var(--color-cream);
   backdrop-filter: blur(24px) saturate(140%);
   -webkit-backdrop-filter: blur(24px) saturate(140%);
 }

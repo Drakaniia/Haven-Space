@@ -88,12 +88,27 @@ export interface DepositLedgerEntry {
 export interface DepositCategoryBalance {
   category: DepositCategory;
   original_cents: number;
+  adjustment_in_cents: number;
+  adjustment_out_cents: number;
   applied_cents: number;
   deducted_cents: number;
   refunded_cents: number;
   pending_refund_cents: number;
   remaining_cents: number;
   status: string;
+}
+
+export interface UnlinkedPayment {
+  id: number;
+  application_id: number;
+  boarder_name: string;
+  property_name: string;
+  amount_cents: number;
+  charge_type: 'deposit' | 'advance';
+  paid_date: string;
+  period_start: string | null;
+  period_end: string | null;
+  deposit_resolution: string | null;
 }
 
 export interface DepositAccountSummary {
@@ -110,6 +125,13 @@ export interface DepositAccountSummary {
 }
 
 export interface DepositAccountDetail extends DepositAccountSummary {
+  bills: {
+    id: number;
+    charge_type: string;
+    amount_cents: number;
+    period_start: string | null;
+    period_end: string | null;
+  }[];
   entries: DepositLedgerEntry[];
   settlement: DepositSettlement | null;
 }
@@ -129,7 +151,7 @@ export interface DepositSettlement {
 
 export interface DepositEntryInput {
   category: DepositCategory;
-  entry_type: Exclude<DepositEntryType, 'payment'>;
+  entry_type: DepositEntryType;
   amount_cents: number;
   entry_date: string;
   description: string;

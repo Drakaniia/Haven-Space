@@ -1,6 +1,13 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 
-import { applications, payments, properties, rooms, type Database } from '../../../db';
+import {
+  depositAccounts,
+  applications,
+  payments,
+  properties,
+  rooms,
+  type Database,
+} from '../../../db';
 import {
   DEFAULT_HORIZON_MONTHS,
   addMonthsClamped,
@@ -82,12 +89,15 @@ export async function findScheduleInput(
       room_id: applications.room_id,
       property_id: rooms.property_id,
       room_price: rooms.price,
-      room_deposit: rooms.deposit,
-      property_advance: properties.advance,
-      advance_amount: sql<number>`COALESCE(${applications.advance_amount}, 0)`,
+      room_deposit: sql<number>`COALESCE((${depositAccounts.policy_snapshot}->>'security_deposit_cents')::numeric/100,${rooms.deposit})`,
+      property_advance: sql<
+        string | null
+      >`CASE WHEN ${depositAccounts.policy_version}>0 THEN NULL ELSE ${properties.advance} END`,
+      advance_amount: sql<number>`COALESCE((${depositAccounts.policy_snapshot}->>'advance_rent_cents')::numeric/100,${applications.advance_amount}, 0)`,
       start_date: sql<string>`COALESCE(${applications.confirmed_at}, ${applications.created_at})`,
     })
     .from(applications)
+    .leftJoin(depositAccounts, eq(depositAccounts.application_id, applications.id))
     .innerJoin(rooms, eq(applications.room_id, rooms.id))
     .innerJoin(properties, eq(rooms.property_id, properties.id))
     .where(
@@ -148,6 +158,8 @@ export async function generateScheduleForApplication(
     created += await insertCharge(db, {
       ...base,
       chargeType: 'advance',
+      periodStart: anchor,
+      periodEnd: firstDue,
       amount: advance,
       dueDate: anchor,
       description: 'Advance payment',

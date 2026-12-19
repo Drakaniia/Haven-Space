@@ -6,6 +6,7 @@ import type {
   CreateLandlordProfileInput,
   CreateUserInput,
   GoogleIdentityInput,
+  UserAccountRow,
 } from './types';
 
 function requireInsertedId(row: { id: number } | undefined, label: string): number {
@@ -41,7 +42,7 @@ export async function createUserAccount(db: Database, input: CreateUserInput): P
 export async function createGoogleUserAccount(
   db: Database,
   input: CreateGoogleUserInput
-): Promise<number> {
+): Promise<UserAccountRow> {
   const [row] = await db
     .insert(users)
     .values({
@@ -59,9 +60,10 @@ export async function createGoogleUserAccount(
       avatar_url: input.googlePicture,
       phone_number: input.phoneNumber,
     })
-    .returning({ id: users.id });
+    .returning();
 
-  return requireInsertedId(row, 'Google user');
+  requireInsertedId(row, 'Google user');
+  return { ...row!, role: input.role };
 }
 
 export async function updateGoogleIdentity(
