@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 24 24" fill="none" class="injected-svg" data-src="https://cdn.hugeicons.com/icons/wifi-01-solid-standard.svg?v=1.0.0" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" color="#000000">
-<path fill-rule="evenodd" clip-rule="evenodd" d="M12 12C13.6985 12 15.4771 12.5629 16.7071 13.7929C17.0976 14.1834 17.0976 14.8166 16.7071 15.2071C16.3166 15.5976 15.6834 15.5976 15.2929 15.2071C14.5229 14.4371 13.3015 14 12 14C10.6985 14 9.47713 14.4371 8.70711 15.2071C8.31658 15.5976 7.68342 15.5976 7.29289 15.2071C6.90237 14.8166 6.90237 14.1834 7.29289 13.7929C8.52287 12.5629 10.3015 12 12 12Z" fill="#000000"></path>
-<path fill-rule="evenodd" clip-rule="evenodd" d="M4.85984 10.7318C9.21914 7.09903 15.0058 7.07336 19.1626 10.751C19.5763 11.117 19.6149 11.749 19.249 12.1626C18.883 12.5763 18.251 12.6149 17.8374 12.249C14.459 9.25997 9.78091 9.2343 6.14021 12.2682C5.71593 12.6218 5.08537 12.5645 4.7318 12.1402C4.37824 11.7159 4.43556 11.0853 4.85984 10.7318Z" fill="#000000"></path>
-<path fill-rule="evenodd" clip-rule="evenodd" d="M12 3.5C15.695 3.49998 19.3379 4.94312 22.6452 7.73585C23.0672 8.09217 23.1204 8.72309 22.7641 9.14506C22.4077 9.56703 21.7768 9.62024 21.3548 9.26393C18.3463 6.72345 15.1472 5.49999 12 5.5C8.85288 5.50001 5.65374 6.7235 2.6452 9.26403C2.22324 9.62035 1.59231 9.56714 1.23599 9.14518C0.879668 8.72322 0.93288 8.09229 1.35484 7.73597C4.6621 4.94319 8.30506 3.50002 12 3.5Z" fill="#000000"></path>
-<path fill-rule="evenodd" clip-rule="evenodd" d="M9.75 18C9.75 16.7574 10.7574 15.75 12 15.75C13.2426 15.75 14.25 16.7574 14.25 18C14.25 19.2426 13.2426 20.25 12 20.25C10.7574 20.25 9.75 19.2426 9.75 18Z" fill="#000000"></path>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img" color="#464646">
+<path d="M3.2 9.4a13 13 0 0 1 17.6 0" stroke="#464646" stroke-opacity="0.38" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M6.4 12.8a8.4 8.4 0 0 1 11.2 0" stroke="#464646" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M9.6 16.1a3.8 3.8 0 0 1 4.8 0" stroke="#464646" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="12" cy="19.2" r="1.4" fill="#464646"/>
 </svg>
