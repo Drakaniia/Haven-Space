@@ -25,7 +25,7 @@ export function RestrictionBanner({
         <div className="flex items-center gap-3">
           {/* A stronger tint than the banner it sits on — the same token twice would make the disc vanish. */}
           <div className="rounded-full bg-warning-border p-2 text-warning-ink">
-            <Icon name="flag" className="h-5 w-5" />
+            <Icon name="alert" className="h-5 w-5" />
           </div>
           <div>
             <h3 className="text-sm font-semibold text-warning-ink">Complete your profile</h3>
