@@ -38,8 +38,8 @@ export const BOARDER_NAV: NavItem[] = [
     icon: 'sparkles',
     group: 'Payments',
   },
-  { to: '/boarder/payments/bills', label: 'My Bills', icon: 'banknotes', group: 'Payments' },
-  { to: '/boarder/maintenance', label: 'Maintenance', icon: 'kitchen', group: 'Info' },
+  { to: '/boarder/payments/bills', label: 'My Bills', icon: 'receipt', group: 'Payments' },
+  { to: '/boarder/maintenance', label: 'Maintenance', icon: 'wrench', group: 'Info' },
   { to: '/boarder/house-rules', label: 'House Rules', icon: 'book', group: 'Info' },
   { to: '/boarder/settings', label: 'Settings', icon: 'settings', group: 'Account' },
 ];
@@ -79,7 +79,7 @@ export const LANDLORD_NAV: NavItem[] = [
   { to: '/landlord/properties', label: 'Properties', icon: 'buildingOffice', group: 'Main' },
   { to: '/landlord/maps', label: 'Map View', icon: 'map', group: 'Main' },
   { to: BROWSE_LISTINGS_PATH, label: 'Find a Room', icon: 'search', group: 'Main' },
-  { to: '/landlord/invitations', label: 'Invitations', icon: 'document', group: 'Main' },
+  { to: '/landlord/invitations', label: 'Invitations', icon: 'envelope', group: 'Main' },
   { to: '/landlord/applications', label: 'Applications', icon: 'application', group: 'Main' },
   { to: '/landlord/boarders', label: 'Tenants', icon: 'users', group: 'Main' },
   { to: '/landlord/messages', label: 'Messages', icon: 'chat', group: 'Communication' },
@@ -91,17 +91,17 @@ export const LANDLORD_NAV: NavItem[] = [
     icon: 'sparkles',
     group: 'Payments',
   },
-  { to: '/landlord/payments/bills', label: 'Utility Bills', icon: 'banknotes', group: 'Payments' },
+  { to: '/landlord/payments/bills', label: 'Utility Bills', icon: 'receipt', group: 'Payments' },
   {
     to: '/landlord/announcements',
     label: 'Announcements',
     icon: 'announcement',
     group: 'Communication',
   },
-  { to: '/landlord/maintenance', label: 'Maintenance', icon: 'kitchen', group: 'Management' },
+  { to: '/landlord/maintenance', label: 'Maintenance', icon: 'wrench', group: 'Management' },
   { to: '/landlord/calendar', label: 'Calendar', icon: 'calendar', group: 'Management' },
   { to: '/landlord/activity', label: 'Activity', icon: 'analytics', group: 'Management' },
-  { to: '/landlord/pricing', label: 'Pricing', icon: 'flag', group: 'Management' },
+  { to: '/landlord/pricing', label: 'Pricing', icon: 'tag', group: 'Management' },
   { to: '/landlord/settings', label: 'Settings', icon: 'settings', group: 'Account' },
 ];
 
@@ -161,7 +161,7 @@ export const ADMIN_NAV: (NavItem & { search: { tab: AdminSectionKey } })[] = [
   {
     to: '/admin',
     label: 'Properties',
-    icon: 'list',
+    icon: 'buildingOffice',
     group: 'Operations',
     search: { tab: 'properties' },
   },
@@ -189,7 +189,7 @@ export const ADMIN_NAV: (NavItem & { search: { tab: AdminSectionKey } })[] = [
   {
     to: '/admin',
     label: 'Property Access',
-    icon: 'users',
+    icon: 'key',
     group: 'Access & audit',
     search: { tab: 'property-access' },
   },

@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { buttonClasses } from '../../../shared/ui/Button';
 import { useAuth } from '../../auth/auth-context';
-import { setStoredAuth } from '../../auth/auth-store';
-import { uploadAvatar } from '../../settings/account.api';
+import { syncAuthUserAvatar, uploadAvatar } from '../../settings/account.api';
+import { AvatarCropModal } from '../../settings/components/AvatarCropModal';
 
 /**
  * Upload button for the roommate profile photo. The roommate profile has no photo of
@@ -19,40 +20,52 @@ export function ProfilePhotoUpload({
 }) {
   const { token } = useAuth();
   const queryClient = useQueryClient();
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const upload = useMutation({
     mutationFn: (file: File) => uploadAvatar(token!, file),
     onSuccess: data => {
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
-      // Keeps the navbar avatar in sync, as the Settings upload does.
-      if (data.user) setStoredAuth(token!, undefined, data.user);
-      onUploaded(data.avatar_url ?? data.user?.avatar_url ?? null);
+      const updatedUser = syncAuthUserAvatar(token!, data);
+      setPendingFile(null);
+      onUploaded(data.avatar_url ?? updatedUser?.avatar_url ?? null);
     },
     onError,
   });
 
   return (
-    <label
-      className={buttonClasses({
-        variant: 'outline',
-        size: 'sm',
-        className: `cursor-pointer focus-within:ring-2 focus-within:ring-primary/40 ${
-          upload.isPending ? 'pointer-events-none opacity-55' : ''
-        }`,
-      })}
-    >
-      {upload.isPending ? 'Uploading…' : hasPhoto ? 'Change photo' : 'Upload photo'}
-      <input
-        type="file"
-        accept="image/*"
-        className="sr-only"
-        disabled={upload.isPending}
-        onChange={event => {
-          const file = event.target.files?.[0];
-          // Clear so picking the same file again still fires a change.
-          event.target.value = '';
-          if (file) upload.mutate(file);
+    <>
+      <label
+        className={buttonClasses({
+          variant: 'outline',
+          size: 'sm',
+          className: `cursor-pointer focus-within:ring-2 focus-within:ring-primary/40 ${
+            upload.isPending ? 'pointer-events-none opacity-55' : ''
+          }`,
+        })}
+      >
+        {upload.isPending ? 'Uploading…' : hasPhoto ? 'Change photo' : 'Upload photo'}
+        <input
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          disabled={upload.isPending}
+          onChange={event => {
+            const file = event.target.files?.[0];
+            // Clear so picking the same file again still fires a change.
+            event.target.value = '';
+            if (file) setPendingFile(file);
+          }}
+        />
+      </label>
+
+      <AvatarCropModal
+        file={pendingFile}
+        isUploading={upload.isPending}
+        onCancel={() => {
+          if (!upload.isPending) setPendingFile(null);
         }}
+        onConfirm={cropped => upload.mutate(cropped)}
       />
-    </label>
+    </>
   );
 }

@@ -69,7 +69,7 @@ export function OverviewSection({ token }: { token: string }) {
         {
           key: 'moderation',
           tab: 'properties',
-          icon: 'list',
+          icon: 'buildingOffice',
           title: 'Listings awaiting review',
           description: 'New or edited listings that are not live until approved.',
           count: counts.properties_pending_moderation,

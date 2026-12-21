@@ -5,8 +5,10 @@ import { Protected } from '../../features/auth/components/Protected';
 import { RoleShell } from '../../shared/layout/RoleShell';
 import { DeleteAccount } from '../../features/deposits/DeleteAccount';
 import { AccountSecurityCard } from '../../features/settings/components/AccountSecurityCard';
+import { AvatarCropModal } from '../../features/settings/components/AvatarCropModal';
 import { NotificationPreferencesCard } from '../../features/settings/components/NotificationPreferencesCard';
 import { SettingsSection } from '../../features/settings/components/SettingsSection';
+import { Avatar } from '../../shared/ui/Avatar';
 import { Button } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
 import { ErrorState } from '../../shared/ui/ErrorState';
@@ -16,7 +18,12 @@ import { PageHeader } from '../../shared/ui/PageHeader';
 import { Spinner } from '../../shared/ui/Spinner';
 import { ToastStack, useToasts } from '../../shared/ui/Toast';
 import { ApiRequestError } from '../../shared/api/http';
-import { getProfile, updateProfile, uploadAvatar } from '../../features/settings/account.api';
+import {
+  getProfile,
+  syncAuthUserAvatar,
+  updateProfile,
+  uploadAvatar,
+} from '../../features/settings/account.api';
 import { useAuth } from '../../features/auth/auth-context';
 import { setStoredAuth } from '../../features/auth/auth-store';
 import { useBoarderNav } from '../../features/boarder/use-boarder-nav';
@@ -37,6 +44,7 @@ function SettingsPage() {
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
   const firstNameRef = useRef<HTMLInputElement>(null);
   const { toasts, push, dismiss } = useToasts();
 
@@ -81,8 +89,14 @@ function SettingsPage() {
   const avatar = useMutation({
     mutationFn: (file: File) => uploadAvatar(token!, file),
     onSuccess: data => {
+      const updatedUser = syncAuthUserAvatar(token!, data);
+      if (updatedUser) {
+        queryClient.setQueryData(['profile'], (prev: typeof profile.data) =>
+          prev ? { ...prev, user: { ...prev.user, ...updatedUser } } : prev
+        );
+      }
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
-      if (data.user) setStoredAuth(token!, undefined, data.user);
+      setPendingAvatarFile(null);
       push({ tone: 'success', message: 'Avatar updated.' });
     },
     onError: err =>
@@ -178,27 +192,42 @@ function SettingsPage() {
                 <h3 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
                   <Icon name="photo" size={20} /> Profile picture
                 </h3>
-                <div className="mt-4 flex items-center gap-3">
-                  <label className="cursor-pointer rounded-full border border-border-strong px-4 py-2 text-sm font-medium transition-all duration-100 ease-out hover:bg-subtle active:scale-[0.97]">
-                    Choose an image
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      disabled={avatar.isPending}
-                      onChange={e => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          setError(null);
-                          avatar.mutate(file);
-                        }
-                      }}
-                    />
-                  </label>
-                  {avatar.isPending ? (
-                    <span className="text-sm text-gray-ink">Uploading…</span>
-                  ) : null}
+                <div className="mt-4 flex items-center gap-4">
+                  <Avatar user={profile.data.user} size={64} />
+                  <div className="flex items-center gap-3">
+                    <label className="cursor-pointer rounded-full border border-border-strong px-4 py-2 text-sm font-medium transition-all duration-100 ease-out hover:bg-subtle active:scale-[0.97]">
+                      Choose an image
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        disabled={avatar.isPending}
+                        onChange={e => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (file) {
+                            setError(null);
+                            setPendingAvatarFile(file);
+                          }
+                        }}
+                      />
+                    </label>
+                    {avatar.isPending ? (
+                      <span className="text-sm text-gray-ink">Uploading…</span>
+                    ) : null}
+                  </div>
                 </div>
+                <AvatarCropModal
+                  file={pendingAvatarFile}
+                  isUploading={avatar.isPending}
+                  onCancel={() => {
+                    if (!avatar.isPending) setPendingAvatarFile(null);
+                  }}
+                  onConfirm={cropped => {
+                    setError(null);
+                    avatar.mutate(cropped);
+                  }}
+                />
               </Card>
             </SettingsSection>
 

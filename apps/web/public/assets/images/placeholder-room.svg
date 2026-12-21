@@ -1,32 +1,100 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
-  <!-- Background -->
-  <rect width="400" height="300" fill="#f3f4f6"/>
-  
-  <!-- House illustration -->
-  <g transform="translate(100, 80)">
-    <!-- Roof -->
-    <path d="M 100 20 L 200 80 L 200 90 L 0 90 L 0 80 Z" fill="#6b7280"/>
-    
-    <!-- Main building -->
-    <rect x="20" y="90" width="160" height="120" fill="#9ca3af"/>
-    
-    <!-- Door -->
-    <rect x="80" y="150" width="40" height="60" fill="#4b5563" rx="2"/>
-    <circle cx="110" cy="180" r="3" fill="#d1d5db"/>
-    
-    <!-- Windows -->
-    <rect x="40" y="110" width="30" height="30" fill="#e5e7eb" rx="2"/>
-    <rect x="130" y="110" width="30" height="30" fill="#e5e7eb" rx="2"/>
-    
-    <!-- Window dividers -->
-    <line x1="55" y1="110" x2="55" y2="140" stroke="#9ca3af" stroke-width="2"/>
-    <line x1="40" y1="125" x2="70" y2="125" stroke="#9ca3af" stroke-width="2"/>
-    <line x1="145" y1="110" x2="145" y2="140" stroke="#9ca3af" stroke-width="2"/>
-    <line x1="130" y1="125" x2="160" y2="125" stroke="#9ca3af" stroke-width="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none" role="img" aria-label="No photo available">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f6f2e9"/>
+      <stop offset="100%" stop-color="#efeadf"/>
+    </linearGradient>
+    <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3b6a2a"/>
+      <stop offset="100%" stop-color="#284b1f"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Warm paper backdrop -->
+  <rect width="400" height="300" fill="url(#sky)"/>
+
+  <!-- Subtle distant hills -->
+  <path d="M0 208c55-26 112-30 176-12s126 18 224-18v122H0V208Z" fill="#e6eedb" opacity="0.65"/>
+  <path d="M0 220c74-12 146-4 214 6s122 6 186-16v90H0v-80Z" fill="#e4ddcd" opacity="0.45"/>
+
+  <!-- Quiet clouds -->
+  <g fill="#fffdf8" opacity="0.85">
+    <rect x="64" y="64" width="54" height="14" rx="7"/>
+    <circle cx="82" cy="64" r="9"/>
+    <circle cx="98" cy="61" r="11"/>
+    <rect x="284" y="52" width="46" height="12" rx="6"/>
+    <circle cx="301" cy="52" r="7.5"/>
+    <circle cx="315" cy="50" r="9"/>
   </g>
-  
-  <!-- Text -->
-  <text x="200" y="260" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#6b7280" text-anchor="middle">
-    No Image Available
+
+  <!-- Ground shadow -->
+  <ellipse cx="200" cy="222" rx="108" ry="8" fill="#cbc2ae" opacity="0.45"/>
+
+  <!-- Left tree -->
+  <g>
+    <rect x="106" y="190" width="5" height="31" rx="2.5" fill="#7d8276"/>
+    <circle cx="108.5" cy="176" r="20" fill="#8db46f"/>
+    <circle cx="101" cy="168" r="10" fill="#a5c68a" opacity="0.6"/>
+  </g>
+
+  <!-- Right shrub -->
+  <g>
+    <circle cx="288" cy="210" r="12" fill="#8db46f"/>
+    <circle cx="302" cy="213" r="9" fill="#3b6a2a" opacity="0.85"/>
+  </g>
+
+  <!-- House body -->
+  <g>
+    <!-- Chimney -->
+    <rect x="234" y="88" width="16" height="36" rx="3" fill="#cbc2ae"/>
+    <rect x="231" y="84" width="22" height="7" rx="3" fill="#b4532d" opacity="0.75"/>
+
+    <!-- Side wing -->
+    <rect x="218" y="142" width="54" height="79" rx="4" fill="#efeadf" stroke="#cbc2ae" stroke-width="2"/>
+    <path d="M214 146l31-20 31 20" stroke="#284b1f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M214 146l31-20 31 20" fill="#3b6a2a"/>
+
+    <!-- Main facade -->
+    <rect x="128" y="128" width="112" height="93" rx="5" fill="#fffdf8" stroke="#cbc2ae" stroke-width="2"/>
+
+    <!-- Main gabled roof -->
+    <path d="M114 132L184 78l70 54c3.4 2.6 1.6 8-2.7 8H116.7c-4.3 0-6.1-5.4-2.7-8Z" fill="url(#roof)"/>
+    <path d="M126 128l58-45 58 45" stroke="#8db46f" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>
+
+    <!-- Attic round window -->
+    <circle cx="184" cy="116" r="10" fill="#e6eedb" stroke="#fffdf8" stroke-width="2.5"/>
+    <line x1="184" y1="107" x2="184" y2="125" stroke="#8db46f" stroke-width="1.5"/>
+    <line x1="175" y1="116" x2="193" y2="116" stroke="#8db46f" stroke-width="1.5"/>
+
+    <!-- Upper-left & upper-right windows -->
+    <g>
+      <rect x="145" y="146" width="24" height="26" rx="4" fill="#e6eedb" stroke="#cbc2ae" stroke-width="1.8"/>
+      <line x1="157" y1="146" x2="157" y2="172" stroke="#cbc2ae" stroke-width="1.5"/>
+      <line x1="145" y1="159" x2="169" y2="159" stroke="#cbc2ae" stroke-width="1.5"/>
+      <rect x="142" y="172" width="30" height="4" rx="2" fill="#cbc2ae"/>
+    </g>
+    <g>
+      <rect x="199" y="146" width="24" height="26" rx="4" fill="#e6eedb" stroke="#cbc2ae" stroke-width="1.8"/>
+      <line x1="211" y1="146" x2="211" y2="172" stroke="#cbc2ae" stroke-width="1.5"/>
+      <line x1="199" y1="159" x2="223" y2="159" stroke="#cbc2ae" stroke-width="1.5"/>
+      <rect x="196" y="172" width="30" height="4" rx="2" fill="#cbc2ae"/>
+    </g>
+
+    <!-- Side wing window -->
+    <rect x="242" y="160" width="18" height="24" rx="3.5" fill="#e6eedb" stroke="#cbc2ae" stroke-width="1.6"/>
+    <line x1="251" y1="160" x2="251" y2="184" stroke="#cbc2ae" stroke-width="1.4"/>
+
+    <!-- Arched front door -->
+    <path d="M170 221v-27a14 14 0 0 1 28 0v27h-28Z" fill="#35612a"/>
+    <path d="M174 221v-26a10 10 0 0 1 20 0v26" stroke="#8db46f" stroke-width="1.2" opacity="0.45"/>
+    <circle cx="191" cy="202" r="2.2" fill="#f6f2e9"/>
+
+    <!-- Front step -->
+    <rect x="164" y="218" width="40" height="5" rx="2.5" fill="#cbc2ae"/>
+  </g>
+
+  <!-- Quiet caption -->
+  <text x="200" y="264" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="500" letter-spacing="0.06em" fill="#7d8276" text-anchor="middle">
+    NO PHOTO YET
   </text>
 </svg>
