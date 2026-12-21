@@ -2,12 +2,14 @@ import { getApiBaseUrl } from '../../shared/api/config';
 import type { OnboardingStatusResponse } from '@haven-space/contracts/applications';
 import type {
   ApiErrorBody,
+  AuthUser,
   NotificationPreferences,
   NotificationPreferencesResponse,
   ProfileResponse,
   UpdateProfileInput,
 } from '@haven-space/contracts/auth';
 import { apiFetch, ApiRequestError } from '../../shared/api/http';
+import { getStoredAuth, setStoredAuth } from '../auth/auth-store';
 
 const base = () => getApiBaseUrl();
 
@@ -48,6 +50,32 @@ export async function uploadAvatar(
     );
   }
   return body;
+}
+
+/**
+ * Merge the uploaded avatar URL and returned user fields into stored auth so the
+ * top-right UserMenu updates immediately without dropping fields like `user_id`.
+ */
+export function syncAuthUserAvatar(
+  token: string,
+  data: { avatar_url?: string; user?: Partial<AuthUser> }
+): AuthUser | undefined {
+  const stored = getStoredAuth();
+  const nextAvatarUrl = data.avatar_url ?? data.user?.avatar_url;
+  const merged = data.user
+    ? ({
+        ...stored.user,
+        ...data.user,
+        ...(nextAvatarUrl !== undefined ? { avatar_url: nextAvatarUrl } : {}),
+      } as AuthUser)
+    : stored.user && nextAvatarUrl !== undefined
+      ? { ...stored.user, avatar_url: nextAvatarUrl }
+      : undefined;
+
+  if (merged) {
+    setStoredAuth(token, undefined, merged);
+  }
+  return merged;
 }
 
 export function getNotificationPreferences(
